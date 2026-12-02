@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM nginx:1.31.8-alpine-slim
+        FROM nginx:1.31.10-alpine-slim
         LABEL managed_by=cobalt
     container_name: dev_cobalt_nginx
     restart: unless-stopped
