@@ -176,7 +176,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM prom/node-exporter:v1.12.1
+        FROM prom/node-exporter:v1.13.1
         LABEL managed_by=cobalt
     container_name: dev_cobalt_node_exporter
     restart: unless-stopped
