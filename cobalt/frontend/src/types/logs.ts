@@ -5,8 +5,15 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-export type ParsedLog = {
+export type ParsedLogParts = {
   date: string | null
   level: string | null
   message: string
+}
+
+export type ParsedLog = {
+  id: number
+  date: string | null
+  level: string | null
+  lines: string[]
 }
