@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  1.1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-11 10:12+0200\n"
+"POT-Creation-Date: 2026-12-03 16:04+0200\n"
 "PO-Revision-Date: 2026-06-17 11:40+0300\n"
 "Last-Translator: Artorias artorias.code@gmail.com\n"
 "Language: en\n"
@@ -16,195 +16,192 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
-#: cobalt/backend/application/contracts/games/services.py:164
-#: cobalt/backend/application/contracts/games/services.py:561
-#: cobalt/backend/application/contracts/games/services.py:581
-#: cobalt/backend/application/contracts/games/services.py:747
-#: cobalt/backend/application/contracts/games/services.py:767
+#: cobalt/backend/application/contracts/games/services.py:171
+#: cobalt/backend/application/contracts/games/services.py:576
+#: cobalt/backend/application/contracts/games/services.py:596
+#: cobalt/backend/application/contracts/games/services.py:762
+#: cobalt/backend/application/contracts/games/services.py:782
 #, python-brace-format
 msgid "Server {server_id} was canceled"
 msgstr ""
 
-#: cobalt/backend/application/contracts/games/services.py:478
-#: cobalt/backend/application/contracts/games/services.py:655
+#: cobalt/backend/application/contracts/games/services.py:493
+#: cobalt/backend/application/contracts/games/services.py:670
 msgid "The \"steam_app_id\" parameter is required if the value of \"is_steam_server\" is \"True\""
 msgstr ""
 
-#: cobalt/backend/application/services/attributes.py:90
-#: cobalt/backend/application/services/attributes.py:331
-#: cobalt/backend/application/services/attributes.py:427
+#: cobalt/backend/application/services/attributes.py:153
+#: cobalt/backend/application/services/attributes.py:358
+#: cobalt/backend/application/services/attributes.py:418
 msgid "Server or attributes not found"
 msgstr ""
 
-#: cobalt/backend/application/services/attributes.py:139
+#: cobalt/backend/application/services/attributes.py:207
 #, python-brace-format
 msgid "Server {server_id} or attribute {attribute_id} not found"
 msgstr ""
 
-#: cobalt/backend/application/services/attributes.py:268
+#: cobalt/backend/application/services/attributes.py:310
 msgid "At least one field (key or value) must be provided"
 msgstr ""
 
-#: cobalt/backend/application/services/attributes.py:280
-#: cobalt/backend/application/services/attributes.py:384
+#: cobalt/backend/application/services/attributes.py:322
+#: cobalt/backend/application/services/attributes.py:390
 msgid "Server or attribute not found"
 msgstr ""
 
-#: cobalt/backend/application/services/auth.py:73
-#: cobalt/backend/application/services/auth.py:80
-#: cobalt/backend/application/services/users.py:222
+#: cobalt/backend/application/services/auth.py:76
+#: cobalt/backend/application/services/users.py:273
+#: cobalt/backend/application/services/users.py:338
 msgid "Invalid login or password"
 msgstr ""
 
-#: cobalt/backend/application/services/auth.py:152
-msgid "User not found"
-msgstr ""
-
-#: cobalt/backend/application/services/auth.py:156
+#: cobalt/backend/application/services/auth.py:149
 msgid "Current password is required"
 msgstr ""
 
-#: cobalt/backend/application/services/auth.py:167
+#: cobalt/backend/application/services/auth.py:160
 msgid "Invalid current password"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:101
+#: cobalt/backend/application/services/files.py:104
 msgid "Access outside the server root is not allowed"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:104
+#: cobalt/backend/application/services/files.py:107
+#: cobalt/backend/application/services/files.py:137
 msgid "Operation on the server root is not allowed"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:130
+#: cobalt/backend/application/services/files.py:188
 msgid "Invalid file name"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:275
-#: cobalt/backend/application/services/files.py:286
-#: cobalt/backend/application/services/files.py:322
-#: cobalt/backend/application/services/files.py:549
+#: cobalt/backend/application/services/files.py:365
+#: cobalt/backend/application/services/files.py:376
+#: cobalt/backend/application/services/files.py:412
+#: cobalt/backend/application/services/files.py:647
 #, python-brace-format
 msgid "Path \"{path}\" is not a file"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:278
+#: cobalt/backend/application/services/files.py:368
 #, python-brace-format
 msgid "File \"{path}\" exceeds the read limit"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:207
-#: cobalt/backend/application/services/files.py:370
+#: cobalt/backend/application/services/files.py:309
+#: cobalt/backend/application/services/files.py:461
 #, python-brace-format
 msgid "Path \"{path}\" is not a directory"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:428
+#: cobalt/backend/application/services/files.py:524
 #, python-brace-format
 msgid "Destination path \"{path}\" not found"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:431
-#: cobalt/backend/application/services/files.py:558
+#: cobalt/backend/application/services/files.py:527
+#: cobalt/backend/application/services/files.py:656
 #, python-brace-format
 msgid "Destination path \"{path}\" is not a directory"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:178
-#: cobalt/backend/application/services/files.py:205
-#: cobalt/backend/application/services/files.py:382
-#: cobalt/backend/application/services/files.py:447
-#: cobalt/backend/application/services/files.py:471
-#: cobalt/backend/application/services/files.py:488
-#: cobalt/backend/application/services/files.py:526
+#: cobalt/backend/application/services/files.py:244
+#: cobalt/backend/application/services/files.py:307
+#: cobalt/backend/application/services/files.py:477
+#: cobalt/backend/application/services/files.py:543
+#: cobalt/backend/application/services/files.py:567
+#: cobalt/backend/application/services/files.py:584
+#: cobalt/backend/application/services/files.py:624
 #, python-brace-format
 msgid "Path \"{path}\" not found"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:272
-#: cobalt/backend/application/services/files.py:284
-#: cobalt/backend/application/services/files.py:320
-#: cobalt/backend/application/services/files.py:546
-#: cobalt/backend/application/services/files.py:566
+#: cobalt/backend/application/services/files.py:362
+#: cobalt/backend/application/services/files.py:374
+#: cobalt/backend/application/services/files.py:410
+#: cobalt/backend/application/services/files.py:644
+#: cobalt/backend/application/services/files.py:664
 #, python-brace-format
 msgid "File \"{path}\" not found"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:350
-#: cobalt/backend/infrastructure/managers/archives.py:300
+#: cobalt/backend/application/services/files.py:440
+#: cobalt/backend/infrastructure/managers/archives.py:352
 #, python-brace-format
 msgid "Path \"{path}\" already exists"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:442
-#: cobalt/backend/application/services/files.py:484
-#: cobalt/backend/application/services/files.py:490
+#: cobalt/backend/application/services/files.py:538
+#: cobalt/backend/application/services/files.py:580
+#: cobalt/backend/application/services/files.py:586
 #, python-brace-format
 msgid "Name \"{name}\" is already in use"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:384
+#: cobalt/backend/application/services/files.py:479
 #, python-brace-format
 msgid "Path \"{name}\" is a directory"
 msgstr ""
 
-#: cobalt/backend/application/services/files.py:479
+#: cobalt/backend/application/services/files.py:575
 #, python-brace-format
 msgid "Directory \"{name}\" cannot be overwritten"
 msgstr ""
 
-#: cobalt/backend/application/services/games.py:80
+#: cobalt/backend/application/services/games.py:132
 msgid "Game not found"
 msgstr ""
 
-#: cobalt/backend/application/services/games.py:125
-#: cobalt/backend/application/services/games.py:252
-#: cobalt/backend/application/services/games.py:295
+#: cobalt/backend/application/services/games.py:179
+#: cobalt/backend/application/services/games.py:302
+#: cobalt/backend/application/services/games.py:330
 #, python-brace-format
 msgid "Game {game_id} not found"
 msgstr ""
 
-#: cobalt/backend/application/services/games.py:176
-#: cobalt/backend/application/services/servers.py:100
-#: cobalt/backend/application/services/servers.py:132
+#: cobalt/backend/application/services/games.py:229
+#: cobalt/backend/application/services/servers.py:130
+#: cobalt/backend/application/services/servers.py:187
 #, python-brace-format
 msgid "Game \"{name}\" not found"
 msgstr ""
 
-#: cobalt/backend/application/services/loaders.py:74
+#: cobalt/backend/application/services/loaders.py:134
 #, python-brace-format
 msgid "Loader {loader_id} for game {game_id} not found"
 msgstr ""
 
-#: cobalt/backend/application/services/loaders.py:134
+#: cobalt/backend/application/services/loaders.py:192
 #, python-brace-format
 msgid "Loader \"{name}\" for game {game_id} not found"
 msgstr ""
 
-#: cobalt/backend/application/services/loaders.py:224
-#: cobalt/backend/application/services/loaders.py:274
+#: cobalt/backend/application/services/loaders.py:283
+#: cobalt/backend/application/services/loaders.py:315
 #, python-brace-format
 msgid "Loader {loader_id} not found"
 msgstr ""
 
-#: cobalt/backend/application/services/logs.py:342
+#: cobalt/backend/application/services/logs.py:363
 msgid "Logs for host not found"
 msgstr ""
 
-#: cobalt/backend/application/services/logs.py:366
-#: cobalt/backend/application/services/servers.py:127
-#: cobalt/backend/application/services/servers.py:220
-#: cobalt/backend/application/services/servers.py:423
-#: cobalt/backend/application/services/servers.py:459
-#: cobalt/backend/application/services/servers.py:598
+#: cobalt/backend/application/services/logs.py:387
+#: cobalt/backend/application/services/servers.py:182
+#: cobalt/backend/application/services/servers.py:346
+#: cobalt/backend/application/services/servers.py:539
+#: cobalt/backend/application/services/servers.py:612
+#: cobalt/backend/application/services/servers.py:726
 #: cobalt/backend/infrastructure/databases/postgres/repositories/attributes.py:76
 #, python-brace-format
 msgid "Server {server_id} not found"
 msgstr ""
 
-#: cobalt/backend/application/services/logs.py:382
+#: cobalt/backend/application/services/logs.py:403
 #, python-brace-format
 msgid "Logs for server with ID {server_id} not found"
 msgstr ""
@@ -239,75 +236,75 @@ msgstr ""
 msgid "Servers RAM metrics not found"
 msgstr ""
 
-#: cobalt/backend/application/services/roles.py:88
-#: cobalt/backend/application/services/roles.py:307
+#: cobalt/backend/application/services/roles.py:122
+#: cobalt/backend/application/services/roles.py:313
 msgid "Roles not found"
 msgstr ""
 
-#: cobalt/backend/application/services/roles.py:133
-#: cobalt/backend/application/services/roles.py:203
-#: cobalt/backend/application/services/roles.py:268
+#: cobalt/backend/application/services/roles.py:169
+#: cobalt/backend/application/services/roles.py:239
+#: cobalt/backend/application/services/roles.py:289
 #: cobalt/backend/infrastructure/databases/postgres/repositories/users.py:84
 #, python-brace-format
 msgid "Role {role_id} not found"
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:105
+#: cobalt/backend/application/services/servers.py:135
 #, python-brace-format
 msgid "Loader \"{name}\" not found"
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:175
-#: cobalt/backend/application/services/servers.py:516
+#: cobalt/backend/application/services/servers.py:299
+#: cobalt/backend/application/services/servers.py:658
 msgid "Servers not found"
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:260
-#: cobalt/backend/application/services/servers.py:333
-#: cobalt/backend/application/services/servers.py:336
+#: cobalt/backend/application/services/servers.py:382
+#: cobalt/backend/application/services/servers.py:457
+#: cobalt/backend/application/services/servers.py:460
 #, python-brace-format
 msgid "Version \"{version}\" not found"
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:324
-#: cobalt/backend/application/services/servers.py:462
+#: cobalt/backend/application/services/servers.py:448
+#: cobalt/backend/application/services/servers.py:615
 #, python-brace-format
 msgid "Server {server_id} is still being installed"
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:327
+#: cobalt/backend/application/services/servers.py:451
 #, python-brace-format
 msgid "Server {server_id} is already being upgraded"
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:465
+#: cobalt/backend/application/services/servers.py:618
 #, python-brace-format
 msgid "Server {server_id} is still being upgraded"
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:524
+#: cobalt/backend/application/services/servers.py:666
 msgid "Some servers are still being installed"
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:532
+#: cobalt/backend/application/services/servers.py:674
 msgid "Some servers are still being upgraded"
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:710
+#: cobalt/backend/application/services/servers.py:844
 msgid "Command contains invalid characters"
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:339
+#: cobalt/backend/application/services/servers.py:463
 #, python-brace-format
 msgid "Server is already on version \"{version}\""
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:349
+#: cobalt/backend/application/services/servers.py:473
 #, python-brace-format
 msgid "Version \"{version}\" is not newer than the current version \"{current_version}\""
 msgstr ""
 
-#: cobalt/backend/application/services/servers.py:605
+#: cobalt/backend/application/services/servers.py:733
 #, python-brace-format
 msgid "Server {server_id} has nothing to cancel"
 msgstr ""
@@ -317,22 +314,23 @@ msgstr ""
 msgid "Settings for user with ID {user_id} not found"
 msgstr ""
 
-#: cobalt/backend/application/services/settings.py:388
+#: cobalt/backend/application/services/settings.py:384
 msgid "Cannot clear containers while servers are being created"
 msgstr ""
 
-#: cobalt/backend/application/services/settings.py:396
+#: cobalt/backend/application/services/settings.py:392
 msgid "Cannot clear containers while servers are being upgraded"
 msgstr ""
 
-#: cobalt/backend/application/services/users.py:125
-#: cobalt/backend/application/services/users.py:415
+#: cobalt/backend/application/services/users.py:176
+#: cobalt/backend/application/services/users.py:500
 msgid "Users not found"
 msgstr ""
 
-#: cobalt/backend/application/services/users.py:170
-#: cobalt/backend/application/services/users.py:319
-#: cobalt/backend/application/services/users.py:383
+#: cobalt/backend/application/services/users.py:223
+#: cobalt/backend/application/services/users.py:311
+#: cobalt/backend/application/services/users.py:420
+#: cobalt/backend/application/services/users.py:476
 #, python-brace-format
 msgid "User {user_id} not found"
 msgstr ""
@@ -410,125 +408,134 @@ msgstr ""
 msgid "Could not fetch stable Paper build for version {version}"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/caches/redis.py:126
+#: cobalt/backend/infrastructure/clients/caches/redis.py:417
+msgid "Error while invalidating cache"
+msgstr ""
+
+#: cobalt/backend/infrastructure/clients/caches/redis.py:443
 msgid "Error while getting value from cache"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/caches/redis.py:159
+#: cobalt/backend/infrastructure/clients/caches/redis.py:476
 msgid "Error while writing value to cache"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/caches/redis.py:185
+#: cobalt/backend/infrastructure/clients/caches/redis.py:502
 msgid "Error while setting expire in cache"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/caches/redis.py:234
+#: cobalt/backend/infrastructure/clients/caches/redis.py:530
 msgid "Error while deleting values from cache"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/caches/redis.py:255
+#: cobalt/backend/infrastructure/clients/caches/redis.py:551
 msgid "Error while clearing cache"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:778
+#: cobalt/backend/infrastructure/clients/containers/docker.py:819
 #, python-brace-format
 msgid "Error while getting logs for container \"{name}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:894
+#: cobalt/backend/infrastructure/clients/containers/docker.py:935
 #, python-brace-format
 msgid "Error while executing command in container \"{name}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:392
+#: cobalt/backend/infrastructure/clients/containers/docker.py:403
 #, python-brace-format
 msgid ""
 "Error while building image \"{tag}\":\n"
 "{output}"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:844
+#: cobalt/backend/infrastructure/clients/containers/docker.py:885
 #, python-brace-format
 msgid "Error while streaming logs for container \"{name}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:198
+#: cobalt/backend/infrastructure/clients/containers/docker.py:199
 #, python-brace-format
 msgid "Error while inspecting container \"{name}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:199
-#: cobalt/backend/infrastructure/clients/containers/docker.py:604
-#: cobalt/backend/infrastructure/clients/containers/docker.py:630
-#: cobalt/backend/infrastructure/clients/containers/docker.py:659
-#: cobalt/backend/infrastructure/clients/containers/docker.py:685
-#: cobalt/backend/infrastructure/clients/containers/docker.py:705
-#: cobalt/backend/infrastructure/clients/containers/docker.py:800
-#: cobalt/backend/infrastructure/clients/containers/docker.py:842
-#: cobalt/backend/infrastructure/clients/containers/docker.py:906
+#: cobalt/backend/infrastructure/clients/containers/docker.py:200
+#: cobalt/backend/infrastructure/clients/containers/docker.py:645
+#: cobalt/backend/infrastructure/clients/containers/docker.py:671
+#: cobalt/backend/infrastructure/clients/containers/docker.py:700
+#: cobalt/backend/infrastructure/clients/containers/docker.py:726
+#: cobalt/backend/infrastructure/clients/containers/docker.py:746
+#: cobalt/backend/infrastructure/clients/containers/docker.py:841
+#: cobalt/backend/infrastructure/clients/containers/docker.py:883
+#: cobalt/backend/infrastructure/clients/containers/docker.py:947
 #, python-brace-format
 msgid "Container \"{name}\" not found"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:383
+#: cobalt/backend/infrastructure/clients/containers/docker.py:394
 #, python-brace-format
 msgid "Error while building image \"{tag}\": cannot run \"{cli}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:423
+#: cobalt/backend/infrastructure/clients/containers/docker.py:464
 #, python-brace-format
 msgid "Error while removing image \"{image}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:424
+#: cobalt/backend/infrastructure/clients/containers/docker.py:465
 #, python-brace-format
 msgid "Image \"{image}\" not found"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:446
+#: cobalt/backend/infrastructure/clients/containers/docker.py:487
 msgid "Error while pruning images"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:470
+#: cobalt/backend/infrastructure/clients/containers/docker.py:511
+#: cobalt/backend/infrastructure/clients/containers/docker.py:979
 msgid "Error while listing containers"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:583
+#: cobalt/backend/infrastructure/clients/containers/docker.py:624
 #, python-brace-format
 msgid "Error while creating container \"{name}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:603
+#: cobalt/backend/infrastructure/clients/containers/docker.py:644
 #, python-brace-format
 msgid "Error while starting container \"{name}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:629
+#: cobalt/backend/infrastructure/clients/containers/docker.py:670
 #, python-brace-format
 msgid "Error while stopping container \"{name}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:658
+#: cobalt/backend/infrastructure/clients/containers/docker.py:699
 #, python-brace-format
 msgid "Error while removing container \"{name}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:684
+#: cobalt/backend/infrastructure/clients/containers/docker.py:725
 #, python-brace-format
 msgid "Error while restarting container \"{name}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:704
+#: cobalt/backend/infrastructure/clients/containers/docker.py:745
 #, python-brace-format
 msgid "Error while waiting for container \"{name}\""
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:938
+#: cobalt/backend/infrastructure/clients/containers/docker.py:1016
 msgid "Error while pruning volumes"
 msgstr ""
 
-#: cobalt/backend/infrastructure/clients/containers/docker.py:972
+#: cobalt/backend/infrastructure/clients/containers/docker.py:1050
 msgid "Error while pruning builder cache"
+msgstr ""
+
+#: cobalt/backend/infrastructure/databases/postgres/transactions.py:81
+msgid "No active transaction in the current context"
 msgstr ""
 
 #: cobalt/backend/infrastructure/databases/postgres/models/settings.py:34
@@ -539,7 +546,7 @@ msgstr ""
 #: cobalt/backend/infrastructure/databases/postgres/repositories/games.py:84
 #: cobalt/backend/infrastructure/databases/postgres/repositories/loaders.py:78
 #: cobalt/backend/infrastructure/databases/postgres/repositories/roles.py:87
-#: cobalt/backend/infrastructure/databases/postgres/repositories/servers.py:98
+#: cobalt/backend/infrastructure/databases/postgres/repositories/servers.py:100
 #: cobalt/backend/infrastructure/databases/postgres/repositories/users.py:96
 #: cobalt/backend/presentation/http/fastapi/v1/middlewares/errors.py:72
 #: cobalt/backend/presentation/ws/fastapi/v1/interceptors/errors.py:76
@@ -571,12 +578,12 @@ msgstr ""
 msgid "Role {role_id} is still assigned to users"
 msgstr ""
 
-#: cobalt/backend/infrastructure/databases/postgres/repositories/servers.py:84
+#: cobalt/backend/infrastructure/databases/postgres/repositories/servers.py:86
 #, python-brace-format
 msgid "Server \"{name}\" already exists"
 msgstr ""
 
-#: cobalt/backend/infrastructure/databases/postgres/repositories/servers.py:91
+#: cobalt/backend/infrastructure/databases/postgres/repositories/servers.py:93
 #, python-brace-format
 msgid "Game {game_id} or loader {loader_id} not found"
 msgstr ""
@@ -816,19 +823,29 @@ msgstr ""
 msgid "User ids"
 msgstr ""
 
-#: cobalt/backend/infrastructure/managers/archives.py:302
+#: cobalt/backend/infrastructure/managers/archives.py:354
 #, python-brace-format
 msgid "File \"{name}\" is not a valid ZIP archive"
 msgstr ""
 
-#: cobalt/backend/infrastructure/managers/archives.py:276
+#: cobalt/backend/infrastructure/managers/archives.py:307
+#, python-brace-format
+msgid "Archive has more than {limit} entries"
+msgstr ""
+
+#: cobalt/backend/infrastructure/managers/archives.py:317
 #, python-brace-format
 msgid "Archive entry \"{name}\" points outside the destination"
 msgstr ""
 
-#: cobalt/backend/infrastructure/managers/archives.py:280
+#: cobalt/backend/infrastructure/managers/archives.py:321
 #, python-brace-format
 msgid "Archive entry \"{name}\" is not a valid file name"
+msgstr ""
+
+#: cobalt/backend/infrastructure/managers/archives.py:345
+#, python-brace-format
+msgid "Extracted archive exceeds {limit} MB"
 msgstr ""
 
 #: cobalt/backend/infrastructure/schedulers/apscheduler/scheduler.py:52

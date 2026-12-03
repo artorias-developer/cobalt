@@ -3,6 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
+from contextlib import aclosing
 from datetime import datetime, timezone
 from pathlib import Path
 from stat import S_IFREG
@@ -24,6 +25,10 @@ class ArchivesManager(AbstractArchivesManager):
     Archives manager.
     """
     _STREAMING_CHUNK_SIZE = 128 * 1024
+    _EXTRACT_MAX_ENTRIES = 100_000
+    _EXTRACT_MAX_TOTAL_SIZE = 10 * 1024 * 1024 * 1024
+    _EXTRACT_FREE_SPACE_RESERVE = 1024 * 1024 * 1024
+    _BYTES_IN_MEGABYTE = 1024 * 1024
 
     @staticmethod
     async def _read_file_chunks(
@@ -241,6 +246,25 @@ class ArchivesManager(AbstractArchivesManager):
             files=self._collect_members(paths, chunk_size, compression)
         )
 
+    async def _get_extract_size_limit(
+        self,
+        destination: Path
+    ) -> int:
+        """
+        Returns how many bytes an extraction into the destination may write: the size limit, but no
+        more than the free disk space minus the reserve.
+
+        Parameters:
+        - destination: Destination directory.
+
+        Returns:
+        - int: Size limit in bytes (never negative).
+        """
+        file_system = await os.statvfs(destination)
+        free_space = file_system.f_bavail * file_system.f_frsize
+
+        return max(0, min(self._EXTRACT_MAX_TOTAL_SIZE, free_space - self._EXTRACT_FREE_SPACE_RESERVE))
+
     async def extract_zip(
         self,
         source: Path,
@@ -250,6 +274,9 @@ class ArchivesManager(AbstractArchivesManager):
         Extracts a ZIP archive to the destination path.
         Every entry is validated to stay inside the destination directory (zip-slip protection),
         including entries that pass through already existing symlinks.
+        Zip bombs are stopped while streaming: the number of entries is capped and the total size of
+        the extracted data may not exceed the size limit or the free disk space minus a reserve; the
+        file being written when a limit is hit is removed.
 
         Parameters:
         - source: Absolute path to the ZIP archive.
@@ -260,43 +287,68 @@ class ArchivesManager(AbstractArchivesManager):
 
         Raises:
         - PermissionsError: If an entry points outside the destination directory.
-        - ConflictError: If the archive is invalid or an entry conflicts with an existing path.
+        - ConflictError: If the archive is invalid, an entry conflicts with an existing path or the
+          archive exceeds the extraction limits.
         """
         root = destination.resolve()
+        size_limit = await self._get_extract_size_limit(root)
+        entries_count = 0
+        extracted_size = 0
+
+        source_chunks = self._read_file_chunks(source, self._STREAMING_CHUNK_SIZE)
+        members = async_stream_unzip(source_chunks)
 
         try:
-            async for raw_name, _, unzipped_chunks in async_stream_unzip(
-                self._read_file_chunks(source, self._STREAMING_CHUNK_SIZE)
-            ):
-                decoded = self._decode_name(raw_name)
-                is_directory = decoded.endswith("/")
-                file_path = (root / decoded).resolve()
+            async with aclosing(source_chunks), aclosing(members):
+                async for raw_name, _, unzipped_chunks in members:
+                    entries_count += 1
 
-                if not file_path.is_relative_to(root):
-                    raise PermissionsError('Archive entry "{name}" points outside the destination', name=decoded)
+                    if entries_count > self._EXTRACT_MAX_ENTRIES:
+                        raise ConflictError(
+                            "Archive has more than {limit} entries",
+                            limit=self._EXTRACT_MAX_ENTRIES
+                        )
 
-                if file_path == root:
-                    if not is_directory:
-                        raise PermissionsError('Archive entry "{name}" is not a valid file name', name=decoded)
+                    decoded = self._decode_name(raw_name)
+                    is_directory = decoded.endswith("/")
+                    file_path = (root / decoded).resolve()
 
-                    async for _ in unzipped_chunks:
-                        pass
-                    continue
+                    if not file_path.is_relative_to(root):
+                        raise PermissionsError('Archive entry "{name}" points outside the destination', name=decoded)
 
-                try:
-                    if is_directory:
-                        await os.makedirs(file_path, exist_ok=True)
+                    if file_path == root:
+                        if not is_directory:
+                            raise PermissionsError('Archive entry "{name}" is not a valid file name', name=decoded)
 
                         async for _ in unzipped_chunks:
                             pass
                         continue
 
-                    await os.makedirs(file_path.parent, exist_ok=True)
+                    try:
+                        if is_directory:
+                            await os.makedirs(file_path, exist_ok=True)
 
-                    async with open(file_path, mode="wb") as f:
-                        async for chunk in unzipped_chunks:
-                            await f.write(chunk)
-                except (FileExistsError, NotADirectoryError, IsADirectoryError):
-                    raise ConflictError('Path "{path}" already exists', path=decoded.rstrip("/"))
+                            async for _ in unzipped_chunks:
+                                pass
+                            continue
+
+                        await os.makedirs(file_path.parent, exist_ok=True)
+
+                        async with open(file_path, mode="wb") as file:
+                            async for chunk in unzipped_chunks:
+                                extracted_size += len(chunk)
+
+                                if extracted_size > size_limit:
+                                    await file.close()
+                                    await os.remove(file_path)
+
+                                    raise ConflictError(
+                                        "Extracted archive exceeds {limit} MB",
+                                        limit=size_limit // self._BYTES_IN_MEGABYTE
+                                    )
+
+                                await file.write(chunk)
+                    except (FileExistsError, NotADirectoryError, IsADirectoryError):
+                        raise ConflictError('Path "{path}" already exists', path=decoded.rstrip("/"))
         except UnzipError:
             raise ConflictError('File "{name}" is not a valid ZIP archive', name=source.name)
