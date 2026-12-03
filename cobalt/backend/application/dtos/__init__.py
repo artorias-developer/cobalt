@@ -78,6 +78,7 @@ from .settings import (
 )
 from .users import (
     UserDto,
+    UserCredentialsDto,
     UsersGetPageDto,
     UsersPageDto,
     UserCreateDto,
@@ -138,6 +139,7 @@ __all__ = [
     "SettingsDto",
     "SettingsUpdateDto",
     "UserDto",
+    "UserCredentialsDto",
     "UsersGetPageDto",
     "UsersPageDto",
     "UserCreateDto",

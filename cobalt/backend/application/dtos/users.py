@@ -18,12 +18,15 @@ from application.dtos.settings import SettingsDto
 class UserDto(BaseDto):
     id: int
     login: str
-    hashed_password: str
-    salt: str
     role: RoleDto
     settings: SettingsDto
     created_at: datetime
     updated_at: datetime
+
+class UserCredentialsDto(BaseDto):
+    id: int
+    hashed_password: str
+    salt: str
 
 class UsersPageDto(BaseDto):
     users: List[UserDto]

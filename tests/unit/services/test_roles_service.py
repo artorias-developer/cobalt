@@ -3,7 +3,6 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from unittest.mock import ANY
 
 import pytest
 
@@ -47,16 +46,14 @@ def service(cache_client, roles_repository, connections_manager) -> RolesService
 
 
 class TestGetPage:
-    async def test_returns_cached_page_without_hitting_repository(self, service, cache_client, roles_repository):
+    async def test_returns_cached_page_without_hitting_repository(self, service, cache_values, roles_repository):
         cached = RolesPageDto(roles=[make_role_dto()], total=1, page=1, pages=1)
-        cache_client.get.return_value = cached.model_dump_json()
+        cache_values["roles:page:current:1:None:id:desc:10"] = cached.model_dump_json()
 
         result = await service.get_page(RolesGetPageDto(page=1))
 
         assert result == cached
-        cache_client.get.assert_awaited_once_with(key="roles:page:1:None:id:desc:10")
         roles_repository.get_page.assert_not_awaited()
-        cache_client.set.assert_not_awaited()
 
     async def test_loads_from_repository_and_caches_on_miss(self, service, cache_client, roles_repository):
         roles_repository.get_page.return_value = make_roles_page_entity()
@@ -71,19 +68,19 @@ class TestGetPage:
         assert result.total == 1
         assert result.roles[0].name == "admin"
 
-        cache_client.set.assert_awaited_once_with(
-            key="roles:page:1:adm:id:desc:5",
-            value=result.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
-        )
+        arguments = cache_client.get_page.await_args.kwargs
+        assert arguments["key_template"] == CacheConstants.ROLES_PAGE_KEY
+        assert arguments["key_values"] == {
+            "page": 1, "search": "adm", "sort_field": "id", "sort_direction": "desc", "limit": 5
+        }
+        assert arguments["version_key"] == "roles:version"
+        assert cache_client.set_page.await_args.kwargs["expire"] == CacheConstants.EXPIRATION_1_HOUR
 
-    async def test_raises_not_found_when_page_is_empty(self, service, roles_repository, cache_client):
+    async def test_raises_not_found_when_page_is_empty(self, service, roles_repository):
         roles_repository.get_page.return_value = make_roles_page_entity(roles=[])
 
         with pytest.raises(NotFoundError):
             await service.get_page(RolesGetPageDto(page=1))
-
-        cache_client.set.assert_not_awaited()
 
     async def test_invalid_limit_is_rejected_before_repository_call(self, service, roles_repository):
         with pytest.raises(ValidationError):
@@ -93,14 +90,13 @@ class TestGetPage:
 
 
 class TestGetOneById:
-    async def test_returns_cached_role(self, service, cache_client, roles_repository):
+    async def test_returns_cached_role(self, service, cache_values, roles_repository):
         cached = make_role_dto(role_id=7)
-        cache_client.get.return_value = cached.model_dump_json()
+        cache_values["roles:item:id:7"] = cached.model_dump_json()
 
         result = await service.get_one_by_id(7)
 
         assert result == cached
-        cache_client.get.assert_awaited_once_with(key="roles:item:7")
         roles_repository.get_one_by_id.assert_not_awaited()
 
     async def test_loads_from_repository_and_caches_on_miss(self, service, cache_client, roles_repository):
@@ -111,11 +107,10 @@ class TestGetOneById:
         assert isinstance(result, RoleDto)
         assert (result.id, result.name) == (7, "moderator")
         roles_repository.get_one_by_id.assert_awaited_once_with(role_id=7)
-        cache_client.set.assert_awaited_once_with(
-            key="roles:item:7",
-            value=ANY,
-            expire=CacheConstants.TTL_1_HOUR
-        )
+        arguments = cache_client.get_item.await_args.kwargs
+        assert arguments["key"] == "roles:item:id:7"
+        assert arguments["version_key"] == "roles:version"
+        assert cache_client.set_item.await_args.kwargs["expire"] == CacheConstants.EXPIRATION_1_HOUR
 
     async def test_raises_not_found(self, service, roles_repository):
         roles_repository.get_one_by_id.return_value = None
@@ -139,7 +134,7 @@ class TestCreateOne:
                 permissions=[PermissionEnum.USERS_VIEW]
             )
         )
-        cache_client.delete.assert_awaited_once_with(patterns="roles:page:*:*:*:*:*")
+        cache_client.invalidate.assert_awaited_once_with(version_keys=["roles:version"])
         assert result.id == 3
 
     @pytest.mark.parametrize("name", ["", "x" * 33, "bad<name>"])
@@ -159,13 +154,10 @@ class TestUpdateOne:
         roles_repository.update_one.assert_awaited_once_with(
             entity=RoleUpdateEntity(id=5, name=RoleName("renamed"), permissions=None)
         )
-        cache_client.delete.assert_awaited_once_with(
-            patterns=[
-                "roles:item:5",
-                "roles:page:*:*:*:*:*",
-                "users:item:*:*:5",
-                "users:page:*:*:*:*:*"
-            ]
+        cache_client.invalidate.assert_awaited_once_with(
+            keys=["roles:item:id:5"],
+            tags=["users:tag:role:5"],
+            version_keys=["roles:version", "users:version"]
         )
         assert result.name == "renamed"
 
@@ -175,7 +167,7 @@ class TestUpdateOne:
         with pytest.raises(NotFoundError):
             await service.update_one(5, RoleUpdateDto(name="renamed"))
 
-        cache_client.delete.assert_not_awaited()
+        cache_client.invalidate.assert_not_awaited()
 
     async def test_notifies_and_reconnects_only_users_with_updated_role(
         self, service, roles_repository, connections_manager
@@ -206,9 +198,11 @@ class TestDeleteOne:
         await service.delete_one(4)
 
         roles_repository.delete_one.assert_awaited_once_with(role_id=4)
-        patterns = cache_client.delete.await_args.kwargs["patterns"]
-        assert "roles:item:4" in patterns
-        assert "users:item:*:*:4" in patterns
+        cache_client.invalidate.assert_awaited_once_with(
+            keys=["roles:item:id:4"],
+            tags=["users:tag:role:4"],
+            version_keys=["roles:version", "users:version"]
+        )
 
     async def test_raises_not_found(self, service, cache_client, roles_repository):
         roles_repository.delete_one.return_value = None
@@ -216,7 +210,7 @@ class TestDeleteOne:
         with pytest.raises(NotFoundError):
             await service.delete_one(4)
 
-        cache_client.delete.assert_not_awaited()
+        cache_client.invalidate.assert_not_awaited()
 
 
 class TestDeleteMany:
@@ -226,15 +220,10 @@ class TestDeleteMany:
         await service.delete_many([1, 2])
 
         roles_repository.delete_many.assert_awaited_once_with(role_ids=Batch([1, 2]))
-        cache_client.delete.assert_awaited_once_with(
-            patterns=[
-                "roles:page:*:*:*:*:*",
-                "users:page:*:*:*:*:*",
-                "roles:item:1",
-                "users:item:*:*:1",
-                "roles:item:2",
-                "users:item:*:*:2"
-            ]
+        cache_client.invalidate.assert_awaited_once_with(
+            keys=["roles:item:id:1", "roles:item:id:2"],
+            tags=["users:tag:role:1", "users:tag:role:2"],
+            version_keys=["roles:version", "users:version"]
         )
 
     async def test_raises_not_found_when_nothing_deleted(self, service, roles_repository):

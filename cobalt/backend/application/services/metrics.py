@@ -82,7 +82,7 @@ class MetricsService(AbstractMetricsService):
         """
         if not refresh:
             cached = await self.cache_client.get(
-                pattern=CacheConstants.METRICS_HOST_DISK_KEY
+                key=CacheConstants.METRICS_HOST_DISK_KEY
             )
 
             if cached:
@@ -102,7 +102,7 @@ class MetricsService(AbstractMetricsService):
         await self.cache_client.set(
             key=CacheConstants.METRICS_HOST_DISK_KEY,
             value=data.model_dump_json(),
-            expire=CacheConstants.TTL_5_MINUTES
+            expire=CacheConstants.EXPIRATION_5_MINUTES
         )
 
         return data

@@ -5,8 +5,6 @@
 
 from typing import List, Tuple
 
-from orjson import loads
-
 from domain.exceptions import (
     NotFoundError,
     AuthenticationError
@@ -25,6 +23,7 @@ from application.clients.caches.shared import CacheConstants
 from application.managers.events.shared import RoleEventEnum
 from application.dtos import (
     UserDto,
+    UserCredentialsDto,
     UsersGetPageDto,
     UsersPageDto,
     UserCreateDto,
@@ -59,7 +58,7 @@ class UsersService(AbstractUsersService):
         self.roles_service = roles_service
         self.connections_manager = connections_manager
 
-    def _hash_password(
+    async def _hash_password(
         self,
         password: str
     ) -> Tuple[str, str]:
@@ -76,42 +75,94 @@ class UsersService(AbstractUsersService):
             length=32
         )
 
-        hashed_password = self.hasher.hash(
+        hashed_password = await self.hasher.hash(
             plain=password,
             salt=salt
         )
 
         return hashed_password, salt
 
+    def _get_user_tags(
+        self,
+        user: UserDto
+    ) -> List[str]:
+        """
+        Returns the cache tags of a user: its own (all keys of the user) and its role's.
+
+        Parameters:
+        - user: UserDto object.
+
+        Returns:
+        - List[str]: Tag keys.
+        """
+        return [
+            self.cache_client.format_key(
+                template=CacheConstants.USERS_USER_TAG_KEY,
+                user_id=user.id
+            ),
+            self.cache_client.format_key(
+                template=CacheConstants.USERS_ROLE_TAG_KEY,
+                role_id=user.role.id
+            )
+        ]
+
+    async def _invalidate_users(
+        self,
+        user_ids: List[int]
+    ) -> None:
+        """
+        Drops the cached items of the given users and all cached users pages.
+
+        Parameters:
+        - user_ids: User IDs.
+
+        Returns:
+        - None.
+        """
+        await self.cache_client.invalidate(
+            tags=[
+                self.cache_client.format_key(
+                    template=CacheConstants.USERS_USER_TAG_KEY,
+                    user_id=user_id
+                )
+                for user_id in user_ids
+            ],
+            version_keys=[
+                CacheConstants.USERS_VERSION_KEY
+            ]
+        )
+
     async def get_page(
         self,
         dto: UsersGetPageDto
     ) -> UsersPageDto:
         """
-        Gets a paginated list of users.
+        Gets a page of users.
 
         Parameters:
         - dto: UsersGetPageDto object.
 
         Returns:
         - UsersPageDto: UsersPageDto object.
+
+        Raises:
+        - NotFoundError: If the page is empty.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.USERS_PAGE_KEY,
-            page=dto.page,
-            search=dto.search,
-            sort_field=dto.sort_field,
-            sort_direction=dto.sort_direction,
-            limit=dto.limit
+        cache_entry = await self.cache_client.get_page(
+            key_template=CacheConstants.USERS_PAGE_KEY,
+            key_values={
+                "page": dto.page,
+                "search": dto.search,
+                "sort_field": dto.sort_field,
+                "sort_direction": dto.sort_direction,
+                "limit": dto.limit
+            },
+            version_key=CacheConstants.USERS_VERSION_KEY,
+            dto_type=UsersPageDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return UsersPageDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         mapped_entity = self.users_mapper.get_page_dto_to_entity(
             dto=dto
@@ -128,10 +179,10 @@ class UsersService(AbstractUsersService):
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_page(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR
         )
 
         return mapped_dto
@@ -148,19 +199,21 @@ class UsersService(AbstractUsersService):
 
         Returns:
         - UserDto: UserDto object.
+
+        Raises:
+        - NotFoundError: If the user does not exist.
         """
-        search_key = self.cache_client.format_pattern(
-            pattern=CacheConstants.USERS_ITEM_KEY,
-            user_id=user_id
+        cache_entry = await self.cache_client.get_item(
+            key=self.cache_client.format_key(
+                template=CacheConstants.USERS_ITEM_BY_ID_KEY,
+                user_id=user_id
+            ),
+            version_key=CacheConstants.USERS_VERSION_KEY,
+            dto_type=UserDto
         )
 
-        cached = await self.cache_client.get(
-            pattern=search_key
-        )
-
-        if cached:
-            data = loads(cached)
-            return UserDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         received_entity = await self.users_repository.get_one_by_id(
             user_id=user_id
@@ -169,21 +222,17 @@ class UsersService(AbstractUsersService):
         if not received_entity:
             raise NotFoundError("User {user_id} not found", user_id=user_id)
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.USERS_ITEM_KEY,
-            user_id=received_entity.id,
-            login=received_entity.login.value,
-            role_id=received_entity.role.id
-        )
-
         mapped_dto = self.users_mapper.entity_to_dto(
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_item(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR,
+            tags=self._get_user_tags(
+                user=mapped_dto
+            )
         )
 
         return mapped_dto
@@ -200,19 +249,21 @@ class UsersService(AbstractUsersService):
 
         Returns:
         - UserDto: UserDto object.
+
+        Raises:
+        - AuthenticationError: If the user does not exist.
         """
-        search_key = self.cache_client.format_pattern(
-            pattern=CacheConstants.USERS_ITEM_KEY,
-            login=login
+        cache_entry = await self.cache_client.get_item(
+            key=self.cache_client.format_key(
+                template=CacheConstants.USERS_ITEM_BY_LOGIN_KEY,
+                login=login
+            ),
+            version_key=CacheConstants.USERS_VERSION_KEY,
+            dto_type=UserDto
         )
 
-        cached = await self.cache_client.get(
-            pattern=search_key
-        )
-
-        if cached:
-            data = loads(cached)
-            return UserDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         received_entity = await self.users_repository.get_one_by_login(
             login=login
@@ -221,24 +272,74 @@ class UsersService(AbstractUsersService):
         if not received_entity:
             raise AuthenticationError("Invalid login or password")
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.USERS_ITEM_KEY,
-            user_id=received_entity.id,
-            login=received_entity.login.value,
-            role_id=received_entity.role.id
-        )
-
         mapped_dto = self.users_mapper.entity_to_dto(
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_item(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR,
+            tags=self._get_user_tags(
+                user=mapped_dto
+            )
         )
 
         return mapped_dto
+
+    async def get_credentials_by_id(
+        self,
+        user_id: int
+    ) -> UserCredentialsDto:
+        """
+        Gets the password hash and salt of a user by ID. Never cached.
+
+        Parameters:
+        - user_id: User ID.
+
+        Returns:
+        - UserCredentialsDto: UserCredentialsDto object.
+
+        Raises:
+        - NotFoundError: If the user does not exist.
+        """
+        received_entity = await self.users_repository.get_one_by_id(
+            user_id=user_id
+        )
+
+        if not received_entity:
+            raise NotFoundError("User {user_id} not found", user_id=user_id)
+
+        return self.users_mapper.entity_to_credentials_dto(
+            entity=received_entity
+        )
+
+    async def get_credentials_by_login(
+        self,
+        login: str
+    ) -> UserCredentialsDto:
+        """
+        Gets the password hash and salt of a user by login. Never cached.
+
+        Parameters:
+        - login: User login.
+
+        Returns:
+        - UserCredentialsDto: UserCredentialsDto object.
+
+        Raises:
+        - AuthenticationError: If the user does not exist (the login's existence is not revealed).
+        """
+        received_entity = await self.users_repository.get_one_by_login(
+            login=login
+        )
+
+        if not received_entity:
+            raise AuthenticationError("Invalid login or password")
+
+        return self.users_mapper.entity_to_credentials_dto(
+            entity=received_entity
+        )
 
     async def create_one(
         self,
@@ -255,7 +356,7 @@ class UsersService(AbstractUsersService):
         """
         password = Password(dto.password)
 
-        hashed_password, local_salt = self._hash_password(
+        hashed_password, local_salt = await self._hash_password(
             password=password.value
         )
 
@@ -269,10 +370,10 @@ class UsersService(AbstractUsersService):
             entity=mapped_entity
         )
 
-        await self.cache_client.delete(
-            patterns=self.cache_client.format_pattern(
-                pattern=CacheConstants.USERS_PAGE_KEY
-            )
+        await self.cache_client.invalidate(
+            version_keys=[
+                CacheConstants.USERS_VERSION_KEY
+            ]
         )
 
         return self.users_mapper.entity_to_dto(
@@ -297,7 +398,7 @@ class UsersService(AbstractUsersService):
         if dto.password is not None:
             password = Password(dto.password)
 
-            hashed_password, local_salt = self._hash_password(
+            hashed_password, local_salt = await self._hash_password(
                 password=password.value
             )
         else:
@@ -318,16 +419,8 @@ class UsersService(AbstractUsersService):
         if not updated_entity:
             raise NotFoundError("User {user_id} not found", user_id=user_id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_ITEM_KEY,
-                    user_id=user_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_users(
+            user_ids=[user_id]
         )
 
         mapped_dto = self.users_mapper.entity_to_dto(
@@ -382,16 +475,8 @@ class UsersService(AbstractUsersService):
         if not deleted_entity:
             raise NotFoundError("User {user_id} not found", user_id=user_id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_ITEM_KEY,
-                    user_id=user_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_users(
+            user_ids=[user_id]
         )
 
     async def delete_many(
@@ -414,20 +499,6 @@ class UsersService(AbstractUsersService):
         if not deleted_entities:
             raise NotFoundError("Users not found")
 
-        patterns_to_delete = [
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.USERS_PAGE_KEY
-            )
-        ]
-
-        for entity in deleted_entities:
-            patterns_to_delete.append(
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_ITEM_KEY,
-                    user_id=entity.id
-                )
-            )
-
-        await self.cache_client.delete(
-            patterns=patterns_to_delete
+        await self._invalidate_users(
+            user_ids=[entity.id for entity in deleted_entities]
         )

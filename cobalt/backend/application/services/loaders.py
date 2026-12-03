@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from orjson import loads
+from typing import List
 
 from domain.exceptions import NotFoundError
 from domain.repositories import AbstractLoadersRepository
@@ -36,6 +36,64 @@ class LoadersService(AbstractLoadersService):
         self.loaders_repository = loaders_repository
         self.loaders_mapper = loaders_mapper
 
+    def _get_loader_tags(
+        self,
+        loader: LoaderDto
+    ) -> List[str]:
+        """
+        Returns the cache tags of a loader (all keys of the loader).
+
+        Parameters:
+        - loader: LoaderDto object.
+
+        Returns:
+        - List[str]: Tag keys.
+        """
+        return [
+            self.cache_client.format_key(
+                template=CacheConstants.LOADERS_LOADER_TAG_KEY,
+                loader_id=loader.id
+            )
+        ]
+
+    async def _invalidate_loader(
+        self,
+        game_id: int,
+        loader_id: int
+    ) -> None:
+        """
+        Drops the cached loader, the cached game that embeds its loaders (with all games pages) and the cached
+        servers of that game (with all servers pages).
+
+        Parameters:
+        - game_id: Game ID.
+        - loader_id: Loader ID.
+
+        Returns:
+        - None.
+        """
+        await self.cache_client.invalidate(
+            tags=[
+                self.cache_client.format_key(
+                    template=CacheConstants.LOADERS_LOADER_TAG_KEY,
+                    loader_id=loader_id
+                ),
+                self.cache_client.format_key(
+                    template=CacheConstants.GAMES_GAME_TAG_KEY,
+                    game_id=game_id
+                ),
+                self.cache_client.format_key(
+                    template=CacheConstants.SERVERS_GAME_TAG_KEY,
+                    game_id=game_id
+                )
+            ],
+            version_keys=[
+                CacheConstants.LOADERS_VERSION_KEY,
+                CacheConstants.GAMES_VERSION_KEY,
+                CacheConstants.SERVERS_VERSION_KEY
+            ]
+        )
+
     async def get_one_by_id(
         self,
         game_id: int,
@@ -50,20 +108,22 @@ class LoadersService(AbstractLoadersService):
 
         Returns:
         - LoaderDto: LoaderDto object.
+
+        Raises:
+        - NotFoundError: If the loader does not exist.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.LOADERS_ITEM_KEY,
-            loader_id=loader_id,
-            game_id=game_id
+        cache_entry = await self.cache_client.get_item(
+            key=self.cache_client.format_key(
+                template=CacheConstants.LOADERS_ITEM_BY_ID_KEY,
+                game_id=game_id,
+                loader_id=loader_id
+            ),
+            version_key=CacheConstants.LOADERS_VERSION_KEY,
+            dto_type=LoaderDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return LoaderDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         received_entity = await self.loaders_repository.get_one_by_id(
             loader_id=loader_id,
@@ -77,21 +137,17 @@ class LoadersService(AbstractLoadersService):
                 game_id=game_id
             )
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.LOADERS_ITEM_KEY,
-            loader_id=received_entity.id,
-            name=received_entity.name.value,
-            game_id=received_entity.game_id
-        )
-
         mapped_dto = self.loaders_mapper.entity_to_dto(
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_item(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR,
+            tags=self._get_loader_tags(
+                loader=mapped_dto
+            )
         )
 
         return mapped_dto
@@ -110,20 +166,22 @@ class LoadersService(AbstractLoadersService):
 
         Returns:
         - LoaderDto: LoaderDto object.
+
+        Raises:
+        - NotFoundError: If the loader does not exist.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.LOADERS_ITEM_KEY,
-            name=name,
-            game_id=game_id
+        cache_entry = await self.cache_client.get_item(
+            key=self.cache_client.format_key(
+                template=CacheConstants.LOADERS_ITEM_BY_NAME_KEY,
+                game_id=game_id,
+                name=name
+            ),
+            version_key=CacheConstants.LOADERS_VERSION_KEY,
+            dto_type=LoaderDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return LoaderDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         received_entity = await self.loaders_repository.get_one_by_name(
             name=name,
@@ -137,21 +195,17 @@ class LoadersService(AbstractLoadersService):
                 game_id=game_id
             )
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.LOADERS_ITEM_KEY,
-            loader_id=received_entity.id,
-            name=received_entity.name.value,
-            game_id=received_entity.game_id
-        )
-
         mapped_dto = self.loaders_mapper.entity_to_dto(
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_item(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR,
+            tags=self._get_loader_tags(
+                loader=mapped_dto
+            )
         )
 
         return mapped_dto
@@ -180,15 +234,20 @@ class LoadersService(AbstractLoadersService):
             entity=mapped_entity
         )
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.GAMES_ITEM_KEY,
+        await self.cache_client.invalidate(
+            tags=[
+                self.cache_client.format_key(
+                    template=CacheConstants.GAMES_GAME_TAG_KEY,
                     game_id=created_entity.game_id
                 ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.GAMES_PAGE_KEY
+                self.cache_client.format_key(
+                    template=CacheConstants.SERVERS_GAME_TAG_KEY,
+                    game_id=created_entity.game_id
                 )
+            ],
+            version_keys=[
+                CacheConstants.GAMES_VERSION_KEY,
+                CacheConstants.SERVERS_VERSION_KEY
             ]
         )
 
@@ -223,27 +282,9 @@ class LoadersService(AbstractLoadersService):
         if not updated_entity:
             raise NotFoundError("Loader {loader_id} not found", loader_id=mapped_entity.id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.LOADERS_ITEM_KEY,
-                    loader_id=updated_entity.id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.GAMES_ITEM_KEY,
-                    game_id=updated_entity.game_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.GAMES_PAGE_KEY
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    loader_id=updated_entity.id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_loader(
+            game_id=updated_entity.game_id,
+            loader_id=updated_entity.id
         )
 
         return self.loaders_mapper.entity_to_dto(
@@ -273,25 +314,7 @@ class LoadersService(AbstractLoadersService):
         if not deleted_entity:
             raise NotFoundError("Loader {loader_id} not found", loader_id=loader_id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.LOADERS_ITEM_KEY,
-                    loader_id=loader_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.GAMES_ITEM_KEY,
-                    game_id=deleted_entity.game_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.GAMES_PAGE_KEY
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    loader_id=loader_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_loader(
+            game_id=deleted_entity.game_id,
+            loader_id=loader_id
         )

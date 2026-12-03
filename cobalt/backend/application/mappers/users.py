@@ -26,6 +26,7 @@ from application.contracts.mappers import (
 )
 from application.dtos import (
     UserDto,
+    UserCredentialsDto,
     UsersPageDto,
     UsersGetPageDto,
     UserCreateDto,
@@ -64,8 +65,6 @@ class UsersServiceMapper(AbstractUsersServiceMapper):
         return UserDto(
             id=entity.id,
             login=entity.login.value,
-            hashed_password=entity.hashed_password.value,
-            salt=entity.salt.value,
             role=self.roles_mapper.entity_to_dto(
                 entity=entity.role
             ),
@@ -74,6 +73,25 @@ class UsersServiceMapper(AbstractUsersServiceMapper):
             ),
             created_at=entity.created_at,
             updated_at=entity.updated_at
+        )
+
+    def entity_to_credentials_dto(
+        self,
+        entity: UserEntity
+    ) -> UserCredentialsDto:
+        """
+        Converts UserEntity object to UserCredentialsDto object.
+
+        Parameters:
+        - entity: UserEntity object.
+
+        Returns:
+        - UserCredentialsDto: UserCredentialsDto object.
+        """
+        return UserCredentialsDto(
+            id=entity.id,
+            hashed_password=entity.hashed_password.value,
+            salt=entity.salt.value
         )
 
     def entities_to_dtos(

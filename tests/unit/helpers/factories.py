@@ -50,7 +50,8 @@ from application.dtos import (
     RoleDto,
     ServerDto,
     SettingsDto,
-    UserDto
+    UserDto,
+    UserCredentialsDto
 )
 
 
@@ -168,12 +169,20 @@ def make_user_dto(
     return UserDto(
         id=user_id,
         login=login,
-        hashed_password="hashed",
-        salt="salt",
         role=role if role is not None else make_role_dto(),
         settings=make_settings_dto(user_id=user_id, language=language),
         created_at=NOW,
         updated_at=NOW
+    )
+
+
+def make_user_credentials_dto(
+    user_id: int = 1
+) -> UserCredentialsDto:
+    return UserCredentialsDto(
+        id=user_id,
+        hashed_password="hashed",
+        salt="salt"
     )
 
 
@@ -273,7 +282,7 @@ def make_loader_entity(
         id=loader_id,
         game_id=game_id,
         name=LoaderName(name),
-        versions=[LoaderVersion(v) for v in (versions if versions is not None else ["1.2.0", "1.1.0", "1.0.0"])],
+        versions=[LoaderVersion(version) for version in (versions if versions is not None else ["1.2.0", "1.1.0", "1.0.0"])],
         created_at=NOW,
         updated_at=NOW
     )

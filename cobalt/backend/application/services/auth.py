@@ -9,7 +9,6 @@ from typing import Optional
 from domain.exceptions import (
     ConflictError,
     AuthenticationError,
-    NotFoundError,
     ValidationError
 )
 from domain.value_objects import Password, Login
@@ -65,23 +64,20 @@ class AuthService(AbstractAuthService):
         login = Login(dto.login)
         password = Password(dto.password)
 
-        received_dto = await self.users_service.get_one_by_login(
+        credentials = await self.users_service.get_credentials_by_login(
             login=login.value
         )
 
-        if not received_dto:
-            raise AuthenticationError("Invalid login or password")
-
-        if not self.hasher.verify(
+        if not await self.hasher.verify(
             plain=password.value,
-            hashed=received_dto.hashed_password,
-            salt=received_dto.salt
+            hashed=credentials.hashed_password,
+            salt=credentials.salt
         ):
             raise AuthenticationError("Invalid login or password")
 
         if old_session_id:
-            old_key = self.cache_client.format_pattern(
-                pattern=CacheConstants.SESSION_KEY,
+            old_key = self.cache_client.format_key(
+                template=CacheConstants.SESSION_KEY,
                 session_id=old_session_id
             )
 
@@ -91,15 +87,15 @@ class AuthService(AbstractAuthService):
 
         session_id = token_urlsafe(32)
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SESSION_KEY,
+        key = self.cache_client.format_key(
+            template=CacheConstants.SESSION_KEY,
             session_id=session_id
         )
 
         await self.cache_client.set(
             key=key,
-            value=str(received_dto.id),
-            expire=CacheConstants.TTL_1_DAY,
+            value=str(credentials.id),
+            expire=CacheConstants.EXPIRATION_1_DAY,
             raise_on_error=True
         )
 
@@ -120,8 +116,8 @@ class AuthService(AbstractAuthService):
         Returns:
         - None.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SESSION_KEY,
+        key = self.cache_client.format_key(
+            template=CacheConstants.SESSION_KEY,
             session_id=session_id
         )
 
@@ -144,12 +140,9 @@ class AuthService(AbstractAuthService):
         Returns:
         - None.
         """
-        received_dto = await self.users_service.get_one_by_id(
+        credentials = await self.users_service.get_credentials_by_id(
             user_id=user_id
         )
-
-        if not received_dto:
-            raise NotFoundError("User not found")
 
         if dto.new_password:
             if not dto.old_password:
@@ -157,10 +150,10 @@ class AuthService(AbstractAuthService):
 
             old_password = Password(dto.old_password)
 
-            is_valid = self.hasher.verify(
+            is_valid = await self.hasher.verify(
                 plain=old_password.value,
-                hashed=received_dto.hashed_password,
-                salt=received_dto.salt
+                hashed=credentials.hashed_password,
+                salt=credentials.salt
             )
 
             if not is_valid:
@@ -189,8 +182,8 @@ class AuthService(AbstractAuthService):
         Returns:
         - UserDto: UserDto object.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SESSION_KEY,
+        key = self.cache_client.format_key(
+            template=CacheConstants.SESSION_KEY,
             session_id=session_id
         )
 
@@ -202,7 +195,7 @@ class AuthService(AbstractAuthService):
         if cached:
             await self.cache_client.expire(
                 key=key,
-                seconds=CacheConstants.TTL_1_DAY
+                seconds=CacheConstants.EXPIRATION_1_DAY
             )
 
             received_entity = await self.users_service.get_one_by_id(

@@ -89,7 +89,9 @@ class TestRead:
         result = await service.get_page(ServersGetPageDto(page=1))
 
         assert result.servers[0].name == "survival"
-        assert cache_client.set.await_args.kwargs["key"] == "servers:page:1:None:id:desc:10"
+        arguments = cache_client.get_page.await_args.kwargs
+        assert arguments["key_template"] == CacheConstants.SERVERS_PAGE_KEY
+        assert arguments["version_key"] == "servers:version"
 
     async def test_get_page_empty_raises(self, service, servers_repository):
         servers_repository.get_page.return_value = ServersPageEntity(servers=[], total=0, page=1, pages=0)
@@ -97,21 +99,24 @@ class TestRead:
         with pytest.raises(NotFoundError):
             await service.get_page(ServersGetPageDto(page=1))
 
-    async def test_get_one_from_cache(self, service, cache_client, servers_repository):
-        cache_client.get.return_value = make_server_dto(server_id=1).model_dump_json()
+    async def test_get_one_from_cache(self, service, cache_values, servers_repository):
+        cache_values["servers:item:id:1"] = make_server_dto(server_id=1).model_dump_json()
 
         result = await service.get_one_by_id(1)
 
         assert result.id == 1
-        cache_client.get.assert_awaited_once_with(pattern="servers:item:1:*:*")
         servers_repository.get_one_by_id.assert_not_awaited()
 
-    async def test_get_one_caches_with_game_and_loader(self, service, cache_client, servers_repository):
+    async def test_get_one_caches_with_game_tag(self, service, cache_client, servers_repository):
         servers_repository.get_one_by_id.return_value = make_server_entity()
 
-        await service.get_one_by_id(1)
+        result = await service.get_one_by_id(1)
 
-        assert cache_client.set.await_args.kwargs["key"] == "servers:item:1:1:1"
+        arguments = cache_client.get_item.await_args.kwargs
+        assert arguments["key"] == "servers:item:id:1"
+        assert arguments["version_key"] == "servers:version"
+        set_arguments = cache_client.set_item.await_args.kwargs
+        assert set_arguments["tags"] == ["servers:tag:game:1"]
 
     async def test_get_one_missing_raises(self, service, servers_repository):
         servers_repository.get_one_by_id.return_value = None
@@ -139,7 +144,7 @@ class TestCreate:
             session=sentinel.session
         )
         loader.get_download_link.assert_awaited_once_with(version="1.0.0")
-        cache_client.delete.assert_awaited_once_with(patterns=["servers:page:*:*:*:*:*"])
+        cache_client.invalidate.assert_awaited_once_with(version_keys=["servers:version"])
         queue.enqueue.assert_awaited_once_with(
             loader.servers_service.create,
             server_id=1,
@@ -179,7 +184,7 @@ class TestCreate:
         exc_type = transactions_manager.__aexit__.await_args.args[0]
         assert exc_type is ConnectionError
         queue.enqueue.assert_not_awaited()
-        cache_client.delete.assert_not_awaited()
+        cache_client.invalidate.assert_not_awaited()
 
     async def test_unknown_game_module_raises(self, service, loaders_service_mock, servers_repository, queue):
         loaders_service_mock.get_one_by_id.return_value = make_loader_dto()
@@ -213,8 +218,10 @@ class TestUpgrade:
         assert entity.version == LoaderVersion("1.2.0")
         assert entity.state == ServerStateEnum.UPGRADING
         assert servers_repository.update_one.await_args.kwargs["session"] is sentinel.session
-        cache_client.delete.assert_awaited_once_with(
-            patterns=["servers:item:1:*:*", "servers:page:*:*:*:*:*"]
+        cache_client.invalidate.assert_awaited_once_with(
+            keys=["servers:item:id:1"],
+            tags=[],
+            version_keys=["servers:version"]
         )
         queue.enqueue.assert_awaited_once_with(
             loader.servers_service.upgrade,
@@ -277,8 +284,10 @@ class TestUpdate:
         servers_repository.update_one.assert_awaited_once_with(
             entity=ServerUpdateEntity(id=1, name=ServerName("creative"))
         )
-        cache_client.delete.assert_awaited_once_with(
-            patterns=["servers:item:1:*:*", "servers:page:*:*:*:*:*"]
+        cache_client.invalidate.assert_awaited_once_with(
+            keys=["servers:item:id:1"],
+            tags=[],
+            version_keys=["servers:version"]
         )
 
     async def test_missing_server_raises(self, service, servers_repository, cache_client):
@@ -287,7 +296,7 @@ class TestUpdate:
         with pytest.raises(NotFoundError):
             await service.update_one(1, ServerUpdateDto(name="creative"))
 
-        cache_client.delete.assert_not_awaited()
+        cache_client.invalidate.assert_not_awaited()
 
 
 class TestDelete:
@@ -297,8 +306,10 @@ class TestDelete:
         await service.delete_one(1)
 
         servers_repository.delete_one.assert_awaited_once_with(server_id=1)
-        cache_client.delete.assert_awaited_once_with(
-            patterns=["servers:item:1:*:*", "servers:page:*:*:*:*:*", "attributes:item:*:*:1"]
+        cache_client.invalidate.assert_awaited_once_with(
+            keys=["servers:item:id:1"],
+            tags=["attributes:tag:server:1"],
+            version_keys=["servers:version", "attributes:version:1"]
         )
         queue.enqueue.assert_awaited_once_with(loader.servers_service.delete, server_id=1)
 
@@ -332,8 +343,10 @@ class TestDelete:
         await service.delete_many([1, 2, 3])
 
         servers_repository.delete_many.assert_awaited_once_with(server_ids=Batch([1, 2, 3]))
-        patterns = cache_client.delete.await_args.kwargs["patterns"]
-        assert {"servers:item:2:*:*", "attributes:item:*:*:3"} <= set(patterns)
+        arguments = cache_client.invalidate.await_args.kwargs
+        assert arguments["keys"] == ["servers:item:id:1", "servers:item:id:2", "servers:item:id:3"]
+        assert "attributes:tag:server:3" in arguments["tags"]
+        assert "attributes:version:3" in arguments["version_keys"]
         queue.enqueue.assert_awaited_once_with(loader.servers_service.delete, server_id=1)
         assert logger.warning.call_count == 2
 

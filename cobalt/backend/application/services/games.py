@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from orjson import loads
+from typing import List
 
 from domain.exceptions import NotFoundError
 from domain.repositories import AbstractGamesRepository
@@ -38,35 +38,87 @@ class GamesService(AbstractGamesService):
         self.games_repository = games_repository
         self.games_mapper = games_mapper
 
+    def _get_game_tags(
+        self,
+        game: GameDto
+    ) -> List[str]:
+        """
+        Returns the cache tags of a game (all keys of the game).
+
+        Parameters:
+        - game: GameDto object.
+
+        Returns:
+        - List[str]: Tag keys.
+        """
+        return [
+            self.cache_client.format_key(
+                template=CacheConstants.GAMES_GAME_TAG_KEY,
+                game_id=game.id
+            )
+        ]
+
+    async def _invalidate_game(
+        self,
+        game_id: int
+    ) -> None:
+        """
+        Drops the cached game, all games pages and the cached servers of the game (with all servers pages).
+
+        Parameters:
+        - game_id: Game ID.
+
+        Returns:
+        - None.
+        """
+        await self.cache_client.invalidate(
+            tags=[
+                self.cache_client.format_key(
+                    template=CacheConstants.GAMES_GAME_TAG_KEY,
+                    game_id=game_id
+                ),
+                self.cache_client.format_key(
+                    template=CacheConstants.SERVERS_GAME_TAG_KEY,
+                    game_id=game_id
+                )
+            ],
+            version_keys=[
+                CacheConstants.GAMES_VERSION_KEY,
+                CacheConstants.SERVERS_VERSION_KEY
+            ]
+        )
+
     async def get_page(
         self,
         dto: GamesGetPageDto
     ) -> GamesPageDto:
         """
-        Gets a paginated list of games.
+        Gets a page of games.
 
         Parameters:
         - dto: GamesGetPageDto object.
 
         Returns:
         - GamesPageDto: GamesPageDto object.
+
+        Raises:
+        - NotFoundError: If the page is empty.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.GAMES_PAGE_KEY,
-            page=dto.page,
-            search=dto.search,
-            sort_field=dto.sort_field,
-            sort_direction=dto.sort_direction,
-            limit=dto.limit
+        cache_entry = await self.cache_client.get_page(
+            key_template=CacheConstants.GAMES_PAGE_KEY,
+            key_values={
+                "page": dto.page,
+                "search": dto.search,
+                "sort_field": dto.sort_field,
+                "sort_direction": dto.sort_direction,
+                "limit": dto.limit
+            },
+            version_key=CacheConstants.GAMES_VERSION_KEY,
+            dto_type=GamesPageDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return GamesPageDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         mapped_entity = self.games_mapper.get_page_dto_to_entity(
             dto=dto
@@ -83,10 +135,10 @@ class GamesService(AbstractGamesService):
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_page(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR
         )
 
         return mapped_dto
@@ -103,19 +155,21 @@ class GamesService(AbstractGamesService):
 
         Returns:
         - GameDto: GameDto object.
+
+        Raises:
+        - NotFoundError: If the game does not exist.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.GAMES_ITEM_KEY,
-            game_id=game_id
+        cache_entry = await self.cache_client.get_item(
+            key=self.cache_client.format_key(
+                template=CacheConstants.GAMES_ITEM_BY_ID_KEY,
+                game_id=game_id
+            ),
+            version_key=CacheConstants.GAMES_VERSION_KEY,
+            dto_type=GameDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return GameDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         received_entity = await self.games_repository.get_one_by_id(
             game_id=game_id
@@ -124,20 +178,17 @@ class GamesService(AbstractGamesService):
         if not received_entity:
             raise NotFoundError("Game {game_id} not found", game_id=game_id)
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.GAMES_ITEM_KEY,
-            game_id=received_entity.id,
-            name=received_entity.name.value
-        )
-
         mapped_dto = self.games_mapper.entity_to_dto(
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_item(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR,
+            tags=self._get_game_tags(
+                game=mapped_dto
+            )
         )
 
         return mapped_dto
@@ -154,19 +205,21 @@ class GamesService(AbstractGamesService):
 
         Returns:
         - GameDto: GameDto object.
+
+        Raises:
+        - NotFoundError: If the game does not exist.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.GAMES_ITEM_KEY,
-            name=name
+        cache_entry = await self.cache_client.get_item(
+            key=self.cache_client.format_key(
+                template=CacheConstants.GAMES_ITEM_BY_NAME_KEY,
+                name=name
+            ),
+            version_key=CacheConstants.GAMES_VERSION_KEY,
+            dto_type=GameDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return GameDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         received_entity = await self.games_repository.get_one_by_name(
             name=name
@@ -175,20 +228,17 @@ class GamesService(AbstractGamesService):
         if not received_entity:
             raise NotFoundError('Game "{name}" not found', name=name)
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.GAMES_ITEM_KEY,
-            game_id=received_entity.id,
-            name=name
-        )
-
         mapped_dto = self.games_mapper.entity_to_dto(
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_item(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR,
+            tags=self._get_game_tags(
+                game=mapped_dto
+            )
         )
 
         return mapped_dto
@@ -214,10 +264,10 @@ class GamesService(AbstractGamesService):
             entity=mapped_entity
         )
 
-        await self.cache_client.delete(
-            patterns=self.cache_client.format_pattern(
-                pattern=CacheConstants.GAMES_PAGE_KEY
-            )
+        await self.cache_client.invalidate(
+            version_keys=[
+                CacheConstants.GAMES_VERSION_KEY
+            ]
         )
 
         return self.games_mapper.entity_to_dto(
@@ -251,23 +301,8 @@ class GamesService(AbstractGamesService):
         if not updated_entity:
             raise NotFoundError("Game {game_id} not found", game_id=game_id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.GAMES_ITEM_KEY,
-                    game_id=game_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.GAMES_PAGE_KEY
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    game_id=game_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_game(
+            game_id=game_id
         )
 
         return self.games_mapper.entity_to_dto(
@@ -294,21 +329,6 @@ class GamesService(AbstractGamesService):
         if not deleted_entity:
             raise NotFoundError("Game {game_id} not found", game_id=game_id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.GAMES_ITEM_KEY,
-                    game_id=game_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.GAMES_PAGE_KEY
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    game_id=game_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_game(
+            game_id=game_id
         )

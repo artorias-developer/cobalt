@@ -5,8 +5,6 @@
 
 from typing import Dict, Tuple, List
 
-from orjson import loads
-
 from domain.entities import ServerEntity
 from domain.enums import ServerStateEnum
 from domain.exceptions import (
@@ -133,35 +131,104 @@ class ServersService(AbstractServersService):
 
         return game_module
 
+    def _get_server_tags(
+        self,
+        server: ServerDto
+    ) -> List[str]:
+        """
+        Returns the cache tags of a server: its game's (the server embeds the game and its loaders).
+
+        Parameters:
+        - server: ServerDto object.
+
+        Returns:
+        - List[str]: Tag keys.
+        """
+        return [
+            self.cache_client.format_key(
+                template=CacheConstants.SERVERS_GAME_TAG_KEY,
+                game_id=server.game.id
+            )
+        ]
+
+    async def _invalidate_servers(
+        self,
+        server_ids: List[int],
+        with_attributes: bool = False
+    ) -> None:
+        """
+        Drops the cached servers and all servers pages; with `with_attributes` also every cached attribute and
+        attributes page of these servers (when the servers are deleted).
+
+        Parameters:
+        - server_ids: Server IDs.
+        - with_attributes: Whether to drop the servers' attributes too.
+
+        Returns:
+        - None.
+        """
+        tags = []
+        version_keys = [CacheConstants.SERVERS_VERSION_KEY]
+
+        if with_attributes:
+            for server_id in server_ids:
+                tags.append(
+                    self.cache_client.format_key(
+                        template=CacheConstants.ATTRIBUTES_SERVER_TAG_KEY,
+                        server_id=server_id
+                    )
+                )
+
+                version_keys.append(
+                    self.cache_client.format_key(
+                        template=CacheConstants.ATTRIBUTES_VERSION_KEY,
+                        server_id=server_id
+                    )
+                )
+
+        await self.cache_client.invalidate(
+            keys=[
+                self.cache_client.format_key(
+                    template=CacheConstants.SERVERS_ITEM_BY_ID_KEY,
+                    server_id=server_id
+                )
+                for server_id in server_ids
+            ],
+            tags=tags,
+            version_keys=version_keys
+        )
+
     async def get_page(
         self,
         dto: ServersGetPageDto
     ) -> ServersPageDto:
         """
-        Gets a paginated list of servers.
+        Gets a page of servers.
 
         Parameters:
         - dto: ServersGetPageDto object.
 
         Returns:
         - ServersPageDto: ServersPageDto object.
+
+        Raises:
+        - NotFoundError: If the page is empty.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SERVERS_PAGE_KEY,
-            page=dto.page,
-            search=dto.search,
-            sort_field=dto.sort_field,
-            sort_direction=dto.sort_direction,
-            limit=dto.limit
+        cache_entry = await self.cache_client.get_page(
+            key_template=CacheConstants.SERVERS_PAGE_KEY,
+            key_values={
+                "page": dto.page,
+                "search": dto.search,
+                "sort_field": dto.sort_field,
+                "sort_direction": dto.sort_direction,
+                "limit": dto.limit
+            },
+            version_key=CacheConstants.SERVERS_VERSION_KEY,
+            dto_type=ServersPageDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return ServersPageDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         mapped_entity = self.servers_mapper.get_page_dto_to_entity(
             dto=dto
@@ -178,10 +245,10 @@ class ServersService(AbstractServersService):
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_page(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR
         )
 
         return mapped_dto
@@ -198,19 +265,21 @@ class ServersService(AbstractServersService):
 
         Returns:
         - ServerDto: ServerDto object.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
         """
-        search_key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SERVERS_ITEM_KEY,
-            server_id=server_id
+        cache_entry = await self.cache_client.get_item(
+            key=self.cache_client.format_key(
+                template=CacheConstants.SERVERS_ITEM_BY_ID_KEY,
+                server_id=server_id
+            ),
+            version_key=CacheConstants.SERVERS_VERSION_KEY,
+            dto_type=ServerDto
         )
 
-        cached = await self.cache_client.get(
-            pattern=search_key
-        )
-
-        if cached:
-            data = loads(cached)
-            return ServerDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         received_entity = await self.servers_repository.get_one_by_id(
             server_id=server_id
@@ -219,21 +288,17 @@ class ServersService(AbstractServersService):
         if not received_entity:
             raise NotFoundError("Server {server_id} not found", server_id=server_id)
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SERVERS_ITEM_KEY,
-            server_id=received_entity.id,
-            game_id=received_entity.game.id,
-            loader_id=received_entity.loader.id
-        )
-
         mapped_dto = self.servers_mapper.entity_to_dto(
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_item(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR,
+            tags=self._get_server_tags(
+                server=mapped_dto
+            )
         )
 
         return mapped_dto
@@ -282,11 +347,9 @@ class ServersService(AbstractServersService):
             except Exception:
                 raise
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
+        await self.cache_client.invalidate(
+            version_keys=[
+                CacheConstants.SERVERS_VERSION_KEY
             ]
         )
 
@@ -376,16 +439,8 @@ class ServersService(AbstractServersService):
             except Exception:
                 raise
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_servers(
+            server_ids=[server_id]
         )
 
         await self.queue.enqueue(
@@ -422,16 +477,8 @@ class ServersService(AbstractServersService):
         if not updated_entity:
             raise NotFoundError("Server {server_id} not found", server_id=server_id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_servers(
+            server_ids=[server_id]
         )
 
         return self.servers_mapper.entity_to_dto(
@@ -468,20 +515,9 @@ class ServersService(AbstractServersService):
             server_id=server_id
         )
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_ITEM_KEY,
-                    server_id=server_id
-                )
-            ]
+        await self._invalidate_servers(
+            server_ids=[server_id],
+            with_attributes=True
         )
 
         game_module, loader = await self._get_server_data(
@@ -535,26 +571,9 @@ class ServersService(AbstractServersService):
             server_ids=server_ids_batch
         )
 
-        patterns_to_delete = [
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.SERVERS_PAGE_KEY
-            )
-        ]
-
-        for entity in received_entities:
-            patterns_to_delete.extend([
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=entity.id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_ITEM_KEY,
-                    server_id=entity.id
-                )
-            ])
-
-        await self.cache_client.delete(
-            patterns=patterns_to_delete
+        await self._invalidate_servers(
+            server_ids=[entity.id for entity in received_entities],
+            with_attributes=True
         )
 
         for entity in received_entities:

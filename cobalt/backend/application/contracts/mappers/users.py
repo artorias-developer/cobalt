@@ -15,6 +15,7 @@ from domain.entities import (
 )
 from application.dtos import (
     UserDto,
+    UserCredentialsDto,
     UsersPageDto,
     UsersGetPageDto,
     UserCreateDto,
@@ -40,6 +41,22 @@ class AbstractUsersServiceMapper(ABC):
 
         Returns:
         - UserDto: UserDto object.
+        """
+        ...
+
+    @abstractmethod
+    def entity_to_credentials_dto(
+        self,
+        entity: UserEntity
+    ) -> UserCredentialsDto:
+        """
+        Converts UserEntity object to UserCredentialsDto object.
+
+        Parameters:
+        - entity: UserEntity object.
+
+        Returns:
+        - UserCredentialsDto: UserCredentialsDto object.
         """
         ...
 
