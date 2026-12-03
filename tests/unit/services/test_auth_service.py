@@ -118,6 +118,16 @@ class TestGetSessionUser:
         cache_client.expire.assert_awaited_once_with(key="session:abc", seconds=CacheConstants.EXPIRATION_1_DAY)
         users_service_mock.get_one_by_id.assert_awaited_once_with(user_id=8)
 
+    async def test_accepts_session_value_as_bytes(self, service, cache_client, users_service_mock):
+        user = make_user_dto(user_id=8)
+        cache_client.get.return_value = b"8:sessions-version"
+        users_service_mock.get_one_by_id.return_value = user
+
+        assert await service.get_session_user("abc") == user
+
+        users_service_mock.get_one_by_id.assert_awaited_once_with(user_id=8)
+        cache_client.delete.assert_not_awaited()
+
     async def test_session_from_before_password_change_is_rejected_and_deleted(
         self, service, cache_client, users_service_mock
     ):

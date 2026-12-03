@@ -219,6 +219,10 @@ class AuthService(AbstractAuthService):
         if not cached:
             return None
 
+        # Redis returns raw bytes; str(bytes) would give "b'...'" and break the parsing below.
+        if isinstance(cached, bytes):
+            cached = cached.decode()
+
         user_id, separator, sessions_version = str(cached).partition(
             CacheConstants.SESSION_VALUE_SEPARATOR
         )
