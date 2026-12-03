@@ -8,6 +8,7 @@ from typing import List
 
 from application.dtos import (
     UserDto,
+    UserCredentialsDto,
     UsersGetPageDto,
     UsersPageDto,
     UserCreateDto,
@@ -65,6 +66,44 @@ class AbstractUsersService(ABC):
 
         Returns:
         - UserDto: UserDto object.
+        """
+        ...
+
+    @abstractmethod
+    async def get_credentials_by_id(
+        self,
+        user_id: int
+    ) -> UserCredentialsDto:
+        """
+        Gets the password hash and salt of a user by ID. Never cached.
+
+        Parameters:
+        - user_id: User ID.
+
+        Returns:
+        - UserCredentialsDto: UserCredentialsDto object.
+
+        Raises:
+        - NotFoundError: If the user does not exist.
+        """
+        ...
+
+    @abstractmethod
+    async def get_credentials_by_login(
+        self,
+        login: str
+    ) -> UserCredentialsDto:
+        """
+        Gets the password hash and salt of a user by login. Never cached.
+
+        Parameters:
+        - login: User login.
+
+        Returns:
+        - UserCredentialsDto: UserCredentialsDto object.
+
+        Raises:
+        - AuthenticationError: If the user does not exist.
         """
         ...
 

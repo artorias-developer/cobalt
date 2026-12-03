@@ -10,17 +10,18 @@ All external dependencies (cache, repositories, hasher, WebSocket connections, i
 are replaced with autospec mocks, so method names and signatures are checked against the contracts.
 """
 
-from collections import defaultdict
-from typing import Any
+from typing import Dict
 from unittest.mock import AsyncMock, MagicMock, create_autospec, sentinel
 
 import pytest
+from orjson import loads
 
 from domain.repositories import (
     AbstractRolesRepository,
     AbstractServersRepository,
     AbstractUsersRepository
 )
+from application.clients.caches.shared import CacheEntry
 from application.contracts.clients import (
     AbstractCacheClient,
     AbstractContainersClient,
@@ -48,15 +49,36 @@ from application.contracts.services import (
 )
 
 
-def _format_pattern(pattern: str, **kwargs: Any) -> str:
-    # Mirrors RedisCacheClient.format_pattern: missing placeholders become "*".
-    return pattern.format_map(defaultdict(lambda: "*", **kwargs))
+@pytest.fixture
+def cache_values() -> Dict[str, str]:
+    """
+    Cached JSON values by key, read by the `cache_client` mock; put a DTO's JSON here to simulate a cache hit.
+    """
+    return {}
 
 
 @pytest.fixture
-def cache_client() -> MagicMock:
+def cache_client(cache_values) -> MagicMock:
+    """
+    Cache client mock: `get_item` and `get_page` return an entry with the value from `cache_values` or a miss
+    (pages use the version "current"), so services run their real loading code on a miss.
+    """
     mock = create_autospec(AbstractCacheClient, instance=True)
-    mock.format_pattern.side_effect = _format_pattern
+
+    async def get_item(key, version_key, dto_type):
+        value = dto_type.from_dict(loads(cache_values[key])) if key in cache_values else None
+        return CacheEntry(key=key, version_key=version_key, version="current", value=value)
+
+    async def get_page(key_template, key_values, version_key, dto_type):
+        return await get_item(
+            key=key_template.format(version="current", **key_values),
+            version_key=version_key,
+            dto_type=dto_type
+        )
+
+    mock.format_key.side_effect = lambda template, **values: template.format(**values)
+    mock.get_item.side_effect = get_item
+    mock.get_page.side_effect = get_page
     mock.get.return_value = None
     return mock
 

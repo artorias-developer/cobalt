@@ -26,6 +26,7 @@ from application.contracts.mappers import (
 )
 from application.dtos import (
     UserDto,
+    UserCredentialsDto,
     UsersPageDto,
     UsersGetPageDto,
     UserCreateDto,
@@ -64,8 +65,7 @@ class UsersServiceMapper(AbstractUsersServiceMapper):
         return UserDto(
             id=entity.id,
             login=entity.login.value,
-            hashed_password=entity.hashed_password.value,
-            salt=entity.salt.value,
+            sessions_version=entity.sessions_version,
             role=self.roles_mapper.entity_to_dto(
                 entity=entity.role
             ),
@@ -74,6 +74,26 @@ class UsersServiceMapper(AbstractUsersServiceMapper):
             ),
             created_at=entity.created_at,
             updated_at=entity.updated_at
+        )
+
+    def entity_to_credentials_dto(
+        self,
+        entity: UserEntity
+    ) -> UserCredentialsDto:
+        """
+        Converts UserEntity object to UserCredentialsDto object.
+
+        Parameters:
+        - entity: UserEntity object.
+
+        Returns:
+        - UserCredentialsDto: UserCredentialsDto object.
+        """
+        return UserCredentialsDto(
+            id=entity.id,
+            hashed_password=entity.hashed_password.value,
+            salt=entity.salt.value,
+            sessions_version=entity.sessions_version
         )
 
     def entities_to_dtos(
@@ -141,7 +161,8 @@ class UsersServiceMapper(AbstractUsersServiceMapper):
         self,
         dto: UserCreateDto,
         hashed_password: str,
-        salt: str
+        salt: str,
+        sessions_version: str
     ) -> UserCreateEntity:
         """
         Converts UserCreateDto object to UserCreateEntity object.
@@ -150,6 +171,7 @@ class UsersServiceMapper(AbstractUsersServiceMapper):
         - dto: UserCreateDto object.
         - hashed_password: Hashed password.
         - salt: User salt.
+        - sessions_version: Version of the user's sessions.
 
         Returns:
         - UserCreateEntity: UserCreateEntity object.
@@ -158,6 +180,7 @@ class UsersServiceMapper(AbstractUsersServiceMapper):
             login=Login(dto.login),
             hashed_password=HashedPassword(hashed_password),
             salt=Salt(salt),
+            sessions_version=sessions_version,
             role_id=dto.role_id
         )
 
@@ -166,7 +189,8 @@ class UsersServiceMapper(AbstractUsersServiceMapper):
         user_id: int,
         dto: UserUpdateDto,
         hashed_password: Optional[str] = None,
-        salt: Optional[str] = None
+        salt: Optional[str] = None,
+        sessions_version: Optional[str] = None
     ) -> UserUpdateEntity:
         """
         Converts UserUpdateDto object to UserUpdateEntity object.
@@ -176,6 +200,7 @@ class UsersServiceMapper(AbstractUsersServiceMapper):
         - dto: UserUpdateDto object.
         - hashed_password: Hashed password.
         - salt: Password hashing salt.
+        - sessions_version: New version of the user's sessions (None keeps it).
 
         Returns:
         - UserUpdateEntity: UserUpdateEntity object.
@@ -185,5 +210,6 @@ class UsersServiceMapper(AbstractUsersServiceMapper):
             login=Login(dto.login) if dto.login is not None else None,
             hashed_password=HashedPassword(hashed_password) if hashed_password is not None else None,
             salt=Salt(salt) if salt is not None else None,
+            sessions_version=sessions_version,
             role_id=dto.role_id
         )

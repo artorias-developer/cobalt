@@ -33,6 +33,8 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "Babel",
+    "httpx2",
     "pydevd-pycharm",
     "pytest",
     "pytest-asyncio",

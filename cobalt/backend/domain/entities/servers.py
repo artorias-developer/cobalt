@@ -18,7 +18,7 @@ from domain.value_objects import (
     PageLimit,
     Search
 )
-from domain.entities.games import GameEntity
+from domain.entities.games import GameShortEntity
 from domain.entities.loaders import LoaderEntity
 from domain.entities.attributes import AttributeEntity
 
@@ -28,7 +28,7 @@ class ServerEntity:
     id: int
     name: ServerName
     version: LoaderVersion
-    game: GameEntity
+    game: GameShortEntity
     loader: LoaderEntity
     attributes: List[AttributeEntity]
     state: ServerStateEnum

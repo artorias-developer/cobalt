@@ -3,6 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
+from asyncio import to_thread
 from os import urandom
 from hashlib import sha256
 
@@ -66,7 +67,7 @@ class BcryptHasher(AbstractHasher):
         """
         return urandom(length).hex()
 
-    def hash(
+    async def hash(
         self,
         plain: str,
         salt: str
@@ -86,14 +87,15 @@ class BcryptHasher(AbstractHasher):
             salt=salt
         )
 
-        bcrypt_hash = hashpw(
+        bcrypt_hash = await to_thread(
+            hashpw,
             sha256_hash,
             gensalt(self.bcrypt_rounds)
         )
 
         return bcrypt_hash.decode("utf-8")
 
-    def verify(
+    async def verify(
         self,
         plain: str,
         hashed: str,
@@ -115,7 +117,8 @@ class BcryptHasher(AbstractHasher):
             salt=salt
         )
 
-        return checkpw(
+        return await to_thread(
+            checkpw,
             sha256_hash,
             hashed.encode("utf-8")
         )

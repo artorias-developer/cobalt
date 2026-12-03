@@ -20,7 +20,13 @@ class GameDto(BaseDto):
     loaders: List[LoaderDto]
     created_at: datetime
     updated_at: datetime
-    
+
+class GameShortDto(BaseDto):
+    id: int
+    name: str
+    created_at: datetime
+    updated_at: datetime
+
 class GamesPageDto(BaseDto):
     games: List[GameDto]
     total: int

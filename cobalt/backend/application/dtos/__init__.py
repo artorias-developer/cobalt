@@ -34,6 +34,7 @@ from .files import (
 )
 from .games import (
     GameDto,
+    GameShortDto,
     GamesGetPageDto,
     GamesPageDto,
     GameCreateDto,
@@ -78,6 +79,7 @@ from .settings import (
 )
 from .users import (
     UserDto,
+    UserCredentialsDto,
     UsersGetPageDto,
     UsersPageDto,
     UserCreateDto,
@@ -108,6 +110,7 @@ __all__ = [
     "FilesExtractDto",
     "AuthUpdateCredentialsDto",
     "GameDto",
+    "GameShortDto",
     "GamesGetPageDto",
     "GamesPageDto",
     "GameCreateDto",
@@ -138,6 +141,7 @@ __all__ = [
     "SettingsDto",
     "SettingsUpdateDto",
     "UserDto",
+    "UserCredentialsDto",
     "UsersGetPageDto",
     "UsersPageDto",
     "UserCreateDto",

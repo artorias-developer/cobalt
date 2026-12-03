@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from typing import List
+from typing import List, AsyncGenerator
 
 from fastapi import UploadFile
 
@@ -45,6 +45,7 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
     """
     Mapper for files router.
     """
+    _UPLOAD_CHUNK_SIZE = 128 * 1024
 
     def dto_to_schema(
         self,
@@ -184,6 +185,24 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
             content=schema.content
         )
 
+    @staticmethod
+    async def _iter_chunks(
+        file: UploadFile,
+        chunk_size: int
+    ) -> AsyncGenerator[bytes, None]:
+        """
+        Reads an uploaded file in chunks, so it is never held in memory as a whole.
+
+        Parameters:
+        - file: Uploaded file.
+        - chunk_size: Chunk size in bytes.
+
+        Returns:
+        - AsyncGenerator[bytes, None]: File chunks.
+        """
+        while chunk := await file.read(chunk_size):
+            yield chunk
+
     async def upload_schema_to_dto(
         self,
         path: str,
@@ -197,12 +216,12 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         - files: List of uploaded files.
 
         Returns:
-        - FilesUploadDto: FilesUploadDto object.
+        - FilesUploadDto: FilesUploadDto object with the files as chunk streams.
         """
         return FilesUploadDto(
             path=path,
             files=[
-                (file.filename, await file.read())
+                (file.filename, self._iter_chunks(file, self._UPLOAD_CHUNK_SIZE))
                 for file in files
             ]
         )

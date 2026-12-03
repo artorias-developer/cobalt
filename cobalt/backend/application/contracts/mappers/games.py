@@ -8,6 +8,7 @@ from typing import List
 
 from domain.entities import (
     GameEntity,
+    GameShortEntity,
     GamesPageEntity,
     GamesGetPageEntity,
     GameCreateEntity,
@@ -15,6 +16,7 @@ from domain.entities import (
 )
 from application.dtos import (
     GameDto,
+    GameShortDto,
     GamesPageDto,
     GamesGetPageDto,
     GameCreateDto,
@@ -40,6 +42,22 @@ class AbstractGamesServiceMapper(ABC):
 
         Returns:
         - GameDto: GameDto object.
+        """
+        ...
+
+    @abstractmethod
+    def short_entity_to_dto(
+        self,
+        entity: GameShortEntity
+    ) -> GameShortDto:
+        """
+        Converts GameShortEntity object to GameShortDto object.
+
+        Parameters:
+        - entity: GameShortEntity object.
+
+        Returns:
+        - GameShortDto: GameShortDto object.
         """
         ...
 

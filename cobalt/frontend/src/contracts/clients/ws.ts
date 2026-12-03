@@ -48,7 +48,8 @@ export interface IWsClient {
   send(event: string, data?: Record<string, unknown>): void
 
   /**
-   * Subscribes to a server-side event and sends initial data if provided.
+   * Subscribes to a server-side event. Subscriptions are counted per event and payload and re-sent after a
+   * reconnect.
    *
    * Parameters:
    * - event: The name of the event to subscribe to.
@@ -60,16 +61,17 @@ export interface IWsClient {
   subscribe(event: string, data?: Record<string, unknown>): void
 
   /**
-   * Unsubscribes from a server-side event.
+   * Unsubscribes from a server-side event once the last subscriber with the same event and payload leaves.
    *
    * Parameters:
-   * - event: The name of the event to unsubscribe from.
-   * - data?: Optional payload for the unsubscription message.
+   * - subscribeEvent: The event the subscription was created with.
+   * - unsubscribeEvent: The name of the event to unsubscribe with.
+   * - data?: Optional payload, the same as on subscribe.
    *
    * Returns:
    * - void.
    */
-  unsubscribe(event: string, data?: Record<string, unknown>): void
+  unsubscribe(subscribeEvent: string, unsubscribeEvent: string, data?: Record<string, unknown>): void
 
   /**
    * Registers a handler function for a specific event.

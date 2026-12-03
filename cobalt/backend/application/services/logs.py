@@ -3,9 +3,10 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from asyncio import Task, Event, Lock, create_task, sleep, current_task
+from asyncio import CancelledError, Task, Event, Lock, create_task, sleep, current_task
+from contextlib import aclosing
 from time import time_ns
-from typing import List, Dict, Optional, Tuple
+from typing import ClassVar, List, Dict, Optional, Tuple
 
 from domain.enums import EnvironmentEnum
 from domain.exceptions import NotFoundError, UnexpectedError
@@ -31,6 +32,10 @@ class LogsService(AbstractLogsService):
     """
     Logs service.
     """
+    _FLUSH_INTERVAL_SECONDS: ClassVar[float] = 0.3
+    _RECONNECT_DELAY_SECONDS: ClassVar[float] = 1
+    _BATCH_SIZE: ClassVar[int] = 100
+
     _HOST_CONTAINER: str
     _streaming_tasks: Dict[str, Task]
     _cursors: Dict[str, Tuple[int, int]]
@@ -106,7 +111,8 @@ class LogsService(AbstractLogsService):
         """
         Sends batch to room and advances room cursor.
 
-        Must be called while holding the batch lock.
+        Must be called while holding the batch lock. A batch for a room without
+        subscribers is dropped.
 
         Parameters:
         - room_name: Room name.
@@ -121,12 +127,27 @@ class LogsService(AbstractLogsService):
             return
 
         items = batch.copy()
+        batch.clear()
 
-        await self._send_batch(
-            room_name,
-            [log_data for log_data, _ in items],
-            event,
-            server_id
+        has_subscribers = await self.connections_manager.has_connections(
+            room_name=room_name
+        )
+
+        if not has_subscribers:
+            return
+
+        data: Dict = {
+            "type": "message",
+            "event": event,
+            "data": [log_data for log_data, _ in items]
+        }
+
+        if server_id is not None:
+            data["server_id"] = server_id
+
+        await self.connections_manager.send_to_room(
+            room_name=room_name,
+            data=data
         )
 
         self._advance_cursor(
@@ -134,87 +155,89 @@ class LogsService(AbstractLogsService):
             [timestamp_nanoseconds for _, timestamp_nanoseconds in items]
         )
 
-        batch.clear()
-
-    async def _has_active_room(
+    def _is_streaming(
         self,
         room_name: str
     ) -> bool:
         """
-        Checks if room has active connections.
+        Checks if a live stream is registered for a room and has not finished.
 
         Parameters:
         - room_name: Room name.
 
         Returns:
-        - bool: True if room has active connections, False otherwise.
+        - bool: True if the room has a running stream, False otherwise.
         """
-        room = await self.connections_manager.get_room(room_name=room_name)
-        return room is not None and len(room.connections) > 0
+        task = self._streaming_tasks.get(room_name)
 
-    async def _send_batch(
+        return task is not None and not task.done()
+
+    def _release_room(
         self,
         room_name: str,
-        batch_data: List,
-        event: str,
-        server_id: Optional[int] = None
+        stream_task: Task
     ) -> None:
         """
-        Sends batch of logs to room.
+        Removes the stream of a room from the registry, together with its cursor.
+
+        Runs synchronously right after the check that found the room empty, so a
+        subscriber that joins afterwards never sees a stream that is about to stop
+        and starts a new one instead.
 
         Parameters:
         - room_name: Room name.
-        - batch_data: Batch data.
-        - event: Event name.
-        - server_id: Server ID (optional, only for server logs).
+        - stream_task: Stream task that is being stopped.
 
         Returns:
         - None.
         """
-        room = await self.connections_manager.get_room(
-            room_name=room_name
-        )
+        if self._streaming_tasks.get(room_name) is not stream_task:
+            return
 
-        if room:
-            data: Dict = {
-                "type": "message",
-                "event": event,
-                "data": batch_data
-            }
-
-            if server_id is not None:
-                data["server_id"] = server_id
-
-            await self.connections_manager.send_to_room(
-                room_name=room_name,
-                data=data
-            )
+        self._streaming_tasks.pop(room_name, None)
+        self._cursors.pop(room_name, None)
 
     async def _periodic_flush(
         self,
         room_name: str,
         batch: List,
         batch_lock: Lock,
-        stop_flusher: Event,
+        stream_task: Task,
+        stop_requested: Event,
         event: str,
         server_id: Optional[int] = None
     ) -> None:
         """
-        Periodically flushes batch to room.
+        Periodically flushes batch to room and stops the stream once the room is empty.
+
+        The stream waits for the next log line, which never comes for a silent
+        server, so the flusher is the one that notices the last unsubscribe and
+        cancels the stream.
 
         Parameters:
         - room_name: Room name.
         - batch: Batch list.
         - batch_lock: Batch lock.
-        - stop_flusher: Stop event.
+        - stream_task: Stream task to cancel when the room is empty.
+        - stop_requested: Event set before the flusher cancels the stream.
         - event: Event name.
         - server_id: Server ID (optional, only for server logs).
 
         Returns:
         - None.
         """
-        while not stop_flusher.is_set():
-            await sleep(0.3)
+        while True:
+            await sleep(self._FLUSH_INTERVAL_SECONDS)
+
+            has_subscribers = await self.connections_manager.has_connections(
+                room_name=room_name
+            )
+
+            if not has_subscribers:
+                self._release_room(room_name, stream_task)
+                stop_requested.set()
+                stream_task.cancel()
+                return
 
             async with batch_lock:
                 await self._flush(room_name, batch, event, server_id)
@@ -231,7 +254,8 @@ class LogsService(AbstractLogsService):
         Background task for streaming logs to a room.
 
         After a container restart the stream is reconnected from the room cursor,
-        so logs printed while the stream was down are not lost.
+        so logs printed while the stream was down are not lost. The stream ends
+        when the room has no subscribers left.
 
         Parameters:
         - room_name: Room name to stream logs to.
@@ -243,9 +267,10 @@ class LogsService(AbstractLogsService):
         Returns:
         - None.
         """
+        stream_task = current_task()
         batch = []
         batch_lock = Lock()
-        stop_flusher = Event()
+        stop_requested = Event()
 
         self._cursors.setdefault(room_name, (time_ns(), 0))
 
@@ -254,14 +279,15 @@ class LogsService(AbstractLogsService):
                 room_name=room_name,
                 batch=batch,
                 batch_lock=batch_lock,
-                stop_flusher=stop_flusher,
+                stream_task=stream_task,
+                stop_requested=stop_requested,
                 event=event,
                 server_id=server_id
             )
         )
 
         try:
-            while await self._has_active_room(room_name):
+            while await self.connections_manager.has_connections(room_name=room_name):
                 since_nanoseconds, lines_to_skip = self._cursors[room_name]
 
                 try:
@@ -271,43 +297,38 @@ class LogsService(AbstractLogsService):
                         since_nanoseconds=since_nanoseconds
                     )
 
-                    async for log in logs:
-                        if not await self._has_active_room(room_name):
-                            break
+                    async with aclosing(logs):
+                        async for log in logs:
+                            if lines_to_skip > 0 and log.timestamp_nanoseconds == since_nanoseconds:
+                                lines_to_skip -= 1
+                                continue
 
-                        if lines_to_skip > 0 and log.timestamp_nanoseconds == since_nanoseconds:
-                            lines_to_skip -= 1
-                            continue
-
-                        log_dto = self.logs_mapper.dataclass_to_dto(
-                            dataclass=log
-                        )
-
-                        async with batch_lock:
-                            batch.append(
-                                (log_dto.model_dump(mode="json"), log.timestamp_nanoseconds)
+                            log_dto = self.logs_mapper.dataclass_to_dto(
+                                dataclass=log
                             )
 
-                            if len(batch) >= 100:
-                                await self._flush(room_name, batch, event, server_id)
+                            async with batch_lock:
+                                batch.append(
+                                    (log_dto.model_dump(mode="json"), log.timestamp_nanoseconds)
+                                )
+
+                                if len(batch) >= self._BATCH_SIZE:
+                                    await self._flush(room_name, batch, event, server_id)
                 except (NotFoundError, UnexpectedError):
                     pass
-                finally:
-                    async with batch_lock:
-                        await self._flush(room_name, batch, event, server_id)
 
-                    await sleep(1)
+                async with batch_lock:
+                    await self._flush(room_name, batch, event, server_id)
 
+                await sleep(self._RECONNECT_DELAY_SECONDS)
+        except CancelledError:
+            if not stop_requested.is_set():
+                raise
+
+            stream_task.uncancel()
         finally:
-            stop_flusher.set()
-            await flusher_task
-
-            async with batch_lock:
-                await self._flush(room_name, batch, event, server_id)
-
-            if self._streaming_tasks.get(room_name) is current_task():
-                self._streaming_tasks.pop(room_name, None)
-                self._cursors.pop(room_name, None)
+            flusher_task.cancel()
+            self._release_room(room_name, stream_task)
 
     def _requires_container_timestamps(
         self,
@@ -410,16 +431,16 @@ class LogsService(AbstractLogsService):
             }
         )
 
-        if room_name not in self._streaming_tasks:
-            task = create_task(
-                self._stream_logs_to_room(
-                    room_name=room_name,
-                    container_name=self._HOST_CONTAINER,
-                    event=LogEventEnum.HOST_LOG
-                )
-            )
+        if self._is_streaming(room_name):
+            return
 
-            self._streaming_tasks[room_name] = task
+        self._streaming_tasks[room_name] = create_task(
+            self._stream_logs_to_room(
+                room_name=room_name,
+                container_name=self._HOST_CONTAINER,
+                event=LogEventEnum.HOST_LOG
+            )
+        )
 
     async def subscribe_server(
         self,
@@ -455,26 +476,29 @@ class LogsService(AbstractLogsService):
             }
         )
 
-        if room_name not in self._streaming_tasks:
-            server = await self.servers_service.get_one_by_id(
-                server_id=dto.server_id
-            )
+        if self._is_streaming(room_name):
+            return
 
-            with_timestamps = self._requires_container_timestamps(
-                game_name=server.game.name
-            )
+        server = await self.servers_service.get_one_by_id(
+            server_id=dto.server_id
+        )
 
-            task = create_task(
-                self._stream_logs_to_room(
-                    room_name=room_name,
-                    container_name=container_name,
-                    event=LogEventEnum.SERVER_LOG,
-                    server_id=dto.server_id,
-                    timestamps=with_timestamps
-                )
-            )
+        with_timestamps = self._requires_container_timestamps(
+            game_name=server.game.name
+        )
 
-            self._streaming_tasks[room_name] = task
+        if self._is_streaming(room_name):
+            return
+
+        self._streaming_tasks[room_name] = create_task(
+            self._stream_logs_to_room(
+                room_name=room_name,
+                container_name=container_name,
+                event=LogEventEnum.SERVER_LOG,
+                server_id=dto.server_id,
+                timestamps=with_timestamps
+            )
+        )
 
     async def unsubscribe_host(
         self,

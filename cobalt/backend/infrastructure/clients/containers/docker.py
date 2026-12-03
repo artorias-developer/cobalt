@@ -1,11 +1,16 @@
+#  Copyright (C) 2026 Artorias
+#  Author: Artorias
+#  Repository: https://github.com/artorias-developer/cobalt
+#  SPDX-License-Identifier: AGPL-3.0-or-later
+
 from datetime import datetime, timezone
 from os import environ
 from pathlib import Path
-from asyncio import create_subprocess_exec
-from asyncio.subprocess import PIPE, STDOUT
+from asyncio import CancelledError, create_subprocess_exec, wait_for
+from asyncio.subprocess import PIPE, STDOUT, Process
 from codecs import getincrementaldecoder
 from tempfile import TemporaryDirectory
-from typing import Dict, Optional, Any, List, AsyncGenerator, Union, Tuple, Literal
+from typing import Dict, Optional, Any, List, AsyncGenerator, Union, Tuple, Literal, Set
 from urllib.parse import quote
 
 from orjson import dumps
@@ -87,6 +92,7 @@ class DockerClient(AbstractContainersClient):
     _NANOSECONDS_IN_SECOND = 1_000_000_000
     _CATCHUP_LIMIT = 500
     _BUILD_ERROR_TAIL = 3000
+    _BUILD_TERMINATE_TIMEOUT_SECONDS = 10
     _BUILD_FLAGS = {
         "nocache": "--no-cache",
         "pull": "--pull"
@@ -326,6 +332,9 @@ class DockerClient(AbstractContainersClient):
 
         Returns:
         - str: Built image ID or tag.
+
+        When the calling task is canceled, the "docker build" process is stopped, so BuildKit
+        cancels the build instead of finishing it in the background.
         """
         unknown = set(kwargs) - set(self._BUILD_FLAGS) - set(self._BUILD_OPTIONS)
 
@@ -378,7 +387,14 @@ class DockerClient(AbstractContainersClient):
                     env=env
                 )
 
-                output, _ = await process.communicate()
+                try:
+                    output, _ = await process.communicate()
+                except CancelledError:
+                    await self._stop_process(
+                        process=process
+                    )
+
+                    raise
             except OSError as e:
                 raise UnexpectedError(
                     'Error while building image "{tag}": cannot run "{cli}"',
@@ -398,6 +414,36 @@ class DockerClient(AbstractContainersClient):
             image_id = iid_file.read_text().strip() if iid_file.exists() else None
 
         return image_id or tag
+
+    async def _stop_process(
+        self,
+        process: Process
+    ) -> None:
+        """
+        Stops a child process: terminates it, and kills it if it does not exit in time.
+
+        Parameters:
+        - process: Process object.
+
+        Returns:
+        - None.
+        """
+        if process.returncode is not None:
+            return
+
+        try:
+            process.terminate()
+        except ProcessLookupError:
+            return
+
+        try:
+            await wait_for(
+                process.wait(),
+                timeout=self._BUILD_TERMINATE_TIMEOUT_SECONDS
+            )
+        except TimeoutError:
+            process.kill()
+            await process.wait()
 
     async def image_remove(
         self,
@@ -915,6 +961,43 @@ class DockerClient(AbstractContainersClient):
             },
             error=error
         )
+
+    async def containers_get_used_ports(
+        self,
+        ports_label: str
+    ) -> Set[int]:
+        """
+        Gets ports used by containers: published by running ones and listed in the ports label
+        (comma-separated port numbers), which also covers stopped ones.
+
+        Parameters:
+        - ports_label: Label with the container host ports.
+
+        Returns:
+        - Set: Host port numbers.
+        """
+        response = await self._call(
+            path="/containers/json",
+            params={
+                "all": True
+            },
+            error=UnexpectedError("Error while listing containers")
+        )
+
+        ports = set()
+
+        for item in response.json():
+            for port in item.get("Ports") or []:
+                if port.get("PublicPort"):
+                    ports.add(int(port["PublicPort"]))
+
+            labels = item.get("Labels") or {}
+
+            for port in (labels.get(ports_label) or "").split(","):
+                if port.strip().isdigit():
+                    ports.add(int(port))
+
+        return ports
 
     async def volume_prune(
         self,

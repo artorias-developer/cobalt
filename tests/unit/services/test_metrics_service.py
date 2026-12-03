@@ -55,7 +55,7 @@ class TestHostDisk:
         result = await service.host_disk()
 
         assert result == cached
-        cache_client.get.assert_awaited_once_with(pattern=CacheConstants.METRICS_HOST_DISK_KEY)
+        cache_client.get.assert_awaited_once_with(key=CacheConstants.METRICS_HOST_DISK_KEY)
         assert disk_usage == []
 
     async def test_measures_and_caches_on_miss(self, service, cache_client, disk_usage):
@@ -67,7 +67,7 @@ class TestHostDisk:
         cache_client.set.assert_awaited_once_with(
             key=CacheConstants.METRICS_HOST_DISK_KEY,
             value=result.model_dump_json(),
-            expire=CacheConstants.TTL_5_MINUTES
+            expire=CacheConstants.EXPIRATION_5_MINUTES
         )
 
     async def test_refresh_bypasses_cache(self, service, cache_client, disk_usage):

@@ -9,7 +9,6 @@ from typing import Optional
 from domain.exceptions import (
     ConflictError,
     AuthenticationError,
-    NotFoundError,
     ValidationError
 )
 from domain.value_objects import Password, Login
@@ -65,23 +64,20 @@ class AuthService(AbstractAuthService):
         login = Login(dto.login)
         password = Password(dto.password)
 
-        received_dto = await self.users_service.get_one_by_login(
+        credentials = await self.users_service.get_credentials_by_login(
             login=login.value
         )
 
-        if not received_dto:
-            raise AuthenticationError("Invalid login or password")
-
-        if not self.hasher.verify(
+        if not await self.hasher.verify(
             plain=password.value,
-            hashed=received_dto.hashed_password,
-            salt=received_dto.salt
+            hashed=credentials.hashed_password,
+            salt=credentials.salt
         ):
             raise AuthenticationError("Invalid login or password")
 
         if old_session_id:
-            old_key = self.cache_client.format_pattern(
-                pattern=CacheConstants.SESSION_KEY,
+            old_key = self.cache_client.format_key(
+                template=CacheConstants.SESSION_KEY,
                 session_id=old_session_id
             )
 
@@ -91,15 +87,18 @@ class AuthService(AbstractAuthService):
 
         session_id = token_urlsafe(32)
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SESSION_KEY,
+        key = self.cache_client.format_key(
+            template=CacheConstants.SESSION_KEY,
             session_id=session_id
         )
 
         await self.cache_client.set(
             key=key,
-            value=str(received_dto.id),
-            expire=CacheConstants.TTL_1_DAY,
+            value=CacheConstants.SESSION_VALUE.format(
+                user_id=credentials.id,
+                sessions_version=credentials.sessions_version
+            ),
+            expire=CacheConstants.EXPIRATION_1_DAY,
             raise_on_error=True
         )
 
@@ -120,8 +119,8 @@ class AuthService(AbstractAuthService):
         Returns:
         - None.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SESSION_KEY,
+        key = self.cache_client.format_key(
+            template=CacheConstants.SESSION_KEY,
             session_id=session_id
         )
 
@@ -132,24 +131,25 @@ class AuthService(AbstractAuthService):
     async def update_credentials(
         self,
         user_id: int,
-        dto: AuthUpdateCredentialsDto
+        dto: AuthUpdateCredentialsDto,
+        session_id: Optional[str] = None
     ) -> None:
         """
         Updates user login and/or password.
+        A new password ends every other session of the user; the given current session is written
+        again with the new sessions version, so it stays valid.
 
         Parameters:
         - user_id: User ID.
         - dto: AuthUpdateCredentialsDto object.
+        - session_id: Current session ID.
 
         Returns:
         - None.
         """
-        received_dto = await self.users_service.get_one_by_id(
+        credentials = await self.users_service.get_credentials_by_id(
             user_id=user_id
         )
-
-        if not received_dto:
-            raise NotFoundError("User not found")
 
         if dto.new_password:
             if not dto.old_password:
@@ -157,10 +157,10 @@ class AuthService(AbstractAuthService):
 
             old_password = Password(dto.old_password)
 
-            is_valid = self.hasher.verify(
+            is_valid = await self.hasher.verify(
                 plain=old_password.value,
-                hashed=received_dto.hashed_password,
-                salt=received_dto.salt
+                hashed=credentials.hashed_password,
+                salt=credentials.salt
             )
 
             if not is_valid:
@@ -171,26 +171,43 @@ class AuthService(AbstractAuthService):
             password=dto.new_password
         )
 
-        await self.users_service.update_one(
+        updated_user = await self.users_service.update_one(
             user_id=user_id,
             dto=user_update_dto
         )
+
+        if dto.new_password and session_id:
+            await self.cache_client.set(
+                key=self.cache_client.format_key(
+                    template=CacheConstants.SESSION_KEY,
+                    session_id=session_id
+                ),
+                value=CacheConstants.SESSION_VALUE.format(
+                    user_id=user_id,
+                    sessions_version=updated_user.sessions_version
+                ),
+                expire=CacheConstants.EXPIRATION_1_DAY,
+                raise_on_error=True
+            )
 
     async def get_session_user(
         self,
         session_id: str
     ) -> Optional[UserDto]:
         """
-        Gets session by ID.
+        Gets the user of a session.
+
+        The session is valid only while it carries the user's current sessions version; a session
+        from before a password change (or in an old format) is deleted.
 
         Parameters:
         - session_id: Session ID.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: UserDto object, or None if the session is missing or no longer valid.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SESSION_KEY,
+        key = self.cache_client.format_key(
+            template=CacheConstants.SESSION_KEY,
             session_id=session_id
         )
 
@@ -199,16 +216,34 @@ class AuthService(AbstractAuthService):
             raise_on_error=True
         )
 
-        if cached:
-            await self.cache_client.expire(
-                key=key,
-                seconds=CacheConstants.TTL_1_DAY
+        if not cached:
+            return None
+
+        # Redis returns raw bytes; str(bytes) would give "b'...'" and break the parsing below.
+        if isinstance(cached, bytes):
+            cached = cached.decode()
+
+        user_id, separator, sessions_version = str(cached).partition(
+            CacheConstants.SESSION_VALUE_SEPARATOR
+        )
+
+        received_user = None
+
+        if separator and user_id.isdigit():
+            received_user = await self.users_service.get_one_by_id(
+                user_id=int(user_id)
             )
 
-            received_entity = await self.users_service.get_one_by_id(
-                user_id=int(cached)
+        if received_user is None or received_user.sessions_version != sessions_version:
+            await self.cache_client.delete(
+                keys=key
             )
 
-            return received_entity
+            return None
 
-        return None
+        await self.cache_client.expire(
+            key=key,
+            seconds=CacheConstants.EXPIRATION_1_DAY
+        )
+
+        return received_user

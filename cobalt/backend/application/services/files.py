@@ -3,10 +3,12 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
+from asyncio import to_thread
 from datetime import datetime, timezone
-from pathlib import Path
+from os import O_NOFOLLOW, open as open_descriptor, scandir, stat_result
+from pathlib import Path, PurePosixPath
 from stat import S_ISDIR, S_ISREG
-from typing import List, AsyncIterable, Optional
+from typing import List, AsyncIterable, Optional, Tuple
 
 from aioshutil import copytree, rmtree, move, copy2
 from aiofiles import os, open
@@ -43,6 +45,7 @@ class FilesService(AbstractFilesService):
     Server filesystem service.
     """
     _MAX_FILE_READ_SIZE = 1 * 1024 * 1024
+    _NEW_FILE_MODE = 0o666
 
     app_containers_dir: Path
     archives_manager: AbstractArchivesManager
@@ -105,6 +108,61 @@ class FilesService(AbstractFilesService):
 
         return resolved
 
+    def _resolve_entry_path(
+        self,
+        server_id: int,
+        relative_path: str
+    ) -> Path:
+        """
+        Resolves the parent directory of the given relative path and keeps the last component as it is.
+
+        Operations on an entry itself (delete, rename, move, duplicate) use this path, so a symbolic link
+        is handled as the link and never as its target. The parent must stay within the server root and
+        the entry can never be the root itself.
+
+        Parameters:
+        - server_id: Server ID.
+        - relative_path: Relative path from the server root.
+
+        Returns:
+        - Path: Absolute path of the entry.
+
+        Raises:
+        - PermissionsError: If the parent escapes the server root, the path is the root or its last
+          component is not a plain name.
+        """
+        relative = PurePosixPath("/" + relative_path.lstrip("/"))
+
+        if not relative.name:
+            raise PermissionsError("Operation on the server root is not allowed")
+
+        self._validate_name(relative.name)
+
+        parent = self._resolve_path(server_id, str(relative.parent))
+
+        return parent / relative.name
+
+    @staticmethod
+    def _open_for_writing(
+        file_path: str,
+        flags: int
+    ) -> int:
+        """
+        Opens a file for writing without following a symbolic link in its last component.
+
+        Used as the `opener` of `open`: if the file is (or was replaced by) a symbolic link,
+        opening fails instead of writing through the link. New files get the same mode as with
+        plain `open` (0o666 minus the umask).
+
+        Parameters:
+        - file_path: File path.
+        - flags: Flags from `open`.
+
+        Returns:
+        - int: File descriptor.
+        """
+        return open_descriptor(file_path, flags | O_NOFOLLOW, FilesService._NEW_FILE_MODE)
+
     @staticmethod
     def _validate_name(
         name: str
@@ -152,7 +210,8 @@ class FilesService(AbstractFilesService):
     async def _collect_paths(
         self,
         server_id: int,
-        relative_paths: List[str]
+        relative_paths: List[str],
+        follow_symlinks: bool = False
     ) -> List[Path]:
         """
         Resolves and validates that all given relative paths exist.
@@ -161,9 +220,11 @@ class FilesService(AbstractFilesService):
         Parameters:
         - server_id: Server ID.
         - relative_paths: List of relative paths to resolve.
+        - follow_symlinks: Resolve symbolic links to their targets (reading content); by default the
+          entries themselves are returned (changing entries), see `_resolve_entry_path`.
 
         Returns:
-        - List: List of resolved absolute paths.
+        - List: List of absolute paths.
 
         Raises:
         - NotFoundError: If any path does not exist.
@@ -172,14 +233,52 @@ class FilesService(AbstractFilesService):
         paths = []
 
         for relative_path in relative_paths:
-            target = self._resolve_path(server_id, relative_path, allow_root=False)
+            if follow_symlinks:
+                target = self._resolve_path(server_id, relative_path, allow_root=False)
+                exists = await os.path.exists(target)
+            else:
+                target = self._resolve_entry_path(server_id, relative_path)
+                exists = await os.path.islink(target) or await os.path.exists(target)
 
-            if not await os.path.exists(target):
+            if not exists:
                 raise NotFoundError('Path "{path}" not found', path=relative_path)
 
             paths.append(target)
 
         return paths
+
+    @staticmethod
+    def _scan_directory(
+        target: Path
+    ) -> List[Tuple[Path, stat_result, bool]]:
+        """
+        Lists a directory with the stat of every entry; blocking, run it in a worker thread.
+
+        Entries are stat'ed through `DirEntry.stat()` (symlinks followed, as before); entries that
+        vanish or whose link target is missing are skipped.
+
+        Parameters:
+        - target: Directory path.
+
+        Returns:
+        - List: (entry path, stat result, is directory) tuples.
+
+        Raises:
+        - FileNotFoundError: If the directory does not exist.
+        - NotADirectoryError: If the path is not a directory.
+        """
+        entries = []
+
+        with scandir(target) as iterator:
+            for entry in iterator:
+                try:
+                    entry_stat = entry.stat()
+                except FileNotFoundError:
+                    continue
+
+                entries.append((Path(entry.path), entry_stat, S_ISDIR(entry_stat.st_mode)))
+
+        return entries
 
     async def get_list(
         self,
@@ -200,23 +299,14 @@ class FilesService(AbstractFilesService):
         target = self._resolve_path(server_id, dto.path)
 
         try:
-            raw_entries = await os.scandir(target)
+            entries = await to_thread(
+                self._scan_directory,
+                target
+            )
         except FileNotFoundError:
             raise NotFoundError('Path "{path}" not found', path=dto.path)
         except NotADirectoryError:
             raise NotFoundError('Path "{path}" is not a directory', path=dto.path)
-
-        entries = []
-
-        for entry in raw_entries:
-            entry_path = Path(entry.path)
-
-            try:
-                stat = await os.stat(entry_path)
-            except FileNotFoundError:
-                continue
-
-            entries.append((entry_path, stat, S_ISDIR(stat.st_mode)))
 
         entries.sort(key=lambda t: (not t[2], t[0].name.lower()))
 
@@ -355,7 +445,8 @@ class FilesService(AbstractFilesService):
         dto: FilesUploadDto
     ) -> None:
         """
-        Uploads new files. Existing files with the same name are overwritten.
+        Uploads new files. Existing files with the same name are overwritten; an existing symbolic
+        link is replaced by the uploaded file, never written through.
 
         Parameters:
         - server_id: Server ID.
@@ -372,12 +463,16 @@ class FilesService(AbstractFilesService):
         for filename, _ in dto.files:
             self._validate_name(filename)
 
-        for filename, data in dto.files:
+        for filename, chunks in dto.files:
             target = destination / filename
 
+            if await os.path.islink(target):
+                await os.unlink(target)
+
             try:
-                async with open(target, mode="wb") as file:
-                    await file.write(data)
+                async with open(target, mode="wb", opener=self._open_for_writing) as file:
+                    async for chunk in chunks:
+                        await file.write(chunk)
             except FileNotFoundError:
                 raise NotFoundError('Path "{path}" not found', path=dto.path)
             except IsADirectoryError:
@@ -400,7 +495,8 @@ class FilesService(AbstractFilesService):
         """
         paths = await self._collect_paths(
             server_id=server_id,
-            relative_paths=dto.paths
+            relative_paths=dto.paths,
+            follow_symlinks=True
         )
 
         return await self.archives_manager.stream_zip(
@@ -438,7 +534,7 @@ class FilesService(AbstractFilesService):
         for source in sources:
             new_path = destination / source.name
 
-            if await os.path.exists(new_path):
+            if await os.path.islink(new_path) or await os.path.exists(new_path):
                 raise ConflictError('Name "{name}" is already in use', name=source.name)
 
             try:
@@ -464,10 +560,10 @@ class FilesService(AbstractFilesService):
         """
         self._validate_name(dto.name)
 
-        target = self._resolve_path(server_id, dto.path, allow_root=False)
+        target = self._resolve_entry_path(server_id, dto.path)
         destination = target.parent / dto.name
 
-        if not await os.path.exists(target):
+        if not (await os.path.islink(target) or await os.path.exists(target)):
             raise NotFoundError('Path "{path}" not found', path=dto.path)
 
         if destination == target:
@@ -475,12 +571,12 @@ class FilesService(AbstractFilesService):
 
         try:
             if dto.overwrite:
-                if await os.path.isdir(destination):
+                if await os.path.isdir(destination) and not await os.path.islink(destination):
                     raise ConflictError('Directory "{name}" cannot be overwritten', name=dto.name)
 
                 await os.replace(target, destination)
             else:
-                if await os.path.exists(destination):
+                if await os.path.islink(destination) or await os.path.exists(destination):
                     raise ConflictError('Name "{name}" is already in use', name=dto.name)
 
                 await os.rename(target, destination)
@@ -496,6 +592,8 @@ class FilesService(AbstractFilesService):
     ) -> None:
         """
         Duplicates one or multiple files/directories.
+        Symbolic links are copied as links, never followed, so a copy cannot bring in content from
+        outside the server root.
 
         Parameters:
         - server_id: Server ID.
@@ -513,15 +611,15 @@ class FilesService(AbstractFilesService):
             copy_path = source.parent / f"{source.stem}_copy{source.suffix}"
             counter = 1
 
-            while await os.path.exists(copy_path):
+            while await os.path.islink(copy_path) or await os.path.exists(copy_path):
                 copy_path = source.parent / f"{source.stem}_copy_{counter}{source.suffix}"
                 counter += 1
 
             try:
-                if await os.path.isdir(source):
-                    await copytree(str(source), str(copy_path))
+                if await os.path.isdir(source) and not await os.path.islink(source):
+                    await copytree(str(source), str(copy_path), symlinks=True)
                 else:
-                    await copy2(str(source), str(copy_path))
+                    await copy2(str(source), str(copy_path), follow_symlinks=False)
             except FileNotFoundError:
                 raise NotFoundError('Path "{path}" not found', path=source.name)
 
@@ -571,7 +669,7 @@ class FilesService(AbstractFilesService):
         dto: FilesDeleteDto
     ) -> None:
         """
-        Deletes one or multiple files/directories.
+        Deletes one or multiple files/directories. A symbolic link is removed itself, its target is kept.
 
         Parameters:
         - server_id: Server ID.
@@ -587,7 +685,7 @@ class FilesService(AbstractFilesService):
 
         for target in targets:
             try:
-                if await os.path.isdir(target):
+                if await os.path.isdir(target) and not await os.path.islink(target):
                     await rmtree(str(target))
                 else:
                     await os.remove(target)

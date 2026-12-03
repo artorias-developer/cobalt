@@ -4,7 +4,9 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from datetime import datetime
-from typing import Optional, List, Tuple
+from typing import Optional, List, Tuple, AsyncIterable
+
+from pydantic import ConfigDict
 
 from domain.enums import FileTypeEnum
 from application.dtos.base import BaseDto
@@ -66,8 +68,13 @@ class FileCreateDto(BaseDto):
     content: Optional[str] = None
 
 class FilesUploadDto(BaseDto):
+    model_config = ConfigDict(
+        **BaseDto.model_config,
+        arbitrary_types_allowed=True
+    )
+
     path: str
-    files: List[Tuple[str, bytes]]
+    files: List[Tuple[str, AsyncIterable[bytes]]]
 
 class FilesExtractDto(BaseDto):
     path: str

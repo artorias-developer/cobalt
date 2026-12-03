@@ -3,6 +3,8 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
+from contextvars import ContextVar, Token
+from dataclasses import dataclass, field
 from typing import Optional
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
@@ -11,14 +13,28 @@ from application.contracts.databases import AbstractTransactionsManager
 from application.contracts.loggers import AbstractLogger
 
 
+@dataclass(slots=True)
+class _ContextTransaction:
+    """
+    Transaction bound to a single execution context.
+    """
+    session: AsyncSession
+    token: Optional[Token] = field(default=None)
+
+
 class TransactionsManager(AbstractTransactionsManager):
     """
     Transactions manager for Postgres repositories.
-    """
-    session: Optional[AsyncSession]
 
+    A single instance is shared across the application, so the active
+    transaction is stored in a ContextVar: every task (request) and every
+    `async with` block gets its own session, and concurrent requests
+    do not overwrite each other's sessions.
+    """
     session_factory: async_sessionmaker
     logger: AbstractLogger
+
+    _current: ContextVar[Optional[_ContextTransaction]]
 
     def __init__(
         self,
@@ -40,19 +56,46 @@ class TransactionsManager(AbstractTransactionsManager):
         self.session_factory = session_factory
         self.logger = logger
 
-        self.session = None
+        self._current = ContextVar(
+            f"postgres_transaction_{id(self)}",
+            default=None
+        )
 
-    async def __aenter__(self) -> "TransactionsManager":
+    @property
+    def session(self) -> AsyncSession:
         """
-        Starts a new database transaction.
+        Returns the session of the transaction active in the current context.
 
         Parameters:
         - None.
 
         Returns:
-        - Transaction: Current transaction instance.
+        - AsyncSession: Session of the current transaction.
+
+        Raises:
+        - RuntimeError: If there is no active transaction in the current context.
         """
-        self.session = self.session_factory()
+        transaction = self._current.get()
+
+        if transaction is None:
+            raise RuntimeError("No active transaction in the current context")
+
+        return transaction.session
+
+    async def __aenter__(self) -> "TransactionsManager":
+        """
+        Starts a new database transaction in the current context.
+
+        Parameters:
+        - None.
+
+        Returns:
+        - TransactionsManager: Manager bound to the new transaction.
+        """
+        transaction = _ContextTransaction(
+            session=self.session_factory()
+        )
+        transaction.token = self._current.set(transaction)
 
         return self
 
@@ -63,7 +106,7 @@ class TransactionsManager(AbstractTransactionsManager):
         exc_tb
     ) -> None:
         """
-        Commits or rolls back the transaction.
+        Commits or rolls back the transaction of the current context.
 
         Parameters:
         - exc_type: Exception type.
@@ -73,14 +116,16 @@ class TransactionsManager(AbstractTransactionsManager):
         Returns:
         - None.
         """
-        if self.session is None:
+        transaction = self._current.get()
+
+        if transaction is None:
             return
 
         try:
             if exc_type is not None:
-                await self.session.rollback()
+                await transaction.session.rollback()
             else:
-                await self.session.commit()
+                await transaction.session.commit()
 
         except Exception:
             self.logger.exception("Transaction finalization failed:")
@@ -88,5 +133,7 @@ class TransactionsManager(AbstractTransactionsManager):
             raise
 
         finally:
-            await self.session.close()
-            self.session = None
+            try:
+                await transaction.session.close()
+            finally:
+                self._current.reset(transaction.token)

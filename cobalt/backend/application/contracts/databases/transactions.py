@@ -16,8 +16,6 @@ class AbstractTransactionsManager(ABC):
     """
     Abstract class for database transactions manager.
     """
-    session: Any
-
     logger: AbstractLogger
 
     def __init__(
@@ -26,7 +24,25 @@ class AbstractTransactionsManager(ABC):
     ):
         self.logger = logger
 
-        self.session = None
+    @property
+    @abstractmethod
+    def session(self) -> Any:
+        """
+        Returns the session of the transaction active in the current context.
+
+        The manager may be shared between concurrent tasks, so the session
+        must be bound to the execution context, not to the manager instance.
+
+        Parameters:
+        - None.
+
+        Returns:
+        - Any: Session of the current transaction.
+
+        Raises:
+        - RuntimeError: If there is no active transaction in the current context.
+        """
+        ...
 
     @abstractmethod
     async def __aenter__(self) -> "AbstractTransactionsManager":

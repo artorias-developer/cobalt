@@ -44,7 +44,7 @@ export class WsMetricsApiService implements IWsMetricsApiService {
    */
   unsubscribeHostCpu(handler: (message: WsMessageEntity<MetricEntity>) => void): void {
     this.client.unlisten(MetricEventEnum.HOST_CPU_METRIC, handler)
-    this.client.unsubscribe(MetricEventEnum.UNSUBSCRIBE_HOST_CPU)
+    this.client.unsubscribe(MetricEventEnum.SUBSCRIBE_HOST_CPU, MetricEventEnum.UNSUBSCRIBE_HOST_CPU)
   }
 
   /**
@@ -72,7 +72,7 @@ export class WsMetricsApiService implements IWsMetricsApiService {
    */
   unsubscribeHostRam(handler: (message: WsMessageEntity<MetricEntity>) => void): void {
     this.client.unlisten(MetricEventEnum.HOST_RAM_METRIC, handler)
-    this.client.unsubscribe(MetricEventEnum.UNSUBSCRIBE_HOST_RAM)
+    this.client.unsubscribe(MetricEventEnum.SUBSCRIBE_HOST_RAM, MetricEventEnum.UNSUBSCRIBE_HOST_RAM)
   }
 
   /**
@@ -104,7 +104,7 @@ export class WsMetricsApiService implements IWsMetricsApiService {
    */
   unsubscribeServerCpu(serverId: number, handler: (message: WsServerMessageEntity<MetricEntity>) => void): void {
     this.client.unlisten(MetricEventEnum.SERVER_CPU_METRIC, handler)
-    this.client.unsubscribe(MetricEventEnum.UNSUBSCRIBE_SERVER_CPU, {
+    this.client.unsubscribe(MetricEventEnum.SUBSCRIBE_SERVER_CPU, MetricEventEnum.UNSUBSCRIBE_SERVER_CPU, {
       server_id: serverId
     })
   }
@@ -138,7 +138,7 @@ export class WsMetricsApiService implements IWsMetricsApiService {
    */
   unsubscribeServerRam(serverId: number, handler: (message: WsServerMessageEntity<MetricEntity>) => void): void {
     this.client.unlisten(MetricEventEnum.SERVER_RAM_METRIC, handler)
-    this.client.unsubscribe(MetricEventEnum.UNSUBSCRIBE_SERVER_RAM, {
+    this.client.unsubscribe(MetricEventEnum.SUBSCRIBE_SERVER_RAM, MetricEventEnum.UNSUBSCRIBE_SERVER_RAM, {
       server_id: serverId
     })
   }

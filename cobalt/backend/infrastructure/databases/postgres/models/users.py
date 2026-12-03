@@ -17,6 +17,7 @@ class UserModel(BaseModel):
     hashed_password = Column(String(128), nullable=False)
     salt = Column(String(128), nullable=False)
     role_id = Column(Integer, ForeignKey("users_roles.id"), nullable=False)
+    sessions_version = Column(String(32), nullable=False)
 
     role = relationship(
         "RoleModel",

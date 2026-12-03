@@ -3,9 +3,8 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from typing import Dict, Tuple, List
-
-from orjson import loads
+from datetime import datetime
+from typing import Dict, Tuple, List, Optional
 
 from domain.entities import ServerEntity
 from domain.enums import ServerStateEnum
@@ -21,6 +20,7 @@ from application.contracts.clients import AbstractCacheClient
 from application.contracts.managers import AbstractConnectionsManager
 from application.contracts.services import (
     AbstractServersService,
+    AbstractGamesService,
     AbstractLoadersService
 )
 from application.contracts.mappers import AbstractServersServiceMapper
@@ -32,6 +32,7 @@ from application.contracts.games import (
 from application.clients.caches.shared import CacheConstants
 from application.clients.containers.shared import ContainerConstants
 from application.managers.connections.shared import RoomsConstants
+from application.queues.shared import QueueConstants
 from application.dtos import (
     ServerDto,
     ServersGetPageDto,
@@ -53,6 +54,7 @@ class ServersService(AbstractServersService):
     connections_manager: AbstractConnectionsManager
     servers_repository: AbstractServersRepository
     servers_mapper: AbstractServersServiceMapper
+    games_service: AbstractGamesService
     loaders_service: AbstractLoadersService
     transactions_manager: AbstractTransactionsManager
     queue: AbstractQueue
@@ -65,6 +67,7 @@ class ServersService(AbstractServersService):
         connections_manager: AbstractConnectionsManager,
         servers_repository: AbstractServersRepository,
         servers_mapper: AbstractServersServiceMapper,
+        games_service: AbstractGamesService,
         loaders_service: AbstractLoadersService,
         transactions_manager: AbstractTransactionsManager,
         queue: AbstractQueue,
@@ -75,13 +78,14 @@ class ServersService(AbstractServersService):
         self.connections_manager = connections_manager
         self.servers_repository = servers_repository
         self.servers_mapper = servers_mapper
+        self.games_service = games_service
         self.loaders_service = loaders_service
         self.transactions_manager = transactions_manager
         self.queue = queue
         self.logger = logger
         self.game_modules = game_modules
 
-    async def _get_server_data(
+    def _get_server_data(
         self,
         server: ServerEntity
     ) -> Tuple[AbstractGameModule, AbstractLoader]:
@@ -93,18 +97,69 @@ class ServersService(AbstractServersService):
 
         Returns:
         - Tuple: AbstractGameModule and AbstractLoader objects.
+
+        Raises:
+        - NotFoundError: If the game module or the loader is not enabled.
         """
-        game_module = self.game_modules.get(server.game.name.value)
+        return self._get_game_loader(
+            game_name=server.game.name.value,
+            loader_name=server.loader.name.value
+        )
+
+    def _get_game_loader(
+        self,
+        game_name: str,
+        loader_name: str
+    ) -> Tuple[AbstractGameModule, AbstractLoader]:
+        """
+        Gets a game module and its loader by names.
+
+        Parameters:
+        - game_name: Game name.
+        - loader_name: Loader name.
+
+        Returns:
+        - Tuple: AbstractGameModule and AbstractLoader objects.
+
+        Raises:
+        - NotFoundError: If the game module or the loader is not enabled.
+        """
+        game_module = self.game_modules.get(game_name)
 
         if not game_module:
-            raise NotFoundError('Game "{name}" not found', name=server.game.name.value)
+            raise NotFoundError('Game "{name}" not found', name=game_name)
 
-        loader = game_module.loaders.get(server.loader.name.value)
+        loader = game_module.loaders.get(loader_name)
 
         if not loader:
-            raise NotFoundError('Loader "{name}" not found', name=server.loader.name.value)
+            raise NotFoundError('Loader "{name}" not found', name=loader_name)
 
         return game_module, loader
+
+    async def _get_download_link(
+        self,
+        loader: AbstractLoader,
+        version: str
+    ) -> Optional[str]:
+        """
+        Gets the download link of a loader version.
+
+        Called before any database transaction is opened: it is a network request and must not
+        hold a pooled connection while it waits.
+
+        Parameters:
+        - loader: AbstractLoader object.
+        - version: Loader version.
+
+        Returns:
+        - Optional[str]: Download link, or None if the loader does not provide one.
+        """
+        try:
+            return await loader.get_download_link(
+                version=version
+            )
+        except NotImplementedError:
+            return None
 
     async def _get_server_module(
         self,
@@ -133,35 +188,104 @@ class ServersService(AbstractServersService):
 
         return game_module
 
+    def _get_server_tags(
+        self,
+        server: ServerDto
+    ) -> List[str]:
+        """
+        Returns the cache tags of a server: its game's (the server embeds its game and loader).
+
+        Parameters:
+        - server: ServerDto object.
+
+        Returns:
+        - List[str]: Tag keys.
+        """
+        return [
+            self.cache_client.format_key(
+                template=CacheConstants.SERVERS_GAME_TAG_KEY,
+                game_id=server.game.id
+            )
+        ]
+
+    async def _invalidate_servers(
+        self,
+        server_ids: List[int],
+        with_attributes: bool = False
+    ) -> None:
+        """
+        Drops the cached servers and all servers pages; with `with_attributes` also every cached attribute and
+        attributes page of these servers (when the servers are deleted).
+
+        Parameters:
+        - server_ids: Server IDs.
+        - with_attributes: Whether to drop the servers' attributes too.
+
+        Returns:
+        - None.
+        """
+        tags = []
+        version_keys = [CacheConstants.SERVERS_VERSION_KEY]
+
+        if with_attributes:
+            for server_id in server_ids:
+                tags.append(
+                    self.cache_client.format_key(
+                        template=CacheConstants.ATTRIBUTES_SERVER_TAG_KEY,
+                        server_id=server_id
+                    )
+                )
+
+                version_keys.append(
+                    self.cache_client.format_key(
+                        template=CacheConstants.ATTRIBUTES_VERSION_KEY,
+                        server_id=server_id
+                    )
+                )
+
+        await self.cache_client.invalidate(
+            keys=[
+                self.cache_client.format_key(
+                    template=CacheConstants.SERVERS_ITEM_BY_ID_KEY,
+                    server_id=server_id
+                )
+                for server_id in server_ids
+            ],
+            tags=tags,
+            version_keys=version_keys
+        )
+
     async def get_page(
         self,
         dto: ServersGetPageDto
     ) -> ServersPageDto:
         """
-        Gets a paginated list of servers.
+        Gets a page of servers.
 
         Parameters:
         - dto: ServersGetPageDto object.
 
         Returns:
         - ServersPageDto: ServersPageDto object.
+
+        Raises:
+        - NotFoundError: If the page is empty.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SERVERS_PAGE_KEY,
-            page=dto.page,
-            search=dto.search,
-            sort_field=dto.sort_field,
-            sort_direction=dto.sort_direction,
-            limit=dto.limit
+        cache_entry = await self.cache_client.get_page(
+            key_template=CacheConstants.SERVERS_PAGE_KEY,
+            key_values={
+                "page": dto.page,
+                "search": dto.search,
+                "sort_field": dto.sort_field,
+                "sort_direction": dto.sort_direction,
+                "limit": dto.limit
+            },
+            version_key=CacheConstants.SERVERS_VERSION_KEY,
+            dto_type=ServersPageDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return ServersPageDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         mapped_entity = self.servers_mapper.get_page_dto_to_entity(
             dto=dto
@@ -178,10 +302,10 @@ class ServersService(AbstractServersService):
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_page(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR
         )
 
         return mapped_dto
@@ -198,19 +322,21 @@ class ServersService(AbstractServersService):
 
         Returns:
         - ServerDto: ServerDto object.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
         """
-        search_key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SERVERS_ITEM_KEY,
-            server_id=server_id
+        cache_entry = await self.cache_client.get_item(
+            key=self.cache_client.format_key(
+                template=CacheConstants.SERVERS_ITEM_BY_ID_KEY,
+                server_id=server_id
+            ),
+            version_key=CacheConstants.SERVERS_VERSION_KEY,
+            dto_type=ServerDto
         )
 
-        cached = await self.cache_client.get(
-            pattern=search_key
-        )
-
-        if cached:
-            data = loads(cached)
-            return ServerDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         received_entity = await self.servers_repository.get_one_by_id(
             server_id=server_id
@@ -219,21 +345,17 @@ class ServersService(AbstractServersService):
         if not received_entity:
             raise NotFoundError("Server {server_id} not found", server_id=server_id)
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.SERVERS_ITEM_KEY,
-            server_id=received_entity.id,
-            game_id=received_entity.game.id,
-            loader_id=received_entity.loader.id
-        )
-
         mapped_dto = self.servers_mapper.entity_to_dto(
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_item(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR,
+            tags=self._get_server_tags(
+                server=mapped_dto
+            )
         )
 
         return mapped_dto
@@ -259,6 +381,20 @@ class ServersService(AbstractServersService):
         if dto.version not in received_entity.versions:
             raise NotFoundError('Version "{version}" not found', version=dto.version)
 
+        received_game = await self.games_service.get_one_by_id(
+            game_id=dto.game_id
+        )
+
+        game_module, loader = self._get_game_loader(
+            game_name=received_game.name,
+            loader_name=received_entity.name
+        )
+
+        download_link = await self._get_download_link(
+            loader=loader,
+            version=dto.version
+        )
+
         mapped_entity = self.servers_mapper.create_dto_to_entity(
             dto=dto
         )
@@ -269,29 +405,17 @@ class ServersService(AbstractServersService):
                 session=transaction.session
             )
 
-            game_module, loader = await self._get_server_data(
-                server=created_entity
-            )
-
-            try:
-                download_link = await loader.get_download_link(
-                    version=created_entity.version.value
-                )
-            except NotImplementedError:
-                download_link = None
-            except Exception:
-                raise
-
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
+        await self.cache_client.invalidate(
+            version_keys=[
+                CacheConstants.SERVERS_VERSION_KEY
             ]
         )
 
         await self.queue.enqueue(
             loader.servers_service.create,
+            task_key=QueueConstants.SERVER_TASK_KEY.format(
+                server_id=created_entity.id
+            ),
             server_id=created_entity.id,
             version=created_entity.version.value,
             download_link=download_link
@@ -352,6 +476,16 @@ class ServersService(AbstractServersService):
                     current_version=received_entity.version
                 )
 
+        game_module, loader = self._get_game_loader(
+            game_name=received_entity.game.name,
+            loader_name=received_entity.loader.name
+        )
+
+        download_link = await self._get_download_link(
+            loader=loader,
+            version=dto.version
+        )
+
         mapped_entity = self.servers_mapper.upgrade_dto_to_update_entity(
             server_id=server_id,
             dto=dto
@@ -363,33 +497,15 @@ class ServersService(AbstractServersService):
                 session=transaction.session
             )
 
-            game_module, loader = await self._get_server_data(
-                server=updated_entity
-            )
-
-            try:
-                download_link = await loader.get_download_link(
-                    version=updated_entity.version.value
-                )
-            except NotImplementedError:
-                download_link = None
-            except Exception:
-                raise
-
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_servers(
+            server_ids=[server_id]
         )
 
         await self.queue.enqueue(
             loader.servers_service.upgrade,
+            task_key=QueueConstants.SERVER_TASK_KEY.format(
+                server_id=updated_entity.id
+            ),
             server_id=updated_entity.id,
             version=updated_entity.version.value,
             download_link=download_link
@@ -422,21 +538,58 @@ class ServersService(AbstractServersService):
         if not updated_entity:
             raise NotFoundError("Server {server_id} not found", server_id=server_id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_servers(
+            server_ids=[server_id]
         )
 
         return self.servers_mapper.entity_to_dto(
             entity=updated_entity
         )
+
+    async def fail_stuck(
+        self,
+        updated_before: Optional[datetime] = None
+    ) -> List[int]:
+        """
+        Marks servers stuck in installation or upgrade as failed.
+
+        Installation states become INSTALL_FAILED and UPGRADING becomes UPGRADE_FAILED, each with one
+        statement; only the changed servers are dropped from the cache.
+
+        Parameters:
+        - updated_before: Only servers last updated before this moment (all when None).
+
+        Returns:
+        - List: IDs of the servers marked as failed.
+        """
+        async with self.transactions_manager as transaction:
+            install_failed_ids = await self.servers_repository.update_many_states(
+                from_states=[
+                    ServerStateEnum.PENDING,
+                    ServerStateEnum.INSTALLATION
+                ],
+                to_state=ServerStateEnum.INSTALL_FAILED,
+                updated_before=updated_before,
+                session=transaction.session
+            )
+
+            upgrade_failed_ids = await self.servers_repository.update_many_states(
+                from_states=[
+                    ServerStateEnum.UPGRADING
+                ],
+                to_state=ServerStateEnum.UPGRADE_FAILED,
+                updated_before=updated_before,
+                session=transaction.session
+            )
+
+        server_ids = install_failed_ids + upgrade_failed_ids
+
+        if server_ids:
+            await self._invalidate_servers(
+                server_ids=server_ids
+            )
+
+        return server_ids
 
     async def delete_one(
         self,
@@ -468,23 +621,12 @@ class ServersService(AbstractServersService):
             server_id=server_id
         )
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_ITEM_KEY,
-                    server_id=server_id
-                )
-            ]
+        await self._invalidate_servers(
+            server_ids=[server_id],
+            with_attributes=True
         )
 
-        game_module, loader = await self._get_server_data(
+        game_module, loader = self._get_server_data(
             server=received_entity
         )
 
@@ -535,26 +677,9 @@ class ServersService(AbstractServersService):
             server_ids=server_ids_batch
         )
 
-        patterns_to_delete = [
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.SERVERS_PAGE_KEY
-            )
-        ]
-
-        for entity in received_entities:
-            patterns_to_delete.extend([
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=entity.id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_ITEM_KEY,
-                    server_id=entity.id
-                )
-            ])
-
-        await self.cache_client.delete(
-            patterns=patterns_to_delete
+        await self._invalidate_servers(
+            server_ids=[entity.id for entity in received_entities],
+            with_attributes=True
         )
 
         for entity in received_entities:
@@ -584,6 +709,9 @@ class ServersService(AbstractServersService):
         """
         Cancels a running installation or upgrade of an existing server.
 
+        The queued install/upgrade task is stopped first (a running "docker build" or installer
+        included), then the game module cleans up what it left.
+
         Parameters:
         - server_id: Server ID.
 
@@ -604,8 +732,14 @@ class ServersService(AbstractServersService):
         else:
             raise ConflictError("Server {server_id} has nothing to cancel", server_id=server_id)
 
-        game_module, loader = await self._get_server_data(
+        game_module, loader = self._get_server_data(
             server=received_entity
+        )
+
+        await self.queue.cancel(
+            task_key=QueueConstants.SERVER_TASK_KEY.format(
+                server_id=server_id
+            )
         )
 
         await loader.servers_service.cancel(
