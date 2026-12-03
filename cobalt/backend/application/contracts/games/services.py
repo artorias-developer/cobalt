@@ -5,7 +5,7 @@
 
 from os import path
 from re import compile as re_compile
-from asyncio import Lock
+from asyncio import CancelledError, Lock
 from abc import ABC, abstractmethod
 from pathlib import Path
 from secrets import choice
@@ -243,7 +243,8 @@ class AbstractServersService(ABC):
     async def _mark_server_failed_unless_canceled(
         self,
         server_id: int,
-        state: ServerStateEnum
+        state: ServerStateEnum,
+        with_container_status: bool = False
     ) -> bool:
         """
         Sets a failed state unless the operation was canceled.
@@ -251,6 +252,7 @@ class AbstractServersService(ABC):
         Parameters:
         - server_id: Server ID.
         - state: ServerStateEnum value.
+        - with_container_status: Whether to send the runtime container status with the state.
 
         Returns:
         - bool: `False` if the operation was canceled (the state is left untouched), `True` otherwise.
@@ -261,12 +263,34 @@ class AbstractServersService(ABC):
         try:
             await self._update_server_state(
                 server_id=server_id,
-                state=state
+                state=state,
+                with_container_status=with_container_status
             )
         except NotFoundError:
             pass
 
         return True
+
+    async def _restart_after_interrupted_upgrade(
+        self,
+        container_name: str
+    ) -> None:
+        """
+        Starts the runtime container again after an upgrade that stopped before the upgrader changed
+        any server files. Errors are logged, never raised: the upgrade error is the one to report.
+
+        Parameters:
+        - container_name: Runtime container name.
+
+        Returns:
+        - None.
+        """
+        try:
+            await self.containers_client.container_start(
+                container_name=container_name
+            )
+        except Exception:
+            self.logger.exception(f'Error while starting container "{container_name}" after an interrupted upgrade:')
 
     @staticmethod
     def _get_host_ports() -> Set[int]:
@@ -647,7 +671,9 @@ class AbstractServersService(ABC):
         """
         Creates an upgrader container that upgrades existing server.
         The server is started again after the upgrade only if it was running before it.
-        If the upgrade fails, the server stays stopped.
+        If the upgrade fails or is canceled before the upgrader container starts (server files are
+        untouched), a server that was running is started again; once the upgrader has started, a failed
+        or canceled upgrade leaves the server stopped, because its files may be partly upgraded.
 
         Parameters:
         - server_id: Server ID.
@@ -730,6 +756,9 @@ class AbstractServersService(ABC):
             container_name=upgrader_name
         )
 
+        was_running = False
+        upgrader_started = False
+
         try:
             status = await self.containers_client.container_status(
                 container_name=container_name
@@ -770,6 +799,8 @@ class AbstractServersService(ABC):
                 **prepared_container_kwargs
             )
 
+            upgrader_started = True
+
             await self.containers_client.container_start(
                 container_name=upgrader_name
             )
@@ -805,10 +836,25 @@ class AbstractServersService(ABC):
                 version=installed_version,
                 with_container_status=True
             )
+        except CancelledError:
+            if was_running and not upgrader_started:
+                await self._restart_after_interrupted_upgrade(
+                    container_name=container_name
+                )
+
+            raise
         except Exception:
+            restarted = was_running and not upgrader_started
+
+            if restarted:
+                await self._restart_after_interrupted_upgrade(
+                    container_name=container_name
+                )
+
             if not await self._mark_server_failed_unless_canceled(
                 server_id=server_id,
-                state=ServerStateEnum.UPGRADE_FAILED
+                state=ServerStateEnum.UPGRADE_FAILED,
+                with_container_status=restarted
             ):
                 return
 
@@ -1159,7 +1205,8 @@ class AbstractServersService(ABC):
         The canceled state is written first, so the running job sees it and
         does not mark the server as failed.
         Install: everything is removed (containers, images, files).
-        Upgrade: only the upgrader is removed, server files are kept and the server stays stopped.
+        Upgrade: only the upgrader is removed and server files are kept; the canceled upgrade task has
+        already started the server again if it was running and the upgrader had not started yet.
 
         Parameters:
         - server_id: Server ID.

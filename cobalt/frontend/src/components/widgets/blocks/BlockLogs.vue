@@ -34,8 +34,8 @@
     >
       <template v-for="tab in logTabs" :key="tab.value" #[tab.value]>
         <div class="items">
-          <div v-for="(log, index) in filteredLogs" :key="index" class="item">
-            <template v-for="(line, lineIndex) in log.message.split('\n')" :key="lineIndex">
+          <div v-for="log in filteredLogs" :key="log.id" class="item">
+            <template v-for="(line, lineIndex) in log.lines" :key="lineIndex">
               <div class="line">
                 <span class="message">
                   <template v-if="lineIndex === 0">
@@ -54,7 +54,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n"
-import { inject, onMounted, onUnmounted, ref, computed, nextTick, watch } from "vue"
+import { inject, onMounted, onUnmounted, ref, shallowRef, computed, nextTick, watch } from "vue"
 import { useNotification } from "@kyvg/vue3-notification"
 
 import { useUserStore } from "@/stores"
@@ -64,7 +64,7 @@ import {
   WS_LOGS_API_SERVICE_KEY
 } from "@/constants"
 import { PermissionEnum } from "@/types"
-import type { BlockMode, ParsedLog, LogEntity, WsMessageEntity } from "@/types"
+import type { BlockMode, ParsedLog, ParsedLogParts, LogEntity, WsMessageEntity } from "@/types"
 
 import Block from "@/components/ui/Block.vue"
 import Header from "@/components/ui/Header.vue"
@@ -89,12 +89,14 @@ const userStore = useUserStore()
 const { notify } = useNotification()
 const { t } = useI18n()
 
-const parsedLogs = ref<ParsedLog[]>([])
+const parsedLogs = shallowRef<ParsedLog[]>([])
 const tabsRef = ref<InstanceType<typeof TabsBlock> | null>(null)
 const activeTab = ref<string | null>(null)
 
 const LOG_REGEX = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s+(INFO|ERROR|WARNING|WARN|DEBUG|CRITICAL)? (.*)/s
 const CONTINUATION_REGEX = /^\s/
+
+let nextLogId = 0
 const LEVEL_ORDER: Record<string, number> = {
   Info: 0,
   Warn: 1,
@@ -133,9 +135,9 @@ function guessLevel(message: string): string {
  * - regex: Regular expression to match against.
  *
  * Returns:
- * - ParsedLog: Object with nullable date, level, and message body.
+ * - ParsedLogParts: Object with nullable date, level, and message body.
  */
-function parseLog(message: string, regex: RegExp): ParsedLog {
+function parseLog(message: string, regex: RegExp): ParsedLogParts {
   const match = message.match(regex)
 
   if (match) {
@@ -223,37 +225,54 @@ async function scrollToBottom(): Promise<void> {
 }
 
 /**
- * Merges a continuation line into the last entry of the target array.
- * If the target is empty, parses the text as a new entry via defaultParseLog.
- * When merging, trims combined lines to maxLogs if exceeded.
+ * Creates a log entry with a unique ID from parsed log parts.
  *
  * Parameters:
- * - target: ParsedLog array to merge into.
- * - text: Text to append to the last entry's message.
+ * - parts: Parsed date, level and message.
  *
  * Returns:
- * - void.
+ * - ParsedLog: Log entry whose message is split into lines.
  */
-function mergeIntoLast(target: ParsedLog[], text: string): void {
-  const last = target[target.length - 1] as ParsedLog | undefined
-
-  if (last) {
-    const combined = last.message + "\n" + text
-    const lines = combined.split('\n')
-
-    target[target.length - 1] = {
-      ...last,
-      message: lines.length > props.maxLogs
-        ? lines.slice(-props.maxLogs).join('\n')
-        : combined
-    }
-  } else {
-    target.push(parseLog(text, LOG_REGEX))
+function createEntry(parts: ParsedLogParts): ParsedLog {
+  return {
+    id: nextLogId++,
+    date: parts.date,
+    level: parts.level,
+    lines: parts.message.split("\n")
   }
 }
 
 /**
- * Appends a batch of raw log objects into the target ParsedLog array.
+ * Appends a continuation text to the lines of the last entry of the target array.
+ * If the target is empty, parses the text as a new entry.
+ * Lines are appended in place; trimming to maxLogs is done once per batch by appendLogs.
+ *
+ * Parameters:
+ * - target: ParsedLog array to merge into.
+ * - text: Text to append to the last entry.
+ * - merged: Entries changed by the current batch.
+ *
+ * Returns:
+ * - void.
+ */
+function mergeIntoLast(target: ParsedLog[], text: string, merged: Set<ParsedLog>): void {
+  const last = target[target.length - 1]
+
+  if (!last) {
+    target.push(createEntry(parseLog(text, LOG_REGEX)))
+    return
+  }
+
+  for (const line of text.split("\n")) {
+    last.lines.push(line)
+  }
+
+  merged.add(last)
+}
+
+/**
+ * Appends a batch of raw log objects into the target ParsedLog array and trims every entry
+ * that grew past maxLogs lines.
  *
  * Parameters:
  * - target: Target ParsedLog array to append into.
@@ -263,6 +282,8 @@ function mergeIntoLast(target: ParsedLog[], text: string): void {
  * - void.
  */
 function appendLogs(target: ParsedLog[], rawLogs: LogEntity[]): void {
+  const merged = new Set<ParsedLog>()
+
   for (const log of rawLogs) {
     const parsed = parseLog(log.message, LOG_REGEX)
 
@@ -272,12 +293,18 @@ function appendLogs(target: ParsedLog[], rawLogs: LogEntity[]): void {
       }
 
       if (CONTINUATION_REGEX.test(parsed.message)) {
-        mergeIntoLast(target, parsed.message)
+        mergeIntoLast(target, parsed.message, merged)
       } else {
-        target.push(parsed)
+        target.push(createEntry(parsed))
       }
     } else {
-      mergeIntoLast(target, log.message)
+      mergeIntoLast(target, log.message, merged)
+    }
+  }
+
+  for (const entry of merged) {
+    if (entry.lines.length > props.maxLogs) {
+      entry.lines.splice(0, entry.lines.length - props.maxLogs)
     }
   }
 }
@@ -297,7 +324,9 @@ async function fetchInitialData(): Promise<void> {
 
     const result: ParsedLog[] = []
     appendLogs(result, raw)
-    parsedLogs.value = result
+    parsedLogs.value = result.length > props.maxLogs ? result.slice(-props.maxLogs) : result
+
+    await scrollToBottom()
   } catch (error: any) {
     notify({
       type: "error",
@@ -308,19 +337,24 @@ async function fetchInitialData(): Promise<void> {
 
 /**
  * Handles real-time log updates received from WebSocket.
- * Trims parsedLogs to maxLogs after appending.
+ * Appends the batch to a copy of the list (one reactive update per batch), trims it to maxLogs
+ * and keeps the panel at the bottom if the user was there before the batch arrived.
  *
  * Parameters:
  * - message: Message object containing log data.
  *
  * Returns:
- * - void.
+ * - Promise<void>.
  */
-function handleLogUpdate(message: WsMessageEntity<LogEntity[]>): void {
-  appendLogs(parsedLogs.value, message.data)
+async function handleLogUpdate(message: WsMessageEntity<LogEntity[]>): Promise<void> {
+  const wasNearBottom = isNearBottom()
+  const logs = parsedLogs.value.slice()
 
-  if (parsedLogs.value.length > props.maxLogs) {
-    parsedLogs.value = parsedLogs.value.slice(-props.maxLogs)
+  appendLogs(logs, message.data)
+  parsedLogs.value = logs.length > props.maxLogs ? logs.slice(-props.maxLogs) : logs
+
+  if (wasNearBottom) {
+    await scrollToBottom()
   }
 }
 
@@ -376,12 +410,6 @@ const filteredLogs = computed(() => {
 const hasLogsViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.DASHBOARD_LOGS_VIEW)
 )
-
-watch(parsedLogs, async () => {
-  if (isNearBottom()) {
-    await scrollToBottom()
-  }
-}, { deep: true })
 
 watch(activeTab, async () => {
   await scrollToBottom()

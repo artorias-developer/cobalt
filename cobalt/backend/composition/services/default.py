@@ -300,6 +300,7 @@ def create_servers_service(
     connections_manager: AbstractConnectionsManager,
     servers_repository: AbstractServersRepository,
     servers_mapper: AbstractServersServiceMapper,
+    games_service: AbstractGamesService,
     loaders_service: AbstractLoadersService,
     transactions_manager: AbstractTransactionsManager,
     queue: AbstractQueue,
@@ -314,6 +315,7 @@ def create_servers_service(
     - connections_manager: AbstractConnectionsManager object.
     - servers_repository: AbstractServersRepository object.
     - servers_mapper: AbstractServersServiceMapper object.
+    - games_service: AbstractGamesService object.
     - loaders_service: AbstractLoadersService object.
     - transactions_manager: AbstractTransaction object.
     - queue: AbstractQueue object.
@@ -328,6 +330,7 @@ def create_servers_service(
         connections_manager=connections_manager,
         servers_repository=servers_repository,
         servers_mapper=servers_mapper,
+        games_service=games_service,
         loaders_service=loaders_service,
         transactions_manager=transactions_manager,
         queue=queue,
@@ -416,11 +419,18 @@ def create_services_container(
         loaders_mapper=mappers.services.loaders
     )
 
+    games_service = create_games_service(
+        cache_client=clients.caches,
+        games_repository=database.repositories.games,
+        games_mapper=mappers.services.games
+    )
+
     servers_service = create_servers_service(
         cache_client=clients.caches,
         connections_manager=managers.connections,
         servers_repository=database.repositories.servers,
         servers_mapper=mappers.services.servers,
+        games_service=games_service,
         loaders_service=loaders_service,
         transactions_manager=database.transactions_manager,
         queue=queue,
@@ -454,12 +464,6 @@ def create_services_container(
         cache_client=clients.caches,
         users_service=users_service,
         hasher=hasher
-    )
-
-    games_service = create_games_service(
-        cache_client=clients.caches,
-        games_repository=database.repositories.games,
-        games_mapper=mappers.services.games
     )
 
     logs_service = create_logs_service(

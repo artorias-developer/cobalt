@@ -3,6 +3,8 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
+from unittest.mock import ANY
+
 import pytest
 
 from domain.exceptions import (
@@ -21,6 +23,7 @@ from application.services import UsersService
 from application.clients.caches.shared import CacheConstants
 from application.managers.events.shared import RoleEventEnum
 from application.dtos import (
+    UserCredentialsDto,
     UsersPageDto,
     UsersGetPageDto,
     UserCreateDto,
@@ -53,9 +56,9 @@ def service(cache_client, users_repository, hasher, roles_service_mock, connecti
 
 
 class TestGetPage:
-    async def test_returns_cached_page(self, service, cache_client, users_repository):
+    async def test_returns_cached_page(self, service, cache_values, users_repository):
         cached = UsersPageDto(users=[make_user_dto()], total=1, page=1, pages=1)
-        cache_client.get.return_value = cached.model_dump_json()
+        cache_values["users:page:current:1:None:id:desc:10"] = cached.model_dump_json()
 
         result = await service.get_page(UsersGetPageDto(page=1))
 
@@ -68,8 +71,12 @@ class TestGetPage:
         result = await service.get_page(UsersGetPageDto(page=1))
 
         assert result.users[0].login == "john_doe"
-        cache_client.set.assert_awaited_once()
-        assert cache_client.set.await_args.kwargs["expire"] == CacheConstants.TTL_1_HOUR
+        arguments = cache_client.get_page.await_args.kwargs
+        assert arguments["key_template"] == CacheConstants.USERS_PAGE_KEY
+        assert arguments["version_key"] == "users:version"
+        cache_client.set_page.assert_awaited_once_with(
+            entry=ANY, value=result, expire=CacheConstants.EXPIRATION_1_HOUR
+        )
 
     async def test_raises_not_found_on_empty_page(self, service, users_repository):
         users_repository.get_page.return_value = make_users_page_entity(users=[])
@@ -79,17 +86,16 @@ class TestGetPage:
 
 
 class TestGetOne:
-    async def test_get_by_id_searches_cache_by_pattern(self, service, cache_client, users_repository):
+    async def test_get_by_id_returns_cached_user(self, service, cache_values, users_repository):
         cached = make_user_dto(user_id=3)
-        cache_client.get.return_value = cached.model_dump_json()
+        cache_values["users:item:id:3"] = cached.model_dump_json()
 
         result = await service.get_one_by_id(3)
 
         assert result == cached
-        cache_client.get.assert_awaited_once_with(pattern="users:item:3:*:*")
         users_repository.get_one_by_id.assert_not_awaited()
 
-    async def test_get_by_id_caches_with_full_key(self, service, cache_client, users_repository):
+    async def test_get_by_id_caches_with_user_and_role_tags(self, service, cache_client, users_repository):
         users_repository.get_one_by_id.return_value = make_user_entity(
             user_id=3, login="alice", role=make_role_entity(role_id=2)
         )
@@ -97,7 +103,19 @@ class TestGetOne:
         result = await service.get_one_by_id(3)
 
         assert result.login == "alice"
-        assert cache_client.set.await_args.kwargs["key"] == "users:item:3:alice:2"
+        arguments = cache_client.get_item.await_args.kwargs
+        assert arguments["key"] == "users:item:id:3"
+        assert arguments["version_key"] == "users:version"
+        set_arguments = cache_client.set_item.await_args.kwargs
+        assert set_arguments["tags"] == ["users:tag:user:3", "users:tag:role:2"]
+
+    async def test_cached_user_has_no_password_hash(self, service, users_repository):
+        users_repository.get_one_by_id.return_value = make_user_entity(user_id=3)
+
+        result = await service.get_one_by_id(3)
+
+        assert "hashed_password" not in result.model_dump()
+        assert "salt" not in result.model_dump()
 
     async def test_get_by_id_raises_not_found(self, service, users_repository):
         users_repository.get_one_by_id.return_value = None
@@ -117,9 +135,53 @@ class TestGetOne:
 
         result = await service.get_one_by_login("alice")
 
-        cache_client.get.assert_awaited_once_with(pattern="users:item:*:alice:*")
         users_repository.get_one_by_login.assert_awaited_once_with(login="alice")
         assert result.login == "alice"
+        arguments = cache_client.get_item.await_args.kwargs
+        assert arguments["key"] == "users:item:login:alice"
+        set_arguments = cache_client.set_item.await_args.kwargs
+        assert set_arguments["tags"] == ["users:tag:user:1", "users:tag:role:1"]
+
+    async def test_get_by_login_returns_cached_user(self, service, cache_values, users_repository):
+        cached = make_user_dto(login="alice")
+        cache_values["users:item:login:alice"] = cached.model_dump_json()
+
+        result = await service.get_one_by_login("alice")
+
+        assert result == cached
+        users_repository.get_one_by_login.assert_not_awaited()
+
+
+class TestGetCredentials:
+    async def test_by_login_reads_repository_and_never_cache(self, service, cache_client, users_repository):
+        users_repository.get_one_by_login.return_value = make_user_entity(user_id=5, login="alice")
+
+        result = await service.get_credentials_by_login("alice")
+
+        assert result == UserCredentialsDto(
+            id=5, hashed_password="hashed", salt="salt", sessions_version="sessions-version"
+        )
+        cache_client.get_item.assert_not_awaited()
+
+    async def test_by_login_raises_authentication_error_for_unknown_login(self, service, users_repository):
+        users_repository.get_one_by_login.return_value = None
+
+        with pytest.raises(AuthenticationError):
+            await service.get_credentials_by_login("ghost")
+
+    async def test_by_id_reads_repository_and_never_cache(self, service, cache_client, users_repository):
+        users_repository.get_one_by_id.return_value = make_user_entity(user_id=5)
+
+        result = await service.get_credentials_by_id(5)
+
+        assert result.id == 5
+        cache_client.get_item.assert_not_awaited()
+
+    async def test_by_id_raises_not_found(self, service, users_repository):
+        users_repository.get_one_by_id.return_value = None
+
+        with pytest.raises(NotFoundError):
+            await service.get_credentials_by_id(5)
 
 
 class TestCreateOne:
@@ -130,15 +192,16 @@ class TestCreateOne:
 
         hasher.generate_salt.assert_called_once_with(length=32)
         hasher.hash.assert_called_once_with(plain="Secret123", salt="generated_salt")
-        users_repository.create_one.assert_awaited_once_with(
-            entity=UserCreateEntity(
-                login=Login("bob"),
-                hashed_password=HashedPassword("generated_hash"),
-                salt=Salt("generated_salt"),
-                role_id=2
-            )
+        entity = users_repository.create_one.await_args.kwargs["entity"]
+        assert entity == UserCreateEntity(
+            login=Login("bob"),
+            hashed_password=HashedPassword("generated_hash"),
+            salt=Salt("generated_salt"),
+            sessions_version=entity.sessions_version,
+            role_id=2
         )
-        cache_client.delete.assert_awaited_once_with(patterns="users:page:*:*:*:*:*")
+        assert len(entity.sessions_version) >= 16
+        cache_client.invalidate.assert_awaited_once_with(version_keys=["users:version"])
         assert result.id == 9
 
     @pytest.mark.parametrize("password", ["ab", " leading", "trailing ", "x" * 65])
@@ -171,13 +234,37 @@ class TestUpdateOne:
         assert entity.hashed_password == HashedPassword("generated_hash")
         assert entity.salt == Salt("generated_salt")
 
+    async def test_new_password_replaces_sessions_version_and_reconnects_user(
+        self, service, users_repository, connections_manager
+    ):
+        users_repository.update_one.return_value = make_user_entity(user_id=1)
+        connections_manager.get_connections.return_value = {
+            10: make_connection(make_user_dto(user_id=1)),
+            11: make_connection(make_user_dto(user_id=2))
+        }
+
+        await service.update_one(1, UserUpdateDto(password="NewPass1"))
+
+        entity = users_repository.update_one.await_args.kwargs["entity"]
+        assert entity.sessions_version is not None
+        connections_manager.reconnect.assert_awaited_once_with(connection_id=10)
+
+    async def test_without_password_keeps_sessions(self, service, users_repository, connections_manager):
+        users_repository.update_one.return_value = make_user_entity(user_id=1)
+
+        await service.update_one(1, UserUpdateDto(login="renamed"))
+
+        assert users_repository.update_one.await_args.kwargs["entity"].sessions_version is None
+        connections_manager.reconnect.assert_not_awaited()
+
     async def test_invalidates_caches(self, service, cache_client, users_repository):
         users_repository.update_one.return_value = make_user_entity(user_id=1)
 
         await service.update_one(1, UserUpdateDto(login="renamed"))
 
-        cache_client.delete.assert_awaited_once_with(
-            patterns=["users:item:1:*:*", "users:page:*:*:*:*:*"]
+        cache_client.invalidate.assert_awaited_once_with(
+            tags=["users:tag:user:1"],
+            version_keys=["users:version"]
         )
 
     async def test_raises_not_found(self, service, cache_client, users_repository):
@@ -186,7 +273,7 @@ class TestUpdateOne:
         with pytest.raises(NotFoundError):
             await service.update_one(1, UserUpdateDto(login="renamed"))
 
-        cache_client.delete.assert_not_awaited()
+        cache_client.invalidate.assert_not_awaited()
 
     async def test_role_change_notifies_and_reconnects_user(self, service, users_repository, connections_manager):
         new_role = make_role_entity(role_id=2, name="manager")
@@ -236,8 +323,9 @@ class TestDelete:
         await service.delete_one(4)
 
         users_repository.delete_one.assert_awaited_once_with(user_id=4)
-        cache_client.delete.assert_awaited_once_with(
-            patterns=["users:item:4:*:*", "users:page:*:*:*:*:*"]
+        cache_client.invalidate.assert_awaited_once_with(
+            tags=["users:tag:user:4"],
+            version_keys=["users:version"]
         )
 
     async def test_delete_one_raises_not_found(self, service, users_repository):
@@ -252,8 +340,9 @@ class TestDelete:
         await service.delete_many([1, 2])
 
         users_repository.delete_many.assert_awaited_once_with(user_ids=Batch([1, 2]))
-        cache_client.delete.assert_awaited_once_with(
-            patterns=["users:page:*:*:*:*:*", "users:item:1:*:*", "users:item:2:*:*"]
+        cache_client.invalidate.assert_awaited_once_with(
+            tags=["users:tag:user:1", "users:tag:user:2"],
+            version_keys=["users:version"]
         )
 
     async def test_delete_many_raises_not_found(self, service, users_repository):

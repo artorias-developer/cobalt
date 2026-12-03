@@ -59,7 +59,7 @@ class ServersRepositoryMapper(AbstractServersRepositoryMapper):
             id=model.id,
             name=ServerName(model.name),
             version=LoaderVersion(model.version),
-            game=self.games_mapper.model_to_entity(
+            game=self.games_mapper.model_to_short_entity(
                 model=model.game
             ),
             loader=self.loaders_mapper.model_to_entity(

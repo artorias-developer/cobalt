@@ -5,8 +5,6 @@
 
 from typing import List
 
-from orjson import loads
-
 from domain.exceptions import (
     NotFoundError,
     ValidationError
@@ -44,13 +42,73 @@ class AttributesService(AbstractAttributesService):
         self.attributes_repository = attributes_repository
         self.attributes_mapper = attributes_mapper
 
+    def _get_attribute_tags(
+        self,
+        attribute: AttributeDto
+    ) -> List[str]:
+        """
+        Returns the cache tags of an attribute: its server's (dropped when the server is deleted).
+
+        Parameters:
+        - attribute: AttributeDto object.
+
+        Returns:
+        - List[str]: Tag keys.
+        """
+        return [
+            self.cache_client.format_key(
+                template=CacheConstants.ATTRIBUTES_SERVER_TAG_KEY,
+                server_id=attribute.server_id
+            )
+        ]
+
+    async def _invalidate_attributes(
+        self,
+        server_id: int,
+        attribute_ids: List[int]
+    ) -> None:
+        """
+        Drops the cached attributes, all attributes pages of the server and the cached server that embeds its
+        attributes (with all servers pages).
+
+        Parameters:
+        - server_id: Server ID.
+        - attribute_ids: Attribute IDs.
+
+        Returns:
+        - None.
+        """
+        await self.cache_client.invalidate(
+            keys=[
+                self.cache_client.format_key(
+                    template=CacheConstants.SERVERS_ITEM_BY_ID_KEY,
+                    server_id=server_id
+                ),
+                *(
+                    self.cache_client.format_key(
+                        template=CacheConstants.ATTRIBUTES_ITEM_BY_ID_KEY,
+                        server_id=server_id,
+                        attribute_id=attribute_id
+                    )
+                    for attribute_id in attribute_ids
+                )
+            ],
+            version_keys=[
+                self.cache_client.format_key(
+                    template=CacheConstants.ATTRIBUTES_VERSION_KEY,
+                    server_id=server_id
+                ),
+                CacheConstants.SERVERS_VERSION_KEY
+            ]
+        )
+
     async def get_page(
         self,
         server_id: int,
         dto: AttributesGetPageDto
     ) -> AttributesPageDto:
         """
-        Gets a paginated list of attributes.
+        Gets a page of attributes of a server.
 
         Parameters:
         - server_id: Server ID.
@@ -58,24 +116,29 @@ class AttributesService(AbstractAttributesService):
 
         Returns:
         - AttributesPageDto: AttributesPageDto object.
+
+        Raises:
+        - NotFoundError: If the page is empty.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.ATTRIBUTES_PAGE_KEY,
-            server_id=server_id,
-            page=dto.page,
-            search=dto.search,
-            sort_field=dto.sort_field,
-            sort_direction=dto.sort_direction,
-            limit=dto.limit
+        cache_entry = await self.cache_client.get_page(
+            key_template=CacheConstants.ATTRIBUTES_PAGE_KEY,
+            key_values={
+                "server_id": server_id,
+                "page": dto.page,
+                "search": dto.search,
+                "sort_field": dto.sort_field,
+                "sort_direction": dto.sort_direction,
+                "limit": dto.limit
+            },
+            version_key=self.cache_client.format_key(
+                template=CacheConstants.ATTRIBUTES_VERSION_KEY,
+                server_id=server_id
+            ),
+            dto_type=AttributesPageDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return AttributesPageDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         mapped_entity = self.attributes_mapper.get_page_dto_to_entity(
             dto=dto
@@ -93,10 +156,10 @@ class AttributesService(AbstractAttributesService):
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_page(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR
         )
 
         return mapped_dto
@@ -115,20 +178,25 @@ class AttributesService(AbstractAttributesService):
 
         Returns:
         - AttributeDto: AttributeDto object.
+
+        Raises:
+        - NotFoundError: If the server or the attribute does not exist.
         """
-        search_key = self.cache_client.format_pattern(
-            pattern=CacheConstants.ATTRIBUTES_ITEM_KEY,
-            attribute_id=attribute_id,
-            server_id=server_id
+        cache_entry = await self.cache_client.get_item(
+            key=self.cache_client.format_key(
+                template=CacheConstants.ATTRIBUTES_ITEM_BY_ID_KEY,
+                server_id=server_id,
+                attribute_id=attribute_id
+            ),
+            version_key=self.cache_client.format_key(
+                template=CacheConstants.ATTRIBUTES_VERSION_KEY,
+                server_id=server_id
+            ),
+            dto_type=AttributeDto
         )
 
-        cached = await self.cache_client.get(
-            pattern=search_key
-        )
-
-        if cached:
-            data = loads(cached)
-            return AttributeDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         received_entity = await self.attributes_repository.get_one_by_id(
             server_id=server_id,
@@ -142,21 +210,17 @@ class AttributesService(AbstractAttributesService):
                 attribute_id=attribute_id
             )
 
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.ATTRIBUTES_ITEM_KEY,
-            attribute_id=received_entity.id,
-            key=received_entity.key.value,
-            server_id=received_entity.server_id
-        )
-
         mapped_dto = self.attributes_mapper.entity_to_dto(
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_item(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR,
+            tags=self._get_attribute_tags(
+                attribute=mapped_dto
+            )
         )
 
         return mapped_dto
@@ -180,29 +244,18 @@ class AttributesService(AbstractAttributesService):
             dto=dto
         )
 
-        crated_entity = await self.attributes_repository.create_one(
+        created_entity = await self.attributes_repository.create_one(
             server_id=server_id,
             entity=mapped_entity
         )
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_PAGE_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_attributes(
+            server_id=server_id,
+            attribute_ids=[]
         )
 
         return self.attributes_mapper.entity_to_dto(
-            entity=crated_entity
+            entity=created_entity
         )
 
     async def create_many(
@@ -224,29 +277,18 @@ class AttributesService(AbstractAttributesService):
             dtos=dtos
         )
 
-        crated_entities = await self.attributes_repository.create_many(
+        created_entities = await self.attributes_repository.create_many(
             server_id=server_id,
             entities=mapped_entities
         )
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_PAGE_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_attributes(
+            server_id=server_id,
+            attribute_ids=[]
         )
 
         return self.attributes_mapper.entities_to_dtos(
-            entities=crated_entities
+            entities=created_entities
         )
 
     async def update_one(
@@ -279,24 +321,9 @@ class AttributesService(AbstractAttributesService):
         if not updated_entity:
             raise NotFoundError("Server or attribute not found")
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_ITEM_KEY,
-                    attribute_id=updated_entity.id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_PAGE_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_attributes(
+            server_id=server_id,
+            attribute_ids=[updated_entity.id]
         )
 
         return self.attributes_mapper.entity_to_dto(
@@ -330,30 +357,9 @@ class AttributesService(AbstractAttributesService):
         if not updated_entities:
             raise NotFoundError("Server or attributes not found")
 
-        patterns_to_delete = [
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.ATTRIBUTES_PAGE_KEY,
-                server_id=server_id
-            ),
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.SERVERS_ITEM_KEY,
-                server_id=server_id
-            ),
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.SERVERS_PAGE_KEY
-            )
-        ]
-
-        for entity in updated_entities:
-            patterns_to_delete.append(
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_ITEM_KEY,
-                    attribute_id=entity.id
-                )
-            )
-
-        await self.cache_client.delete(
-            patterns=patterns_to_delete
+        await self._invalidate_attributes(
+            server_id=server_id,
+            attribute_ids=[entity.id for entity in updated_entities]
         )
 
         return self.attributes_mapper.entities_to_dtos(
@@ -383,24 +389,9 @@ class AttributesService(AbstractAttributesService):
         if not deleted_entity:
             raise NotFoundError("Server or attribute not found")
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_ITEM_KEY,
-                    attribute_id=deleted_entity.id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_PAGE_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_ITEM_KEY,
-                    server_id=server_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SERVERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_attributes(
+            server_id=server_id,
+            attribute_ids=[deleted_entity.id]
         )
 
     async def delete_many(
@@ -426,28 +417,7 @@ class AttributesService(AbstractAttributesService):
         if not deleted_entities:
             raise NotFoundError("Server or attributes not found")
 
-        patterns_to_delete = [
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.ATTRIBUTES_PAGE_KEY,
-                server_id=server_id
-            ),
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.SERVERS_ITEM_KEY,
-                server_id=server_id
-            ),
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.SERVERS_PAGE_KEY
-            )
-        ]
-
-        for entity in deleted_entities:
-            patterns_to_delete.append(
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ATTRIBUTES_ITEM_KEY,
-                    attribute_id=entity.id
-                )
-            )
-
-        await self.cache_client.delete(
-            patterns=patterns_to_delete
+        await self._invalidate_attributes(
+            server_id=server_id,
+            attribute_ids=[entity.id for entity in deleted_entities]
         )

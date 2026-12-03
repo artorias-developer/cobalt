@@ -28,6 +28,7 @@ class UserEntity:
     login: Login
     hashed_password: HashedPassword
     salt: Salt
+    sessions_version: str
     role: RoleEntity
     settings: SettingsEntity
     created_at: datetime
@@ -53,6 +54,7 @@ class UserCreateEntity:
     login: Login
     hashed_password: HashedPassword
     salt: Salt
+    sessions_version: str
     role_id: int
 
 @dataclass(slots=True)
@@ -61,4 +63,5 @@ class UserUpdateEntity:
     login: Optional[Login] = None
     hashed_password: Optional[HashedPassword] = None
     salt: Optional[Salt] = None
+    sessions_version: Optional[str] = None
     role_id: Optional[int] = None

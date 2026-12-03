@@ -3,13 +3,15 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
+from datetime import datetime, timezone
 from typing import Optional, List, cast
 
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, update
 from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
+from domain.enums import ServerStateEnum
 from domain.value_objects import Batch
 from domain.entities import (
     ServerEntity,
@@ -116,7 +118,7 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
             stmt = select(
                 ServerModel
             ).options(
-                joinedload(ServerModel.game).selectinload(GameModel.loaders),
+                joinedload(ServerModel.game),
                 joinedload(ServerModel.loader),
                 selectinload(ServerModel.attributes)
             )
@@ -141,6 +143,10 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
                 stmt = stmt.order_by(
                     sort_col.desc() if entity.sort_direction == "desc" else sort_col.asc()
                 )
+
+            stmt = stmt.order_by(
+                ServerModel.id.asc()
+            )
 
             records, total, page, pages = await self.paginate(
                 session=session,
@@ -181,7 +187,7 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
             stmt = select(
                 ServerModel
             ).options(
-                joinedload(ServerModel.game).selectinload(GameModel.loaders),
+                joinedload(ServerModel.game),
                 joinedload(ServerModel.loader),
                 selectinload(ServerModel.attributes)
             ).filter(
@@ -217,7 +223,7 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
             stmt = select(
                 ServerModel
             ).options(
-                joinedload(ServerModel.game).selectinload(GameModel.loaders),
+                joinedload(ServerModel.game),
                 joinedload(ServerModel.loader),
                 selectinload(ServerModel.attributes)
             ).where(
@@ -273,7 +279,7 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
             stmt = select(
                 ServerModel
             ).options(
-                joinedload(ServerModel.game).selectinload(GameModel.loaders),
+                joinedload(ServerModel.game),
                 joinedload(ServerModel.loader),
                 selectinload(ServerModel.attributes)
             ).filter(
@@ -307,7 +313,7 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
             stmt = select(
                 ServerModel
             ).options(
-                joinedload(ServerModel.game).selectinload(GameModel.loaders),
+                joinedload(ServerModel.game),
                 joinedload(ServerModel.loader),
                 selectinload(ServerModel.attributes)
             ).filter(
@@ -344,6 +350,54 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
                 model=record
             )
 
+    async def update_many_states(
+        self,
+        from_states: List[ServerStateEnum],
+        to_state: ServerStateEnum,
+        updated_before: Optional[datetime] = None,
+        session: Optional[AsyncSession] = None
+    ) -> List[int]:
+        """
+        Moves every server in one of the states to another state with one statement.
+
+        The statement bypasses the ORM, so `updated_at` is set here explicitly.
+
+        Parameters:
+        - from_states: States of the servers to update.
+        - to_state: New state.
+        - updated_before: Only servers last updated before this moment (all when None).
+        - session: AsyncSession object.
+
+        Returns:
+        - List: IDs of the updated servers.
+        """
+        session_provided = session is not None
+
+        async with self._get_session(session) as session:
+            stmt = update(
+                ServerModel
+            ).where(
+                ServerModel.state.in_(from_states)
+            ).values(
+                state=to_state,
+                updated_at=datetime.now(timezone.utc)
+            ).returning(
+                ServerModel.id
+            )
+
+            if updated_before is not None:
+                stmt = stmt.where(
+                    ServerModel.updated_at < updated_before
+                )
+
+            result = await session.execute(stmt)
+            server_ids = list(result.scalars().all())
+
+            if not session_provided:
+                await session.commit()
+
+            return server_ids
+
     async def delete_one(
         self,
         server_id: int,
@@ -365,7 +419,7 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
             stmt = select(
                 ServerModel
             ).options(
-                joinedload(ServerModel.game).selectinload(GameModel.loaders),
+                joinedload(ServerModel.game),
                 joinedload(ServerModel.loader),
                 selectinload(ServerModel.attributes)
             ).where(
@@ -416,7 +470,7 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
             stmt = select(
                 ServerModel
             ).options(
-                joinedload(ServerModel.game).selectinload(GameModel.loaders),
+                joinedload(ServerModel.game),
                 joinedload(ServerModel.loader),
                 selectinload(ServerModel.attributes)
             ).where(

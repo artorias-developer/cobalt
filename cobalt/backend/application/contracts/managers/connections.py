@@ -97,18 +97,20 @@ class AbstractConnectionsManager(ABC):
         ...
 
     @abstractmethod
-    async def get_room(
+    async def has_connections(
         self,
         room_name: str
-    ) -> Optional[Room]:
+    ) -> bool:
         """
-        Gets room by name.
+        Checks whether a room has at least one connection.
+
+        Cheap enough to be called on hot paths (every streamed batch or job tick).
 
         Parameters:
         - room_name: Name of the room.
 
         Returns:
-        - Room: Room object.
+        - bool: True if the room has connections, False otherwise.
         """
         ...
 

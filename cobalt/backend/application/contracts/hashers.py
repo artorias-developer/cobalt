@@ -28,13 +28,13 @@ class AbstractHasher(ABC):
         ...
 
     @abstractmethod
-    def hash(
+    async def hash(
         self,
         plain: str,
         salt: str
     ) -> str:
         """
-        Hashes a plain text.
+        Hashes a plain text. CPU-heavy: implementations must not block the event loop.
 
         Parameters:
         - plain: Plain text to hash.
@@ -46,14 +46,14 @@ class AbstractHasher(ABC):
         ...
 
     @abstractmethod
-    def verify(
+    async def verify(
         self,
         plain: str,
         hashed: str,
         salt: str
     ) -> bool:
         """
-        Verifies a plain text against the hash.
+        Verifies a plain text against the hash. CPU-heavy: implementations must not block the event loop.
 
         Parameters:
         - plain: Plain text to verify.

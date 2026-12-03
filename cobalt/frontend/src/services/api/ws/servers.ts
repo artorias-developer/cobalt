@@ -44,6 +44,6 @@ export class WsServersApiService implements IWsServersApiService {
    */
   unsubscribeStates(handler: (states: WsMessageEntity<ServerStateEntity>) => void): void {
     this.client.unlisten(ServerEventEnum.SERVER_STATE, handler)
-    this.client.unsubscribe(ServerEventEnum.UNSUBSCRIBE_STATES)
+    this.client.unsubscribe(ServerEventEnum.SUBSCRIBE_STATES, ServerEventEnum.UNSUBSCRIBE_STATES)
   }
 }

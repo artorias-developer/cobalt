@@ -4,7 +4,8 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from abc import abstractmethod, ABC
-from typing import List
+from datetime import datetime
+from typing import List, Optional
 
 from application.dtos import (
     ServerDto,
@@ -104,6 +105,22 @@ class AbstractServersService(ABC):
 
         Returns:
         - ServerDto: ServerDto object.
+        """
+        ...
+
+    @abstractmethod
+    async def fail_stuck(
+        self,
+        updated_before: Optional[datetime] = None
+    ) -> List[int]:
+        """
+        Marks servers stuck in installation or upgrade as failed.
+
+        Parameters:
+        - updated_before: Only servers last updated before this moment (all when None).
+
+        Returns:
+        - List: IDs of the servers marked as failed.
         """
         ...
 

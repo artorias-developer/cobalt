@@ -12,6 +12,7 @@ from .attributes import (
 )
 from .games import (
     GameEntity,
+    GameShortEntity,
     GamesPageEntity,
     GamesGetPageEntity,
     GameCreateEntity,
@@ -55,6 +56,7 @@ __all__ = [
     "AttributeCreateEntity",
     "AttributeUpdateEntity",
     "GameEntity",
+    "GameShortEntity",
     "GamesPageEntity",
     "GamesGetPageEntity",
     "GameCreateEntity",

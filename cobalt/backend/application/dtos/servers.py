@@ -12,7 +12,7 @@ from domain.enums import (
     ServerSortFieldEnum
 )
 from application.dtos.base import BaseDto
-from application.dtos.games import GameDto
+from application.dtos.games import GameShortDto
 from application.dtos.loaders import LoaderDto
 from application.dtos.attributes import AttributeDto
 
@@ -21,7 +21,7 @@ class ServerDto(BaseDto):
     id: int
     name: str
     version: str
-    game: GameDto
+    game: GameShortDto
     loader: LoaderDto
     attributes: List[AttributeDto]
     state: ServerStateEnum

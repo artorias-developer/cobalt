@@ -3,11 +3,12 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from asyncio import Lock
+from asyncio import Lock, gather
 from copy import deepcopy
 from typing import Dict, Optional, Any, List, Tuple
 
 from fastapi import WebSocket, WebSocketDisconnect
+from orjson import dumps
 
 from application.contracts.managers import AbstractConnectionsManager
 from application.contracts.loggers import AbstractLogger
@@ -189,23 +190,25 @@ class ConnectionsManager(AbstractConnectionsManager):
         async with self._lock:
             return self._connections.copy()
 
-    async def get_room(
+    async def has_connections(
         self,
         room_name: str
-    ) -> Optional[Room]:
+    ) -> bool:
         """
-        Gets room by name.
+        Checks whether a room has at least one connection.
+
+        Reads the rooms without the lock and without copying: the check does not await,
+        so it cannot interleave with a change of the rooms.
 
         Parameters:
         - room_name: Name of the room.
 
         Returns:
-        - Room: Room object.
+        - bool: True if the room has connections, False otherwise.
         """
-        async with self._lock:
-            room = self._rooms.get(room_name)
+        room = self._rooms.get(room_name)
 
-        return deepcopy(room) if room else None
+        return room is not None and len(room.connections) > 0
 
     async def find_rooms_by_metadata(
         self,
@@ -284,6 +287,9 @@ class ConnectionsManager(AbstractConnectionsManager):
         """
         Sends data to all connections in a room.
 
+        The message is serialized once with orjson and sent to every connection concurrently,
+        so a slow client does not delay the others.
+
         Parameters:
         - room_name: Name of the room.
         - data: Data to send.
@@ -302,15 +308,28 @@ class ConnectionsManager(AbstractConnectionsManager):
                 if room else {}
             )
 
+        if not connections:
+            return
+
+        text = dumps(data).decode()
+
+        results = await gather(
+            *(
+                connection.send_text(text)
+                for connection in connections.values()
+            ),
+            return_exceptions=True
+        )
+
         disconnected = set()
 
-        for connection_id, connection in connections.items():
-            try:
-                await connection.send_json(data)
-            except WebSocketDisconnect:
+        for connection_id, result in zip(connections.keys(), results):
+            if isinstance(result, WebSocketDisconnect):
                 disconnected.add(connection_id)
-            except Exception:
-                self.logger.exception(f'Error while sending message to room "{room_name}":')
+            elif isinstance(result, Exception):
+                self.logger.error(
+                    f'Error while sending message to room "{room_name}": {result!r}'
+                )
 
         if disconnected:
             async with self._lock:
@@ -339,7 +358,7 @@ class ConnectionsManager(AbstractConnectionsManager):
             return
 
         try:
-            await connection.send_json(data)
+            await connection.send_text(dumps(data).decode())
         except WebSocketDisconnect:
             async with self._lock:
                 self._unregister(connection_id)

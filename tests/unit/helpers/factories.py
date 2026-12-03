@@ -33,6 +33,7 @@ from domain.value_objects import (
 from domain.entities import (
     AttributeEntity,
     GameEntity,
+    GameShortEntity,
     LoaderEntity,
     ServerEntity,
     RoleEntity,
@@ -45,16 +46,19 @@ from application.dtos import (
     AttributeDto,
     FileDto,
     GameDto,
+    GameShortDto,
     LoaderDto,
     MetricDto,
     RoleDto,
     ServerDto,
     SettingsDto,
-    UserDto
+    UserDto,
+    UserCredentialsDto
 )
 
 
 NOW = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+SESSIONS_VERSION = "sessions-version"
 
 
 def make_role_entity(
@@ -110,6 +114,7 @@ def make_user_entity(
         login=Login(login),
         hashed_password=HashedPassword("hashed"),
         salt=Salt("salt"),
+        sessions_version=SESSIONS_VERSION,
         role=role if role is not None else make_role_entity(),
         settings=make_settings_entity(user_id=user_id),
         created_at=NOW,
@@ -163,17 +168,28 @@ def make_user_dto(
     user_id: int = 1,
     login: str = "john_doe",
     role: Optional[RoleDto] = None,
-    language: LanguageEnum = LanguageEnum.EN
+    language: LanguageEnum = LanguageEnum.EN,
+    sessions_version: str = SESSIONS_VERSION
 ) -> UserDto:
     return UserDto(
         id=user_id,
         login=login,
-        hashed_password="hashed",
-        salt="salt",
+        sessions_version=sessions_version,
         role=role if role is not None else make_role_dto(),
         settings=make_settings_dto(user_id=user_id, language=language),
         created_at=NOW,
         updated_at=NOW
+    )
+
+
+def make_user_credentials_dto(
+    user_id: int = 1
+) -> UserCredentialsDto:
+    return UserCredentialsDto(
+        id=user_id,
+        hashed_password="hashed",
+        salt="salt",
+        sessions_version=SESSIONS_VERSION
     )
 
 
@@ -205,6 +221,18 @@ def make_game_dto(
     )
 
 
+def make_game_short_dto(
+    game_id: int = 1,
+    name: str = "minecraft"
+) -> GameShortDto:
+    return GameShortDto(
+        id=game_id,
+        name=name,
+        created_at=NOW,
+        updated_at=NOW
+    )
+
+
 def make_attribute_dto(
     attribute_id: int = 1,
     server_id: int = 1,
@@ -230,7 +258,7 @@ def make_server_dto(
         id=server_id,
         name=name,
         version="1.0.0",
-        game=make_game_dto(),
+        game=make_game_short_dto(),
         loader=make_loader_dto(),
         attributes=[make_attribute_dto(server_id=server_id)],
         state=state,
@@ -273,7 +301,7 @@ def make_loader_entity(
         id=loader_id,
         game_id=game_id,
         name=LoaderName(name),
-        versions=[LoaderVersion(v) for v in (versions if versions is not None else ["1.2.0", "1.1.0", "1.0.0"])],
+        versions=[LoaderVersion(version) for version in (versions if versions is not None else ["1.2.0", "1.1.0", "1.0.0"])],
         created_at=NOW,
         updated_at=NOW
     )
@@ -292,6 +320,18 @@ def make_game_entity(
     )
 
 
+def make_game_short_entity(
+    game_id: int = 1,
+    name: str = "minecraft"
+) -> GameShortEntity:
+    return GameShortEntity(
+        id=game_id,
+        name=GameName(name),
+        created_at=NOW,
+        updated_at=NOW
+    )
+
+
 def make_server_entity(
     server_id: int = 1,
     state: ServerStateEnum = ServerStateEnum.INSTALLED,
@@ -303,7 +343,7 @@ def make_server_entity(
         id=server_id,
         name=ServerName("survival"),
         version=LoaderVersion(version),
-        game=make_game_entity(name=game_name),
+        game=make_game_short_entity(name=game_name),
         loader=make_loader_entity(name=loader_name),
         attributes=[
             AttributeEntity(

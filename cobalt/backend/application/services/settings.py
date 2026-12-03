@@ -330,19 +330,15 @@ class SettingsService(AbstractSettingsService):
         if not updated_entity:
             raise NotFoundError("Settings for user with ID {user_id} not found", user_id=user_id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.SETTINGS_ITEM_KEY,
+        await self.cache_client.invalidate(
+            tags=[
+                self.cache_client.format_key(
+                    template=CacheConstants.USERS_USER_TAG_KEY,
                     user_id=user_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_ITEM_KEY,
-                    user_id=user_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_PAGE_KEY
                 )
+            ],
+            version_keys=[
+                CacheConstants.USERS_VERSION_KEY
             ]
         )
 

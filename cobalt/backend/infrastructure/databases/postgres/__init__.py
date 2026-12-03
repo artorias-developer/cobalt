@@ -149,7 +149,9 @@ async def _ensure_admin_user(
     logger: AbstractLogger
 ) -> None:
     """
-    Creates or updates the admin user with the given login and password.
+    Creates the admin user with the given login and password, or gives an existing user with this
+    login the admin role. The password of an existing user is never changed and no password is
+    ever written to the log: restoring the role must not reset access to a known default.
 
     Parameters:
     - users_service: AbstractUsersService object.
@@ -170,8 +172,6 @@ async def _ensure_admin_user(
 
     if existing_user:
         user_dto = UserUpdateDto(
-            login=login,
-            password=password,
             role_id=role_id
         )
 
@@ -180,7 +180,7 @@ async def _ensure_admin_user(
             dto=user_dto
         )
 
-        logger.info(f'Admin user "{updated_user.login}" updated with password "{password}".')
+        logger.info(f'Admin user "{updated_user.login}" got the administrator role back; the password was not changed.')
     else:
         user_dto = UserCreateDto(
             login=login,
@@ -192,7 +192,7 @@ async def _ensure_admin_user(
             dto=user_dto
         )
 
-        logger.info(f'Admin user "{created_user.login}" created with password "{password}".')
+        logger.info(f'Admin user "{created_user.login}" created with the default password; change it after the first login.')
 
 async def check_default_user(
     roles_service: AbstractRolesService,

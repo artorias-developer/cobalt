@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from asyncio import sleep as real_sleep, wait_for
+from asyncio import CancelledError, Event, sleep as real_sleep, wait_for
 from time import time_ns
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -119,23 +119,34 @@ class TestCursor:
         assert "room" not in service._cursors
 
 
-async def _log_stream(logs, on_end=None):
+async def _log_stream(logs):
     for log in logs:
         yield log
-    if on_end:
-        on_end()
 
 
 class TestStreaming:
     @pytest.fixture
     def room(self, connections_manager) -> Room:
         room = Room(connections={1})
-        connections_manager.get_room.return_value = room
+        connections_manager.has_connections.side_effect = lambda room_name: bool(room.connections)
         return room
 
     @pytest.fixture
     def server(self, servers_service_mock):
         servers_service_mock.get_one_by_id.return_value = make_server_dto(server_id=3)
+
+    @staticmethod
+    def _leave_after(connections_manager, room, count):
+        # The subscriber leaves once it has received `count` lines.
+        received = []
+
+        async def send_to_room(room_name, data):
+            received.extend(data["data"])
+
+            if len(received) >= count:
+                room.connections.clear()
+
+        connections_manager.send_to_room.side_effect = send_to_room
 
     @staticmethod
     def _sent_messages(connections_manager):
@@ -148,9 +159,9 @@ class TestStreaming:
     async def test_subscribe_server_joins_room_and_streams_logs(
         self, service, containers_client, connections_manager, room, server
     ):
+        self._leave_after(connections_manager, room, count=2)
         containers_client.container_stream_logs = MagicMock(side_effect=lambda **_: _log_stream(
-            [ContainerLog("first", T0 + 100), ContainerLog("second", T0 + 200)],
-            on_end=room.connections.clear
+            [ContainerLog("first", T0 + 100), ContainerLog("second", T0 + 200)]
         ))
 
         await service.subscribe_server(1, LogsSubscribeServerDto(server_id=3))
@@ -186,10 +197,10 @@ class TestStreaming:
             first_stream(),
             # Docker's `since` is inclusive: lines at T0+200 come again and must be skipped.
             _log_stream(
-                [ContainerLog("b", T0 + 200), ContainerLog("c", T0 + 200), ContainerLog("d", T0 + 300)],
-                on_end=room.connections.clear
+                [ContainerLog("b", T0 + 200), ContainerLog("c", T0 + 200), ContainerLog("d", T0 + 300)]
             )
         ])
+        self._leave_after(connections_manager, room, count=4)
         containers_client.container_stream_logs = MagicMock(side_effect=lambda **_: next(streams))
 
         await service.subscribe_server(1, LogsSubscribeServerDto(server_id=3))
@@ -234,12 +245,82 @@ class TestStreaming:
         assert {"message": "dropped"} not in self._sent_messages(connections_manager)
         assert containers_client.container_stream_logs.call_args.kwargs["container_name"] == HOST_CONTAINER
 
+    async def test_silent_stream_stops_after_last_unsubscribe(
+        self, service, containers_client, connections_manager, room
+    ):
+        async def silent_stream():
+            await Event().wait()
+            yield ContainerLog("never", T0)
+
+        containers_client.container_stream_logs = MagicMock(side_effect=lambda **_: silent_stream())
+
+        await service.subscribe_host(1)
+        task = service._streaming_tasks["logs:host"]
+        await real_sleep(0)
+        room.connections.clear()
+
+        await wait_for(task, timeout=2)
+
+        assert not task.cancelled()
+        assert service._streaming_tasks == {}
+        assert service._cursors == {}
+
+    async def test_subscribe_after_stream_released_starts_new_stream(
+        self, service, containers_client, connections_manager, room
+    ):
+        async def silent_stream():
+            await Event().wait()
+            yield ContainerLog("never", T0)
+
+        containers_client.container_stream_logs = MagicMock(side_effect=lambda **_: silent_stream())
+
+        await service.subscribe_host(1)
+        first_task = service._streaming_tasks["logs:host"]
+        room.connections.clear()
+
+        while "logs:host" in service._streaming_tasks:
+            await real_sleep(0)
+
+        # The released stream may still be finishing: a new subscriber must not reuse it.
+        room.connections.add(2)
+        await service.subscribe_host(2)
+        second_task = service._streaming_tasks["logs:host"]
+
+        assert second_task is not first_task
+
+        await wait_for(first_task, timeout=2)
+        assert service._streaming_tasks["logs:host"] is second_task
+
+        room.connections.clear()
+        await wait_for(second_task, timeout=2)
+        assert service._streaming_tasks == {}
+
+    async def test_stream_cancelled_from_outside_propagates(
+        self, service, containers_client, connections_manager, room
+    ):
+        async def silent_stream():
+            await Event().wait()
+            yield ContainerLog("never", T0)
+
+        containers_client.container_stream_logs = MagicMock(side_effect=lambda **_: silent_stream())
+
+        await service.subscribe_host(1)
+        task = service._streaming_tasks["logs:host"]
+        await real_sleep(0)
+        task.cancel()
+
+        with pytest.raises(CancelledError):
+            await task
+
+        assert service._streaming_tasks == {}
+
     async def test_large_batches_are_flushed_in_chunks(
         self, service, containers_client, connections_manager, room
     ):
         logs = [ContainerLog(f"line {i}", T0 + i) for i in range(250)]
+        self._leave_after(connections_manager, room, count=250)
         containers_client.container_stream_logs = MagicMock(
-            side_effect=lambda **_: _log_stream(logs, on_end=room.connections.clear)
+            side_effect=lambda **_: _log_stream(logs)
         )
 
         await service.subscribe_host(1)

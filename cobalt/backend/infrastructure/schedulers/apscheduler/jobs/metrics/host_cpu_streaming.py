@@ -34,12 +34,21 @@ class HostCpuMetricsStreamingJob(BaseApschedulerJob):
         """
         Sends last host CPU metric to all subscribers.
 
+        Does nothing when the room has no subscribers, so the metrics source is not queried in vain.
+
         Parameters:
         - None.
 
         Returns:
         - None.
         """
+        has_subscribers = await self.connections_manager.has_connections(
+            room_name=RoomsConstants.HOST_CPU_METRICS_KEY
+        )
+
+        if not has_subscribers:
+            return
+
         try:
             metric = await self.metrics_service.host_last_cpu()
         except NotFoundError:

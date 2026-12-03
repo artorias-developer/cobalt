@@ -183,7 +183,8 @@ class HttpAuthRouter(AbstractHttpAuthRouter, HttpBaseRouter):
 
         await self.auth_service.update_credentials(
             user_id=request.state.user.id,
-            dto=request_dto
+            dto=request_dto,
+            session_id=request.cookies.get(CookieConstants.SESSION_KEY)
         )
 
         return Response(

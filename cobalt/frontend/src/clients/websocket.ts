@@ -34,7 +34,7 @@ export class WebSocketClient implements IWsClient {
   private reconnectTimer: any = null
   private pendingMessages: Array<{ event: string, data?: Record<string, unknown> }> = []
   private url: string = ""
-  private subscriptions: Map<string, Record<string, unknown>> = new Map()
+  private subscriptions: Map<string, { event: string, data?: Record<string, unknown>, count: number }> = new Map()
   private shouldReconnect: boolean = false
 
   /**
@@ -94,7 +94,7 @@ export class WebSocketClient implements IWsClient {
     this.ws.onopen = () => {
       console.log("WebSocket connected")
 
-      this.subscriptions.forEach((data, event) => {
+      this.subscriptions.forEach(({ event, data }) => {
         this.send(event, data)
       })
 
@@ -181,7 +181,22 @@ export class WebSocketClient implements IWsClient {
   }
 
   /**
-   * Subscribes to a server-side event and sends initial data if provided.
+   * Builds the key of a subscription from its subscribe event and payload.
+   *
+   * Parameters:
+   * - event: The subscribe event name.
+   * - data?: Optional subscription payload.
+   *
+   * Returns:
+   * - string: Subscription key.
+   */
+  private subscriptionKey(event: string, data?: Record<string, unknown>): string {
+    return `${event}:${JSON.stringify(data ?? {})}`
+  }
+
+  /**
+   * Subscribes to a server-side event. Subscriptions are counted per event and payload: the subscribe message is
+   * sent only for the first subscriber, and active subscriptions are re-sent after a reconnect.
    *
    * Parameters:
    * - event: The name of the event to subscribe to.
@@ -191,23 +206,42 @@ export class WebSocketClient implements IWsClient {
    * - void.
    */
   subscribe(event: string, data?: Record<string, unknown>): void {
-    this.subscriptions.set(event, data || {})
+    const key = this.subscriptionKey(event, data)
+    const subscription = this.subscriptions.get(key)
+
+    if (subscription) {
+      subscription.count++
+      return
+    }
+
+    this.subscriptions.set(key, { event, data, count: 1 })
     this.send(event, data)
   }
 
   /**
-   * Unsubscribes from a server-side event.
+   * Unsubscribes from a server-side event. The unsubscribe message is sent only when the last subscriber with the
+   * same subscribe event and payload leaves.
    *
    * Parameters:
-   * - event: The name of the event to unsubscribe from.
-   * - data?: Optional payload for the unsubscription message.
+   * - subscribeEvent: The event the subscription was created with.
+   * - unsubscribeEvent: The name of the event to unsubscribe with.
+   * - data?: Optional payload, the same as on subscribe.
    *
    * Returns:
    * - void.
    */
-  unsubscribe(event: string, data?: Record<string, unknown>): void {
-    this.subscriptions.delete(event)
-    this.send(event, data)
+  unsubscribe(subscribeEvent: string, unsubscribeEvent: string, data?: Record<string, unknown>): void {
+    const key = this.subscriptionKey(subscribeEvent, data)
+    const subscription = this.subscriptions.get(key)
+
+    if (!subscription) return
+
+    subscription.count--
+
+    if (subscription.count > 0) return
+
+    this.subscriptions.delete(key)
+    this.send(unsubscribeEvent, data)
   }
 
   /**

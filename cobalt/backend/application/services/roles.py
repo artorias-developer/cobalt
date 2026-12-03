@@ -5,8 +5,6 @@
 
 from typing import List
 
-from orjson import loads
-
 from domain.exceptions import NotFoundError
 from domain.value_objects import Batch
 from domain.repositories import AbstractRolesRepository
@@ -46,35 +44,71 @@ class RolesService(AbstractRolesService):
         self.roles_mapper = roles_mapper
         self.connections_manager = connections_manager
 
+    async def _invalidate_roles(
+        self,
+        role_ids: List[int]
+    ) -> None:
+        """
+        Drops the cached roles, all roles pages and the cached users that embed these roles (with all users pages).
+
+        Parameters:
+        - role_ids: Role IDs.
+
+        Returns:
+        - None.
+        """
+        await self.cache_client.invalidate(
+            keys=[
+                self.cache_client.format_key(
+                    template=CacheConstants.ROLES_ITEM_BY_ID_KEY,
+                    role_id=role_id
+                )
+                for role_id in role_ids
+            ],
+            tags=[
+                self.cache_client.format_key(
+                    template=CacheConstants.USERS_ROLE_TAG_KEY,
+                    role_id=role_id
+                )
+                for role_id in role_ids
+            ],
+            version_keys=[
+                CacheConstants.ROLES_VERSION_KEY,
+                CacheConstants.USERS_VERSION_KEY
+            ]
+        )
+
     async def get_page(
         self,
         dto: RolesGetPageDto
     ) -> RolesPageDto:
         """
-        Gets a paginated list of roles.
+        Gets a page of roles.
 
         Parameters:
         - dto: RolesGetPageDto object.
 
         Returns:
         - RolesPageDto: RolesPageDto object.
+
+        Raises:
+        - NotFoundError: If the page is empty.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.ROLES_PAGE_KEY,
-            page=dto.page,
-            search=dto.search,
-            sort_field=dto.sort_field,
-            sort_direction=dto.sort_direction,
-            limit=dto.limit
+        cache_entry = await self.cache_client.get_page(
+            key_template=CacheConstants.ROLES_PAGE_KEY,
+            key_values={
+                "page": dto.page,
+                "search": dto.search,
+                "sort_field": dto.sort_field,
+                "sort_direction": dto.sort_direction,
+                "limit": dto.limit
+            },
+            version_key=CacheConstants.ROLES_VERSION_KEY,
+            dto_type=RolesPageDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return RolesPageDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         mapped_entity = self.roles_mapper.get_page_dto_to_entity(
             dto=dto
@@ -91,10 +125,10 @@ class RolesService(AbstractRolesService):
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_page(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR
         )
 
         return mapped_dto
@@ -111,19 +145,21 @@ class RolesService(AbstractRolesService):
 
         Returns:
         - RoleDto: RoleDto object.
+
+        Raises:
+        - NotFoundError: If the role does not exist.
         """
-        key = self.cache_client.format_pattern(
-            pattern=CacheConstants.ROLES_ITEM_KEY,
-            role_id=role_id
+        cache_entry = await self.cache_client.get_item(
+            key=self.cache_client.format_key(
+                template=CacheConstants.ROLES_ITEM_BY_ID_KEY,
+                role_id=role_id
+            ),
+            version_key=CacheConstants.ROLES_VERSION_KEY,
+            dto_type=RoleDto
         )
 
-        cached = await self.cache_client.get(
-            key=key
-        )
-
-        if cached:
-            data = loads(cached)
-            return RoleDto.from_dict(data)
+        if cache_entry.value is not None:
+            return cache_entry.value
 
         received_entity = await self.roles_repository.get_one_by_id(
             role_id=role_id
@@ -136,10 +172,10 @@ class RolesService(AbstractRolesService):
             entity=received_entity
         )
 
-        await self.cache_client.set(
-            key=key,
-            value=mapped_dto.model_dump_json(),
-            expire=CacheConstants.TTL_1_HOUR
+        await self.cache_client.set_item(
+            entry=cache_entry,
+            value=mapped_dto,
+            expire=CacheConstants.EXPIRATION_1_HOUR
         )
 
         return mapped_dto
@@ -165,10 +201,10 @@ class RolesService(AbstractRolesService):
             entity=mapped_entity
         )
 
-        await self.cache_client.delete(
-            patterns=self.cache_client.format_pattern(
-                pattern=CacheConstants.ROLES_PAGE_KEY
-            )
+        await self.cache_client.invalidate(
+            version_keys=[
+                CacheConstants.ROLES_VERSION_KEY
+            ]
         )
 
         return self.roles_mapper.entity_to_dto(
@@ -202,23 +238,8 @@ class RolesService(AbstractRolesService):
         if not updated_entity:
             raise NotFoundError("Role {role_id} not found", role_id=role_id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ROLES_ITEM_KEY,
-                    role_id=role_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ROLES_PAGE_KEY
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_ITEM_KEY,
-                    role_id=role_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_roles(
+            role_ids=[role_id]
         )
 
         mapped_dto = self.roles_mapper.entity_to_dto(
@@ -267,23 +288,8 @@ class RolesService(AbstractRolesService):
         if not deleted_entity:
             raise NotFoundError("Role {role_id} not found", role_id=role_id)
 
-        await self.cache_client.delete(
-            patterns=[
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ROLES_ITEM_KEY,
-                    role_id=role_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ROLES_PAGE_KEY
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_ITEM_KEY,
-                    role_id=role_id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_PAGE_KEY
-                )
-            ]
+        await self._invalidate_roles(
+            role_ids=[role_id]
         )
 
     async def delete_many(
@@ -306,27 +312,6 @@ class RolesService(AbstractRolesService):
         if not deleted_entities:
             raise NotFoundError("Roles not found")
 
-        patterns_to_delete = [
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.ROLES_PAGE_KEY
-            ),
-            self.cache_client.format_pattern(
-                pattern=CacheConstants.USERS_PAGE_KEY
-            )
-        ]
-
-        for entity in deleted_entities:
-            patterns_to_delete.extend([
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.ROLES_ITEM_KEY,
-                    role_id=entity.id
-                ),
-                self.cache_client.format_pattern(
-                    pattern=CacheConstants.USERS_ITEM_KEY,
-                    role_id=entity.id
-                )
-            ])
-
-        await self.cache_client.delete(
-            patterns=patterns_to_delete
+        await self._invalidate_roles(
+            role_ids=[entity.id for entity in deleted_entities]
         )

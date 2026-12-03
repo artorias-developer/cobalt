@@ -72,7 +72,7 @@ class ServersServiceMapper(AbstractServersServiceMapper):
             id=entity.id,
             name=entity.name.value,
             version=entity.version.value,
-            game=self.games_mapper.entity_to_dto(
+            game=self.games_mapper.short_entity_to_dto(
                 entity=entity.game
             ),
             loader=self.loaders_mapper.entity_to_dto(

@@ -57,14 +57,17 @@ class AbstractAuthService(ABC):
     async def update_credentials(
         self,
         user_id: int,
-        dto: AuthUpdateCredentialsDto
+        dto: AuthUpdateCredentialsDto,
+        session_id: Optional[str] = None
     ) -> None:
         """
         Updates user login and/or password.
+        A new password ends every other session of the user; the given current session stays valid.
 
         Parameters:
         - user_id: User ID.
         - dto: AuthUpdateCredentialsDto object.
+        - session_id: Current session ID.
 
         Returns:
         - None.

@@ -135,7 +135,8 @@ class TestUpdateCredentials:
         assert response.status_code == status.HTTP_204_NO_CONTENT
         auth_service_mock.update_credentials.assert_awaited_once_with(
             user_id=12,
-            dto=AuthUpdateCredentialsDto(login=None, old_password="OldPass1", new_password="NewPass1")
+            dto=AuthUpdateCredentialsDto(login=None, old_password="OldPass1", new_password="NewPass1"),
+            session_id="test-session"
         )
 
     def test_wrong_old_password_returns_409(self, client, login_as, auth_service_mock):

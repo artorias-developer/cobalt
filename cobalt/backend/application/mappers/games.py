@@ -12,6 +12,7 @@ from domain.value_objects import (
 )
 from domain.entities import (
     GameEntity,
+    GameShortEntity,
     GamesPageEntity,
     GamesGetPageEntity,
     GameCreateEntity,
@@ -23,6 +24,7 @@ from application.contracts.mappers import (
 )
 from application.dtos import (
     GameDto,
+    GameShortDto,
     GamesPageDto,
     GamesGetPageDto,
     GameCreateDto,
@@ -61,6 +63,26 @@ class GamesServiceMapper(AbstractGamesServiceMapper):
             loaders=self.loaders_mapper.entities_to_dtos(
                 entities=entity.loaders
             ),
+            created_at=entity.created_at,
+            updated_at=entity.updated_at
+        )
+
+    def short_entity_to_dto(
+        self,
+        entity: GameShortEntity
+    ) -> GameShortDto:
+        """
+        Converts GameShortEntity object to GameShortDto object.
+
+        Parameters:
+        - entity: GameShortEntity object.
+
+        Returns:
+        - GameShortDto: GameShortDto object.
+        """
+        return GameShortDto(
+            id=entity.id,
+            name=entity.name.value,
             created_at=entity.created_at,
             updated_at=entity.updated_at
         )

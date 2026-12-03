@@ -8,6 +8,7 @@ from typing import List
 from domain.value_objects import GameName
 from domain.entities import (
     GameEntity,
+    GameShortEntity,
     GameCreateEntity,
     GameUpdateEntity
 )
@@ -49,6 +50,26 @@ class GamesRepositoryMapper(AbstractGamesRepositoryMapper):
             loaders=self.loaders_mapper.models_to_entities(
                 models=model.loaders
             ),
+            created_at=model.created_at,
+            updated_at=model.updated_at
+        )
+
+    def model_to_short_entity(
+        self,
+        model: GameModel
+    ) -> GameShortEntity:
+        """
+        Converts GameModel object to GameShortEntity object, without loaders.
+
+        Parameters:
+        - model: GameModel object.
+
+        Returns:
+        - GameShortEntity: GameShortEntity object.
+        """
+        return GameShortEntity(
+            id=model.id,
+            name=GameName(model.name),
             created_at=model.created_at,
             updated_at=model.updated_at
         )

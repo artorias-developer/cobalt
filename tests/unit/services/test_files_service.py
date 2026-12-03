@@ -8,6 +8,7 @@ FilesService works on the real filesystem, so these tests run inside pytest's `t
 Only the archives manager is mocked.
 """
 
+from asyncio import to_thread
 from pathlib import Path
 from unittest.mock import MagicMock, create_autospec, sentinel
 
@@ -137,6 +138,28 @@ class TestGetList:
         with pytest.raises(NotFoundError):
             await service.get_list(SERVER_ID, FilesGetListDto(path="/server.properties"))
 
+    async def test_scans_directory_in_one_worker_thread(self, service, monkeypatch):
+        calls = []
+        real_to_thread = to_thread
+
+        async def counting_to_thread(function, *arguments):
+            calls.append(function)
+            return await real_to_thread(function, *arguments)
+
+        monkeypatch.setattr("application.services.files.to_thread", counting_to_thread)
+
+        result = await service.get_list(SERVER_ID, FilesGetListDto(path="/"))
+
+        assert len(calls) == 1
+        assert len(result.files) == 3
+
+    async def test_broken_symlink_is_skipped(self, service, root):
+        (root / "dangling").symlink_to(root / "missing-target")
+
+        result = await service.get_list(SERVER_ID, FilesGetListDto(path="/"))
+
+        assert "dangling" not in {f.name for f in result.files}
+
 
 class TestContent:
     async def test_reads_text_file(self, service):
@@ -202,9 +225,17 @@ class TestCreate:
         assert (root / "server.properties").read_text() == "motd=Cobalt\n"
 
 
+async def _stream(*chunks: bytes):
+    for chunk in chunks:
+        yield chunk
+
+
 class TestUpload:
     async def test_writes_all_files(self, service, root):
-        await service.upload(SERVER_ID, FilesUploadDto(path="/world", files=[("a.bin", b"A"), ("b.bin", b"B")]))
+        await service.upload(
+            SERVER_ID,
+            FilesUploadDto(path="/world", files=[("a.bin", _stream(b"A")), ("b.bin", _stream(b"B"))])
+        )
 
         assert (root / "world" / "a.bin").read_bytes() == b"A"
         assert (root / "world" / "b.bin").read_bytes() == b"B"
@@ -212,17 +243,25 @@ class TestUpload:
     @pytest.mark.parametrize("name", ["../evil.sh", "sub/evil.sh", "..", ".", "", "a\\b", "nul\0"])
     async def test_rejects_unsafe_names_before_writing_anything(self, service, root, name):
         with pytest.raises(PermissionsError):
-            await service.upload(SERVER_ID, FilesUploadDto(path="/", files=[("ok.txt", b"1"), (name, b"2")]))
+            await service.upload(SERVER_ID, FilesUploadDto(path="/", files=[("ok.txt", _stream(b"1")), (name, _stream(b"2"))]))
 
         assert not (root / "ok.txt").exists()
 
     async def test_destination_must_be_directory(self, service):
         with pytest.raises(NotFoundError):
-            await service.upload(SERVER_ID, FilesUploadDto(path="/server.properties", files=[("a", b"")]))
+            await service.upload(SERVER_ID, FilesUploadDto(path="/server.properties", files=[("a", _stream())]))
 
     async def test_name_of_existing_directory_conflicts(self, service):
         with pytest.raises(ConflictError):
-            await service.upload(SERVER_ID, FilesUploadDto(path="/", files=[("world", b"x")]))
+            await service.upload(SERVER_ID, FilesUploadDto(path="/", files=[("world", _stream(b"x"))]))
+
+    async def test_writes_stream_chunk_by_chunk(self, service, root):
+        await service.upload(
+            SERVER_ID,
+            FilesUploadDto(path="/", files=[("big.bin", _stream(b"ab", b"cd", b"ef"))])
+        )
+
+        assert (root / "big.bin").read_bytes() == b"abcdef"
 
 
 class TestMoveRenameDuplicate:
@@ -356,3 +395,83 @@ class TestDeleteDownloadExtract:
             await service.extract(SERVER_ID, FilesExtractDto(path=path, destination_path=destination))
 
         archives_manager.extract_zip.assert_not_awaited()
+
+
+class TestSymlinks:
+    """
+    Symbolic links can be created by the game process or a mod inside the server directory.
+    """
+
+    async def test_duplicate_copies_inner_symlink_as_link(self, service, root, outside):
+        (root / "world" / "leak").symlink_to(outside)
+
+        await service.duplicate(SERVER_ID, FilesDuplicateDto(paths=["/world"]))
+
+        copied = root / "world_copy" / "leak"
+        assert copied.is_symlink()
+
+        with pytest.raises(PermissionsError):
+            await service.get_content(SERVER_ID, FileGetContentDto(path="/world_copy/leak"))
+
+    async def test_duplicate_of_symlink_copies_the_link(self, service, root, outside):
+        (root / "leak.txt").symlink_to(outside)
+
+        await service.duplicate(SERVER_ID, FilesDuplicateDto(paths=["/leak.txt"]))
+
+        assert (root / "leak_copy.txt").is_symlink()
+
+    async def test_upload_replaces_symlink_instead_of_writing_through_it(self, service, root, outside):
+        (root / "server.properties").unlink()
+        (root / "server.properties").symlink_to(outside)
+
+        await service.upload(SERVER_ID, FilesUploadDto(path="/", files=[("server.properties", _stream(b"new"))]))
+
+        assert outside.read_text() == "do not leak"
+        assert not (root / "server.properties").is_symlink()
+        assert (root / "server.properties").read_bytes() == b"new"
+
+    async def test_delete_removes_link_not_its_target(self, service, root):
+        (root / "world_link").symlink_to(root / "world")
+
+        await service.delete(SERVER_ID, FilesDeleteDto(paths=["/world_link"]))
+
+        assert not (root / "world_link").is_symlink()
+        assert (root / "world" / "level.dat").exists()
+
+    async def test_delete_removes_link_pointing_outside(self, service, root, outside):
+        (root / "leak.txt").symlink_to(outside)
+
+        await service.delete(SERVER_ID, FilesDeleteDto(paths=["/leak.txt"]))
+
+        assert not (root / "leak.txt").is_symlink()
+        assert outside.read_text() == "do not leak"
+
+    async def test_delete_removes_dangling_link(self, service, root):
+        (root / "dangling").symlink_to(root / "missing")
+
+        await service.delete(SERVER_ID, FilesDeleteDto(paths=["/dangling"]))
+
+        assert not (root / "dangling").is_symlink()
+
+    async def test_rename_renames_link_not_its_target(self, service, root):
+        (root / "props_link").symlink_to(root / "server.properties")
+
+        await service.rename(SERVER_ID, FileRenameDto(path="/props_link", name="renamed_link"))
+
+        assert (root / "renamed_link").is_symlink()
+        assert (root / "server.properties").exists()
+
+    async def test_move_moves_link_not_its_target(self, service, root):
+        (root / "props_link").symlink_to(root / "server.properties")
+
+        await service.move(SERVER_ID, FilesMoveDto(paths=["/props_link"], destination_path="/world"))
+
+        assert (root / "world" / "props_link").is_symlink()
+        assert (root / "server.properties").exists()
+
+    @pytest.mark.parametrize("path", TRAVERSAL_PATHS)
+    async def test_traversal_is_rejected_for_entry_operations(self, service, outside, path):
+        with pytest.raises(PermissionsError):
+            await service.delete(SERVER_ID, FilesDeleteDto(paths=[path]))
+
+        assert outside.exists()
