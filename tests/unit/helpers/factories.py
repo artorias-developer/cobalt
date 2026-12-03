@@ -33,6 +33,7 @@ from domain.value_objects import (
 from domain.entities import (
     AttributeEntity,
     GameEntity,
+    GameShortEntity,
     LoaderEntity,
     ServerEntity,
     RoleEntity,
@@ -45,6 +46,7 @@ from application.dtos import (
     AttributeDto,
     FileDto,
     GameDto,
+    GameShortDto,
     LoaderDto,
     MetricDto,
     RoleDto,
@@ -214,6 +216,18 @@ def make_game_dto(
     )
 
 
+def make_game_short_dto(
+    game_id: int = 1,
+    name: str = "minecraft"
+) -> GameShortDto:
+    return GameShortDto(
+        id=game_id,
+        name=name,
+        created_at=NOW,
+        updated_at=NOW
+    )
+
+
 def make_attribute_dto(
     attribute_id: int = 1,
     server_id: int = 1,
@@ -239,7 +253,7 @@ def make_server_dto(
         id=server_id,
         name=name,
         version="1.0.0",
-        game=make_game_dto(),
+        game=make_game_short_dto(),
         loader=make_loader_dto(),
         attributes=[make_attribute_dto(server_id=server_id)],
         state=state,
@@ -301,6 +315,18 @@ def make_game_entity(
     )
 
 
+def make_game_short_entity(
+    game_id: int = 1,
+    name: str = "minecraft"
+) -> GameShortEntity:
+    return GameShortEntity(
+        id=game_id,
+        name=GameName(name),
+        created_at=NOW,
+        updated_at=NOW
+    )
+
+
 def make_server_entity(
     server_id: int = 1,
     state: ServerStateEnum = ServerStateEnum.INSTALLED,
@@ -312,7 +338,7 @@ def make_server_entity(
         id=server_id,
         name=ServerName("survival"),
         version=LoaderVersion(version),
-        game=make_game_entity(name=game_name),
+        game=make_game_short_entity(name=game_name),
         loader=make_loader_entity(name=loader_name),
         attributes=[
             AttributeEntity(

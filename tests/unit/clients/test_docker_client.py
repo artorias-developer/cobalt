@@ -4,11 +4,14 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 """
-Host ports collection of the Docker client.
+Host ports collection and image build cancellation of the Docker client.
 
-The Docker Engine API is replaced with an autospec socket client that answers "/containers/json".
+The Docker Engine API is replaced with an autospec socket client that answers "/containers/json";
+the "docker build" CLI is replaced with a script that only sleeps.
 """
 
+from asyncio import CancelledError, create_task, sleep
+from os import kill
 from typing import Any, Dict, List, Optional
 from unittest.mock import create_autospec
 
@@ -120,3 +123,32 @@ class TestContainersHostPorts:
 
         with pytest.raises(UnexpectedError):
             await client.containers_get_used_ports(ports_label=PORTS_LABEL)
+
+
+class TestImageBuildCancel:
+    async def test_cancel_stops_docker_build_process(self, tmp_path):
+        pid_file = tmp_path / "build.pid"
+        cli = tmp_path / "docker"
+        cli.write_text(f'#!/bin/sh\necho $$ > "{pid_file}"\nexec sleep 30\n')
+        cli.chmod(0o755)
+
+        client = DockerClient(
+            socket_client=create_autospec(AbstractSocketClient, instance=True),
+            docker_cli=str(cli)
+        )
+
+        build = create_task(client.image_build(context_path=tmp_path, tag="cobalt_upgrader_1"))
+
+        for _ in range(200):
+            if pid_file.exists() and pid_file.read_text().strip():
+                break
+            await sleep(0.01)
+
+        pid = int(pid_file.read_text())
+        build.cancel()
+
+        with pytest.raises(CancelledError):
+            await build
+
+        with pytest.raises(ProcessLookupError):
+            kill(pid, 0)

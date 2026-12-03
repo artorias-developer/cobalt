@@ -4,8 +4,10 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 from typing import Optional, List, Any
 
+from domain.enums import ServerStateEnum
 from domain.value_objects import Batch
 from domain.entities import (
     ServerEntity,
@@ -108,6 +110,28 @@ class AbstractServersRepository(ABC):
 
         Returns:
         - ServerEntity: ServerEntity object.
+        """
+        ...
+
+    @abstractmethod
+    async def update_many_states(
+        self,
+        from_states: List[ServerStateEnum],
+        to_state: ServerStateEnum,
+        updated_before: Optional[datetime] = None,
+        session: Optional[Any] = None
+    ) -> List[int]:
+        """
+        Moves every server in one of the states to another state with one statement.
+
+        Parameters:
+        - from_states: States of the servers to update.
+        - to_state: New state.
+        - updated_before: Only servers last updated before this moment (all when None).
+        - session: Session object.
+
+        Returns:
+        - List: IDs of the updated servers.
         """
         ...
 

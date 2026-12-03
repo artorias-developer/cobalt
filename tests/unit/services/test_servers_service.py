@@ -3,12 +3,14 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
+from datetime import datetime, timezone
 from shutil import which
 from subprocess import run
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, sentinel
+from unittest.mock import AsyncMock, MagicMock, call, sentinel
 
 import pytest
+from orjson import loads
 
 from domain.enums import ServerStateEnum
 from domain.exceptions import ConflictError, NotFoundError, ValidationError
@@ -31,7 +33,7 @@ from application.dtos import (
     ServerExecuteDto
 )
 
-from helpers.factories import make_loader_dto, make_server_entity, make_server_dto
+from helpers.factories import make_game_dto, make_loader_dto, make_server_entity, make_server_dto
 
 
 RUNTIME = ContainerConstants.SERVER_RUNTIME_KEY.format(server_id=1)
@@ -58,10 +60,11 @@ def game_module(loader, containers_client) -> SimpleNamespace:
 
 @pytest.fixture
 def service(
-    cache_client, connections_manager, servers_repository, loaders_service_mock,
+    cache_client, connections_manager, servers_repository, games_service_mock, loaders_service_mock,
     transactions_manager, queue, logger, game_module
 ) -> ServersService:
     loaders_mapper = LoadersServiceMapper()
+    games_service_mock.get_one_by_id.return_value = make_game_dto()
 
     return ServersService(
         cache_client=cache_client,
@@ -72,6 +75,7 @@ def service(
             games_mapper=GamesServiceMapper(loaders_mapper=loaders_mapper),
             loaders_mapper=loaders_mapper
         ),
+        games_service=games_service_mock,
         loaders_service=loaders_service_mock,
         transactions_manager=transactions_manager,
         queue=queue,
@@ -118,6 +122,16 @@ class TestRead:
         set_arguments = cache_client.set_item.await_args.kwargs
         assert set_arguments["tags"] == ["servers:tag:game:1"]
 
+    async def test_get_one_keeps_game_without_loaders(self, service, cache_client, servers_repository):
+        servers_repository.get_one_by_id.return_value = make_server_entity()
+
+        result = await service.get_one_by_id(1)
+
+        cached = loads(cache_client.set_item.await_args.kwargs["value"].model_dump_json())
+        assert "loaders" not in cached["game"]
+        assert "loaders" not in result.game.model_dump()
+        assert result.loader.versions == ["1.2.0", "1.1.0", "1.0.0"]
+
     async def test_get_one_missing_raises(self, service, servers_repository):
         servers_repository.get_one_by_id.return_value = None
 
@@ -147,6 +161,7 @@ class TestCreate:
         cache_client.invalidate.assert_awaited_once_with(version_keys=["servers:version"])
         queue.enqueue.assert_awaited_once_with(
             loader.servers_service.create,
+            task_key="servers:1",
             server_id=1,
             version="1.0.0",
             download_link="https://example.test/server.jar"
@@ -170,30 +185,48 @@ class TestCreate:
 
         assert queue.enqueue.await_args.kwargs["download_link"] is None
 
-    async def test_download_link_failure_aborts_without_enqueue(
-        self, service, loaders_service_mock, servers_repository, queue, cache_client, loader, transactions_manager
+    async def test_download_link_is_fetched_before_transaction(
+        self, service, loaders_service_mock, servers_repository, loader, transactions_manager
     ):
         loaders_service_mock.get_one_by_id.return_value = make_loader_dto()
         servers_repository.create_one.return_value = make_server_entity()
+
+        async def get_download_link(version):
+            assert transactions_manager.__aenter__.await_count == 0
+            return "https://example.test/server.jar"
+
+        loader.get_download_link.side_effect = get_download_link
+
+        await service.create_one(self.DTO)
+
+        loader.get_download_link.assert_awaited_once_with(version="1.0.0")
+        transactions_manager.__aenter__.assert_awaited_once()
+
+    async def test_download_link_failure_aborts_before_transaction(
+        self, service, loaders_service_mock, servers_repository, queue, cache_client, loader, transactions_manager
+    ):
+        loaders_service_mock.get_one_by_id.return_value = make_loader_dto()
         loader.get_download_link.side_effect = ConnectionError("github is down")
 
         with pytest.raises(ConnectionError):
             await service.create_one(self.DTO)
 
-        # The exception goes through the transaction context, so it can roll back.
-        exc_type = transactions_manager.__aexit__.await_args.args[0]
-        assert exc_type is ConnectionError
+        transactions_manager.__aenter__.assert_not_awaited()
+        servers_repository.create_one.assert_not_awaited()
         queue.enqueue.assert_not_awaited()
         cache_client.invalidate.assert_not_awaited()
 
-    async def test_unknown_game_module_raises(self, service, loaders_service_mock, servers_repository, queue):
+    async def test_unknown_game_module_raises(
+        self, service, games_service_mock, loaders_service_mock, servers_repository, queue
+    ):
         loaders_service_mock.get_one_by_id.return_value = make_loader_dto()
-        servers_repository.create_one.return_value = make_server_entity(game_name="terraria")
+        games_service_mock.get_one_by_id.return_value = make_game_dto(name="terraria")
 
         with pytest.raises(NotFoundError) as exc_info:
             await service.create_one(self.DTO)
 
         assert exc_info.value.kwargs == {"name": "terraria"}
+        servers_repository.create_one.assert_not_awaited()
         queue.enqueue.assert_not_awaited()
 
 
@@ -207,6 +240,36 @@ class TestUpgrade:
             servers_repository.get_one_by_id.return_value = entity
             return entity
         return _server_on
+
+    async def test_download_link_is_fetched_before_transaction(
+        self, service, server_on, servers_repository, loader, transactions_manager
+    ):
+        server_on("1.0.0")
+        servers_repository.update_one.return_value = make_server_entity(version="1.2.0")
+
+        async def get_download_link(version):
+            assert transactions_manager.__aenter__.await_count == 0
+            return "https://example.test/server.jar"
+
+        loader.get_download_link.side_effect = get_download_link
+
+        await service.upgrade_one(1, ServerUpgradeDto(version="1.2.0"))
+
+        loader.get_download_link.assert_awaited_once_with(version="1.2.0")
+        transactions_manager.__aenter__.assert_awaited_once()
+
+    async def test_download_link_failure_aborts_upgrade_before_transaction(
+        self, service, server_on, servers_repository, loader, transactions_manager, queue
+    ):
+        server_on("1.0.0")
+        loader.get_download_link.side_effect = ConnectionError("github is down")
+
+        with pytest.raises(ConnectionError):
+            await service.upgrade_one(1, ServerUpgradeDto(version="1.2.0"))
+
+        transactions_manager.__aenter__.assert_not_awaited()
+        servers_repository.update_one.assert_not_awaited()
+        queue.enqueue.assert_not_awaited()
 
     async def test_upgrades_to_newer_version(self, service, server_on, servers_repository, queue, loader, cache_client):
         server_on("1.0.0")
@@ -225,6 +288,7 @@ class TestUpgrade:
         )
         queue.enqueue.assert_awaited_once_with(
             loader.servers_service.upgrade,
+            task_key="servers:1",
             server_id=1,
             version="1.2.0",
             download_link="https://example.test/server.jar"
@@ -297,6 +361,46 @@ class TestUpdate:
             await service.update_one(1, ServerUpdateDto(name="creative"))
 
         cache_client.invalidate.assert_not_awaited()
+
+
+class TestFailStuck:
+    async def test_moves_busy_states_to_failed_in_one_transaction(
+        self, service, servers_repository, transactions_manager, cache_client
+    ):
+        servers_repository.update_many_states.side_effect = [[1, 2], [3]]
+        updated_before = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+        result = await service.fail_stuck(updated_before=updated_before)
+
+        assert result == [1, 2, 3]
+        assert servers_repository.update_many_states.await_args_list == [
+            call(
+                from_states=[ServerStateEnum.PENDING, ServerStateEnum.INSTALLATION],
+                to_state=ServerStateEnum.INSTALL_FAILED,
+                updated_before=updated_before,
+                session=sentinel.session
+            ),
+            call(
+                from_states=[ServerStateEnum.UPGRADING],
+                to_state=ServerStateEnum.UPGRADE_FAILED,
+                updated_before=updated_before,
+                session=sentinel.session
+            )
+        ]
+        transactions_manager.__aenter__.assert_awaited_once()
+        arguments = cache_client.invalidate.await_args.kwargs
+        assert arguments["keys"] == ["servers:item:id:1", "servers:item:id:2", "servers:item:id:3"]
+        assert arguments["version_keys"] == ["servers:version"]
+
+    async def test_nothing_stuck_keeps_cache(self, service, servers_repository, cache_client):
+        servers_repository.update_many_states.side_effect = [[], []]
+
+        result = await service.fail_stuck()
+
+        assert result == []
+        assert servers_repository.update_many_states.await_args_list[0].kwargs["updated_before"] is None
+        cache_client.invalidate.assert_not_awaited()
+        servers_repository.get_page.assert_not_awaited()
 
 
 class TestDelete:
@@ -384,19 +488,26 @@ class TestCancel:
             (ServerStateEnum.UPGRADING, ServerStateEnum.UPGRADE_CANCELED)
         ]
     )
-    async def test_cancels_running_operation(self, service, servers_repository, loader, state, canceled):
+    async def test_cancels_running_operation(self, service, servers_repository, loader, queue, state, canceled):
         servers_repository.get_one_by_id.return_value = make_server_entity(state=state)
+        order = []
+        queue.cancel.side_effect = lambda task_key: order.append(("queue", task_key))
+        loader.servers_service.cancel.side_effect = lambda server_id, state: order.append(("game", state))
 
         await service.cancel_one(1)
 
+        queue.cancel.assert_awaited_once_with(task_key="servers:1")
         loader.servers_service.cancel.assert_awaited_once_with(server_id=1, state=canceled)
+        # The running task is stopped before the game module cleans up after it.
+        assert order == [("queue", "servers:1"), ("game", canceled)]
 
-    async def test_nothing_to_cancel(self, service, servers_repository, loader):
+    async def test_nothing_to_cancel(self, service, servers_repository, loader, queue):
         servers_repository.get_one_by_id.return_value = make_server_entity(state=ServerStateEnum.INSTALLED)
 
         with pytest.raises(ConflictError):
             await service.cancel_one(1)
 
+        queue.cancel.assert_not_awaited()
         loader.servers_service.cancel.assert_not_awaited()
 
 

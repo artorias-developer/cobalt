@@ -34,6 +34,7 @@ from .files import (
 )
 from .games import (
     GameDto,
+    GameShortDto,
     GamesGetPageDto,
     GamesPageDto,
     GameCreateDto,
@@ -109,6 +110,7 @@ __all__ = [
     "FilesExtractDto",
     "AuthUpdateCredentialsDto",
     "GameDto",
+    "GameShortDto",
     "GamesGetPageDto",
     "GamesPageDto",
     "GameCreateDto",

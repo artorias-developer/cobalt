@@ -28,6 +28,13 @@ class GameEntity:
     updated_at: datetime
 
 @dataclass(slots=True)
+class GameShortEntity:
+    id: int
+    name: GameName
+    created_at: datetime
+    updated_at: datetime
+
+@dataclass(slots=True)
 class GamesPageEntity:
     games: List[GameEntity]
     total: int

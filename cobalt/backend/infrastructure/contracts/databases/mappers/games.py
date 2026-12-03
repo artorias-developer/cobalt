@@ -8,6 +8,7 @@ from typing import Any, List
 
 from domain.entities import (
     GameEntity,
+    GameShortEntity,
     GameCreateEntity,
     GameUpdateEntity
 )
@@ -31,6 +32,22 @@ class AbstractGamesRepositoryMapper(ABC):
 
         Returns:
         - GameEntity: GameEntity object.
+        """
+        ...
+
+    @abstractmethod
+    def model_to_short_entity(
+        self,
+        model: Any
+    ) -> GameShortEntity:
+        """
+        Converts ORM model to GameShortEntity object, without loaders.
+
+        Parameters:
+        - model: ORM model.
+
+        Returns:
+        - GameShortEntity: GameShortEntity object.
         """
         ...
 

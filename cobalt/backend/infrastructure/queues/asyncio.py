@@ -3,20 +3,24 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from asyncio import Task, Queue, Semaphore, create_task, sleep
-from typing import Any, Callable
+from asyncio import Task, Queue, Semaphore, create_task, sleep, wait
+from typing import Any, Callable, Dict, Optional
 
 from application.contracts.queues import AbstractQueue
 from application.contracts.loggers import AbstractLogger
+from application.queues.shared import QueueItem
 
 
 class AsyncioQueue(AbstractQueue):
     """
     Async in-process queue using asyncio.Queue with a semaphore-limited worker pool.
+    Tasks enqueued with a key can be canceled while waiting or running.
     """
     _queue: Queue
     _semaphore: Semaphore
     _workers: list[Task]
+    _waiting: Dict[str, QueueItem]
+    _running: Dict[str, Task]
 
     logger: AbstractLogger
     max_workers: int
@@ -28,6 +32,8 @@ class AsyncioQueue(AbstractQueue):
     ):
         self.logger = logger
         self.max_workers = max_workers
+        self._waiting = {}
+        self._running = {}
 
     async def initialize(self) -> None:
         """
@@ -50,6 +56,8 @@ class AsyncioQueue(AbstractQueue):
         """
         Worker coroutine that continuously pulls tasks from the queue and executes them.
 
+        Each task runs in its own asyncio task, so canceling it does not stop the worker.
+
         Parameters:
         - None.
 
@@ -57,13 +65,47 @@ class AsyncioQueue(AbstractQueue):
         - None.
         """
         while True:
-            function, args, kwargs = await self._queue.get()
+            item: QueueItem = await self._queue.get()
 
-            async with self._semaphore:
-                await self._execute_with_error_handling(function, *args, **kwargs)
+            if item.task_key is not None and self._waiting.get(item.task_key) is item:
+                del self._waiting[item.task_key]
+
+            if not item.canceled:
+                async with self._semaphore:
+                    await self._run(item)
 
             self._queue.task_done()
             await sleep(0.01)
+
+    async def _run(
+        self,
+        item: QueueItem
+    ) -> None:
+        """
+        Runs a queue item as a separate task, registered under its key while it runs.
+
+        Parameters:
+        - item: QueueItem object.
+
+        Returns:
+        - None.
+        """
+        task = create_task(
+            self._execute_with_error_handling(
+                item.function,
+                *item.arguments,
+                **item.keyword_arguments
+            )
+        )
+
+        if item.task_key is not None:
+            self._running[item.task_key] = task
+
+        try:
+            await wait({task})
+        finally:
+            if item.task_key is not None and self._running.get(item.task_key) is task:
+                del self._running[item.task_key]
 
     async def _execute_with_error_handling(
         self,
@@ -91,6 +133,7 @@ class AsyncioQueue(AbstractQueue):
         self,
         function: Callable,
         *args: Any,
+        task_key: Optional[str] = None,
         **kwargs: Any
     ) -> None:
         """
@@ -100,6 +143,7 @@ class AsyncioQueue(AbstractQueue):
         Parameters:
         - function: Async function to execute.
         - *args: Positional arguments for the function.
+        - task_key: Optional key the task can be canceled by.
         - **kwargs: Keyword arguments for the function.
 
         Returns:
@@ -108,4 +152,43 @@ class AsyncioQueue(AbstractQueue):
         if not hasattr(self, "_queue"):
             await self.initialize()
 
-        await self._queue.put((function, args, kwargs))
+        item = QueueItem(
+            function=function,
+            arguments=args,
+            keyword_arguments=kwargs,
+            task_key=task_key
+        )
+
+        if task_key is not None:
+            self._waiting[task_key] = item
+
+        await self._queue.put(item)
+
+    async def cancel(
+        self,
+        task_key: str
+    ) -> None:
+        """
+        Cancels the task enqueued with the key.
+
+        A waiting task is dropped; a running task is canceled and the call returns after it has
+        finished its cleanup (its `finally` blocks). Does nothing when there is no such task.
+
+        Parameters:
+        - task_key: Task key.
+
+        Returns:
+        - None.
+        """
+        item = self._waiting.pop(task_key, None)
+
+        if item is not None:
+            item.canceled = True
+
+        task = self._running.get(task_key)
+
+        if task is None or task.done():
+            return
+
+        task.cancel()
+        await wait({task})
