@@ -18,6 +18,7 @@ from application.dtos.settings import SettingsDto
 class UserDto(BaseDto):
     id: int
     login: str
+    sessions_version: str
     role: RoleDto
     settings: SettingsDto
     created_at: datetime
@@ -27,6 +28,7 @@ class UserCredentialsDto(BaseDto):
     id: int
     hashed_password: str
     salt: str
+    sessions_version: str
 
 class UsersPageDto(BaseDto):
     users: List[UserDto]

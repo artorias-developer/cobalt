@@ -113,7 +113,8 @@ class AbstractUsersServiceMapper(ABC):
         self,
         dto: UserCreateDto,
         hashed_password: str,
-        salt: str
+        salt: str,
+        sessions_version: str
     ) -> UserCreateEntity:
         """
         Converts UserCreateDto object to UserCreateEntity object.
@@ -122,6 +123,7 @@ class AbstractUsersServiceMapper(ABC):
         - dto: UserCreateDto object.
         - hashed_password: Hashed password.
         - salt: User salt.
+        - sessions_version: Version of the user's sessions.
 
         Returns:
         - UserCreateEntity: UserCreateEntity object.
@@ -134,7 +136,8 @@ class AbstractUsersServiceMapper(ABC):
         user_id: int,
         dto: UserUpdateDto,
         hashed_password: Optional[str] = None,
-        salt: Optional[str] = None
+        salt: Optional[str] = None,
+        sessions_version: Optional[str] = None
     ) -> UserUpdateEntity:
         """
         Converts UserUpdateDto object to UserUpdateEntity object.
@@ -144,6 +147,7 @@ class AbstractUsersServiceMapper(ABC):
         - dto: UserUpdateDto object.
         - hashed_password: Hashed password.
         - salt: Password hashing salt.
+        - sessions_version: New version of the user's sessions (None keeps it).
 
         Returns:
         - UserUpdateEntity: UserUpdateEntity object.

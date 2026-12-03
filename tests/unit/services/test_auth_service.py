@@ -50,7 +50,7 @@ class TestLogin:
         hasher.verify.assert_called_once_with(plain="Secret123", hashed="hashed", salt="salt")
         cache_client.set.assert_awaited_once_with(
             key=f"session:{result.session_id}",
-            value="5",
+            value="5:sessions-version",
             expire=CacheConstants.EXPIRATION_1_DAY,
             raise_on_error=True
         )
@@ -108,7 +108,7 @@ class TestLogout:
 class TestGetSessionUser:
     async def test_returns_user_and_extends_ttl(self, service, cache_client, users_service_mock):
         user = make_user_dto(user_id=8)
-        cache_client.get.return_value = "8"
+        cache_client.get.return_value = "8:sessions-version"
         users_service_mock.get_one_by_id.return_value = user
 
         result = await service.get_session_user("abc")
@@ -117,6 +117,25 @@ class TestGetSessionUser:
         cache_client.get.assert_awaited_once_with(key="session:abc", raise_on_error=True)
         cache_client.expire.assert_awaited_once_with(key="session:abc", seconds=CacheConstants.EXPIRATION_1_DAY)
         users_service_mock.get_one_by_id.assert_awaited_once_with(user_id=8)
+
+    async def test_session_from_before_password_change_is_rejected_and_deleted(
+        self, service, cache_client, users_service_mock
+    ):
+        cache_client.get.return_value = "8:old-version"
+        users_service_mock.get_one_by_id.return_value = make_user_dto(user_id=8, sessions_version="new-version")
+
+        assert await service.get_session_user("abc") is None
+
+        cache_client.delete.assert_awaited_once_with(keys="session:abc")
+        cache_client.expire.assert_not_awaited()
+
+    async def test_session_in_old_format_is_rejected_and_deleted(self, service, cache_client, users_service_mock):
+        cache_client.get.return_value = "8"
+
+        assert await service.get_session_user("abc") is None
+
+        cache_client.delete.assert_awaited_once_with(keys="session:abc")
+        users_service_mock.get_one_by_id.assert_not_awaited()
 
     async def test_returns_none_for_unknown_session(self, service, cache_client, users_service_mock):
         cache_client.get.return_value = None
@@ -151,6 +170,31 @@ class TestUpdateCredentials:
             user_id=1,
             dto=UserUpdateDto(login=None, password="NewPass1")
         )
+
+    async def test_new_password_keeps_current_session_with_new_version(
+        self, service, users_service_mock, cache_client
+    ):
+        users_service_mock.get_credentials_by_id.return_value = make_user_credentials_dto(user_id=1)
+        users_service_mock.update_one.return_value = make_user_dto(user_id=1, sessions_version="new-version")
+
+        await service.update_credentials(
+            1, AuthUpdateCredentialsDto(old_password="OldPass1", new_password="NewPass1"), session_id="current"
+        )
+
+        cache_client.set.assert_awaited_once_with(
+            key="session:current",
+            value="1:new-version",
+            expire=CacheConstants.EXPIRATION_1_DAY,
+            raise_on_error=True
+        )
+
+    async def test_login_change_does_not_touch_session(self, service, users_service_mock, cache_client):
+        users_service_mock.get_credentials_by_id.return_value = make_user_credentials_dto(user_id=1)
+        users_service_mock.update_one.return_value = make_user_dto(user_id=1)
+
+        await service.update_credentials(1, AuthUpdateCredentialsDto(login="new_login"), session_id="current")
+
+        cache_client.set.assert_not_awaited()
 
     async def test_requires_old_password(self, service, users_service_mock):
         users_service_mock.get_credentials_by_id.return_value = make_user_credentials_dto()

@@ -3,7 +3,8 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from typing import List, Tuple
+from secrets import token_urlsafe
+from typing import ClassVar, List, Tuple
 
 from domain.exceptions import (
     NotFoundError,
@@ -35,6 +36,8 @@ class UsersService(AbstractUsersService):
     """
     Users service.
     """
+    _SESSIONS_VERSION_BYTES: ClassVar[int] = 16
+
     cache_client: AbstractCacheClient
     users_repository: AbstractUsersRepository
     users_mapper: AbstractUsersServiceMapper
@@ -57,6 +60,43 @@ class UsersService(AbstractUsersService):
         self.hasher = hasher
         self.roles_service = roles_service
         self.connections_manager = connections_manager
+
+    def _generate_sessions_version(self) -> str:
+        """
+        Generates a new random version of a user's sessions; a session is valid only while it
+        carries the current version, so replacing it ends every session of the user.
+
+        Parameters:
+        - None.
+
+        Returns:
+        - str: Sessions version.
+        """
+        return token_urlsafe(self._SESSIONS_VERSION_BYTES)
+
+    async def _reconnect_user_connections(
+        self,
+        user_id: int
+    ) -> None:
+        """
+        Tells every WebSocket connection of the user to reconnect, so each one is authenticated
+        again with its session.
+
+        Parameters:
+        - user_id: User ID.
+
+        Returns:
+        - None.
+        """
+        connections = await self.connections_manager.get_connections()
+
+        for connection_id, connection in connections.items():
+            if connection.state.user.id != user_id:
+                continue
+
+            await self.connections_manager.reconnect(
+                connection_id=connection_id
+            )
 
     async def _hash_password(
         self,
@@ -363,7 +403,8 @@ class UsersService(AbstractUsersService):
         mapped_entity = self.users_mapper.create_dto_to_entity(
             dto=dto,
             hashed_password=hashed_password,
-            salt=local_salt
+            salt=local_salt,
+            sessions_version=self._generate_sessions_version()
         )
 
         created_entity = await self.users_repository.create_one(
@@ -388,6 +429,9 @@ class UsersService(AbstractUsersService):
         """
         Updates an existing user.
 
+        A new password ends every session of the user (the sessions version is replaced) and makes
+        the user's WebSocket connections reconnect.
+
         Parameters:
         - user_id: User ID.
         - dto: UserUpdateDto object.
@@ -401,15 +445,19 @@ class UsersService(AbstractUsersService):
             hashed_password, local_salt = await self._hash_password(
                 password=password.value
             )
+
+            sessions_version = self._generate_sessions_version()
         else:
             hashed_password = None
             local_salt = None
+            sessions_version = None
 
         mapped_entity = self.users_mapper.update_dto_to_entity(
             user_id=user_id,
             dto=dto,
             hashed_password=hashed_password,
-            salt=local_salt
+            salt=local_salt,
+            sessions_version=sessions_version
         )
 
         updated_entity = await self.users_repository.update_one(
@@ -452,6 +500,11 @@ class UsersService(AbstractUsersService):
                 await self.connections_manager.reconnect(
                     connection_id=connection_id
                 )
+
+        if sessions_version is not None:
+            await self._reconnect_user_connections(
+                user_id=user_id
+            )
 
         return mapped_dto
 

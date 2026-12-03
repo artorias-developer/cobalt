@@ -94,7 +94,10 @@ class AuthService(AbstractAuthService):
 
         await self.cache_client.set(
             key=key,
-            value=str(credentials.id),
+            value=CacheConstants.SESSION_VALUE.format(
+                user_id=credentials.id,
+                sessions_version=credentials.sessions_version
+            ),
             expire=CacheConstants.EXPIRATION_1_DAY,
             raise_on_error=True
         )
@@ -128,14 +131,18 @@ class AuthService(AbstractAuthService):
     async def update_credentials(
         self,
         user_id: int,
-        dto: AuthUpdateCredentialsDto
+        dto: AuthUpdateCredentialsDto,
+        session_id: Optional[str] = None
     ) -> None:
         """
         Updates user login and/or password.
+        A new password ends every other session of the user; the given current session is written
+        again with the new sessions version, so it stays valid.
 
         Parameters:
         - user_id: User ID.
         - dto: AuthUpdateCredentialsDto object.
+        - session_id: Current session ID.
 
         Returns:
         - None.
@@ -164,23 +171,40 @@ class AuthService(AbstractAuthService):
             password=dto.new_password
         )
 
-        await self.users_service.update_one(
+        updated_user = await self.users_service.update_one(
             user_id=user_id,
             dto=user_update_dto
         )
+
+        if dto.new_password and session_id:
+            await self.cache_client.set(
+                key=self.cache_client.format_key(
+                    template=CacheConstants.SESSION_KEY,
+                    session_id=session_id
+                ),
+                value=CacheConstants.SESSION_VALUE.format(
+                    user_id=user_id,
+                    sessions_version=updated_user.sessions_version
+                ),
+                expire=CacheConstants.EXPIRATION_1_DAY,
+                raise_on_error=True
+            )
 
     async def get_session_user(
         self,
         session_id: str
     ) -> Optional[UserDto]:
         """
-        Gets session by ID.
+        Gets the user of a session.
+
+        The session is valid only while it carries the user's current sessions version; a session
+        from before a password change (or in an old format) is deleted.
 
         Parameters:
         - session_id: Session ID.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: UserDto object, or None if the session is missing or no longer valid.
         """
         key = self.cache_client.format_key(
             template=CacheConstants.SESSION_KEY,
@@ -192,16 +216,30 @@ class AuthService(AbstractAuthService):
             raise_on_error=True
         )
 
-        if cached:
-            await self.cache_client.expire(
-                key=key,
-                seconds=CacheConstants.EXPIRATION_1_DAY
+        if not cached:
+            return None
+
+        user_id, separator, sessions_version = str(cached).partition(
+            CacheConstants.SESSION_VALUE_SEPARATOR
+        )
+
+        received_user = None
+
+        if separator and user_id.isdigit():
+            received_user = await self.users_service.get_one_by_id(
+                user_id=int(user_id)
             )
 
-            received_entity = await self.users_service.get_one_by_id(
-                user_id=int(cached)
+        if received_user is None or received_user.sessions_version != sessions_version:
+            await self.cache_client.delete(
+                keys=key
             )
 
-            return received_entity
+            return None
 
-        return None
+        await self.cache_client.expire(
+            key=key,
+            seconds=CacheConstants.EXPIRATION_1_DAY
+        )
+
+        return received_user

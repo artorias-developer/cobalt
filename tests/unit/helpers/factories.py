@@ -58,6 +58,7 @@ from application.dtos import (
 
 
 NOW = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+SESSIONS_VERSION = "sessions-version"
 
 
 def make_role_entity(
@@ -113,6 +114,7 @@ def make_user_entity(
         login=Login(login),
         hashed_password=HashedPassword("hashed"),
         salt=Salt("salt"),
+        sessions_version=SESSIONS_VERSION,
         role=role if role is not None else make_role_entity(),
         settings=make_settings_entity(user_id=user_id),
         created_at=NOW,
@@ -166,11 +168,13 @@ def make_user_dto(
     user_id: int = 1,
     login: str = "john_doe",
     role: Optional[RoleDto] = None,
-    language: LanguageEnum = LanguageEnum.EN
+    language: LanguageEnum = LanguageEnum.EN,
+    sessions_version: str = SESSIONS_VERSION
 ) -> UserDto:
     return UserDto(
         id=user_id,
         login=login,
+        sessions_version=sessions_version,
         role=role if role is not None else make_role_dto(),
         settings=make_settings_dto(user_id=user_id, language=language),
         created_at=NOW,
@@ -184,7 +188,8 @@ def make_user_credentials_dto(
     return UserCredentialsDto(
         id=user_id,
         hashed_password="hashed",
-        salt="salt"
+        salt="salt",
+        sessions_version=SESSIONS_VERSION
     )
 
 

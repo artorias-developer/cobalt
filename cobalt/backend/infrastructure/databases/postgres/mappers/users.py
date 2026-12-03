@@ -56,6 +56,7 @@ class UsersRepositoryMapper(AbstractUsersRepositoryMapper):
             login=Login(model.login),
             hashed_password=HashedPassword(model.hashed_password),
             salt=Salt(model.salt),
+            sessions_version=model.sessions_version,
             role=self.roles_mapper.model_to_entity(
                 model=model.role
             ),
@@ -101,6 +102,7 @@ class UsersRepositoryMapper(AbstractUsersRepositoryMapper):
             login=entity.login.value,
             hashed_password=entity.hashed_password.value,
             salt=entity.salt.value,
+            sessions_version=entity.sessions_version,
             role_id=entity.role_id
         )
 
@@ -127,6 +129,9 @@ class UsersRepositoryMapper(AbstractUsersRepositoryMapper):
 
         if entity.salt is not None:
             model.salt = entity.salt.value
+
+        if entity.sessions_version is not None:
+            model.sessions_version = entity.sessions_version
 
         if entity.role_id is not None:
             model.role_id = entity.role_id

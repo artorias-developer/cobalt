@@ -158,7 +158,9 @@ class TestGetCredentials:
 
         result = await service.get_credentials_by_login("alice")
 
-        assert result == UserCredentialsDto(id=5, hashed_password="hashed", salt="salt")
+        assert result == UserCredentialsDto(
+            id=5, hashed_password="hashed", salt="salt", sessions_version="sessions-version"
+        )
         cache_client.get_item.assert_not_awaited()
 
     async def test_by_login_raises_authentication_error_for_unknown_login(self, service, users_repository):
@@ -190,14 +192,15 @@ class TestCreateOne:
 
         hasher.generate_salt.assert_called_once_with(length=32)
         hasher.hash.assert_called_once_with(plain="Secret123", salt="generated_salt")
-        users_repository.create_one.assert_awaited_once_with(
-            entity=UserCreateEntity(
-                login=Login("bob"),
-                hashed_password=HashedPassword("generated_hash"),
-                salt=Salt("generated_salt"),
-                role_id=2
-            )
+        entity = users_repository.create_one.await_args.kwargs["entity"]
+        assert entity == UserCreateEntity(
+            login=Login("bob"),
+            hashed_password=HashedPassword("generated_hash"),
+            salt=Salt("generated_salt"),
+            sessions_version=entity.sessions_version,
+            role_id=2
         )
+        assert len(entity.sessions_version) >= 16
         cache_client.invalidate.assert_awaited_once_with(version_keys=["users:version"])
         assert result.id == 9
 
@@ -230,6 +233,29 @@ class TestUpdateOne:
         entity = users_repository.update_one.await_args.kwargs["entity"]
         assert entity.hashed_password == HashedPassword("generated_hash")
         assert entity.salt == Salt("generated_salt")
+
+    async def test_new_password_replaces_sessions_version_and_reconnects_user(
+        self, service, users_repository, connections_manager
+    ):
+        users_repository.update_one.return_value = make_user_entity(user_id=1)
+        connections_manager.get_connections.return_value = {
+            10: make_connection(make_user_dto(user_id=1)),
+            11: make_connection(make_user_dto(user_id=2))
+        }
+
+        await service.update_one(1, UserUpdateDto(password="NewPass1"))
+
+        entity = users_repository.update_one.await_args.kwargs["entity"]
+        assert entity.sessions_version is not None
+        connections_manager.reconnect.assert_awaited_once_with(connection_id=10)
+
+    async def test_without_password_keeps_sessions(self, service, users_repository, connections_manager):
+        users_repository.update_one.return_value = make_user_entity(user_id=1)
+
+        await service.update_one(1, UserUpdateDto(login="renamed"))
+
+        assert users_repository.update_one.await_args.kwargs["entity"].sessions_version is None
+        connections_manager.reconnect.assert_not_awaited()
 
     async def test_invalidates_caches(self, service, cache_client, users_repository):
         users_repository.update_one.return_value = make_user_entity(user_id=1)
