@@ -44,7 +44,7 @@ export class WsLogsApiService implements IWsLogsApiService {
    */
   unsubscribeHost(handler: (message: WsMessageEntity<LogEntity[]>) => void): void {
     this.client.unlisten(LogEventEnum.HOST_LOG, handler)
-    this.client.unsubscribe(LogEventEnum.UNSUBSCRIBE_HOST)
+    this.client.unsubscribe(LogEventEnum.SUBSCRIBE_HOST, LogEventEnum.UNSUBSCRIBE_HOST)
   }
 
   /**
@@ -76,7 +76,7 @@ export class WsLogsApiService implements IWsLogsApiService {
    */
   unsubscribeServer(serverId: number, handler: (message: WsServerMessageEntity<LogEntity[]>) => void): void {
     this.client.unlisten(LogEventEnum.SERVER_LOG, handler)
-    this.client.unsubscribe(LogEventEnum.UNSUBSCRIBE_SERVER, {
+    this.client.unsubscribe(LogEventEnum.SUBSCRIBE_SERVER, LogEventEnum.UNSUBSCRIBE_SERVER, {
       server_id: serverId
     })
   }
