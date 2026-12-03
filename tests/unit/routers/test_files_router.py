@@ -15,7 +15,6 @@ from application.dtos import (
     FileGetContentDto,
     FileSaveContentDto,
     FileCreateDto,
-    FilesUploadDto,
     FilesDownloadDto,
     FilesMoveDto,
     FileRenameDto,
@@ -229,8 +228,17 @@ class TestMutations:
 
 
 class TestUpload:
-    def test_uploads_multipart_files(self, client, login_as, files_service_mock):
+    def test_uploads_multipart_files_as_streams(self, client, login_as, files_service_mock):
         login_as(client, permissions=[PermissionEnum.SERVER_FILES_UPLOAD])
+        received = {}
+
+        async def consume(server_id, dto):
+            # The streams read the request's upload files, so they are consumed inside the call.
+            received["server_id"] = server_id
+            received["path"] = dto.path
+            received["files"] = [(name, b"".join([chunk async for chunk in chunks])) for name, chunks in dto.files]
+
+        files_service_mock.upload.side_effect = consume
 
         response = client.post(
             f"{URL}/upload",
@@ -242,10 +250,12 @@ class TestUpload:
         )
 
         assert response.status_code == NO_CONTENT
-        files_service_mock.upload.assert_awaited_once_with(
-            server_id=SERVER_ID,
-            dto=FilesUploadDto(path="/plugins", files=[("a.jar", b"jar-a"), ("b.jar", b"jar-b")])
-        )
+        files_service_mock.upload.assert_awaited_once()
+        assert received == {
+            "server_id": SERVER_ID,
+            "path": "/plugins",
+            "files": [("a.jar", b"jar-a"), ("b.jar", b"jar-b")]
+        }
 
     def test_requires_upload_permission(self, client, login_as, files_service_mock):
         login_as(client, permissions=[PermissionEnum.SERVER_FILES_CREATE])

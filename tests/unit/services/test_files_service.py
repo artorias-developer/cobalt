@@ -202,9 +202,17 @@ class TestCreate:
         assert (root / "server.properties").read_text() == "motd=Cobalt\n"
 
 
+async def _stream(*chunks: bytes):
+    for chunk in chunks:
+        yield chunk
+
+
 class TestUpload:
     async def test_writes_all_files(self, service, root):
-        await service.upload(SERVER_ID, FilesUploadDto(path="/world", files=[("a.bin", b"A"), ("b.bin", b"B")]))
+        await service.upload(
+            SERVER_ID,
+            FilesUploadDto(path="/world", files=[("a.bin", _stream(b"A")), ("b.bin", _stream(b"B"))])
+        )
 
         assert (root / "world" / "a.bin").read_bytes() == b"A"
         assert (root / "world" / "b.bin").read_bytes() == b"B"
@@ -212,17 +220,25 @@ class TestUpload:
     @pytest.mark.parametrize("name", ["../evil.sh", "sub/evil.sh", "..", ".", "", "a\\b", "nul\0"])
     async def test_rejects_unsafe_names_before_writing_anything(self, service, root, name):
         with pytest.raises(PermissionsError):
-            await service.upload(SERVER_ID, FilesUploadDto(path="/", files=[("ok.txt", b"1"), (name, b"2")]))
+            await service.upload(SERVER_ID, FilesUploadDto(path="/", files=[("ok.txt", _stream(b"1")), (name, _stream(b"2"))]))
 
         assert not (root / "ok.txt").exists()
 
     async def test_destination_must_be_directory(self, service):
         with pytest.raises(NotFoundError):
-            await service.upload(SERVER_ID, FilesUploadDto(path="/server.properties", files=[("a", b"")]))
+            await service.upload(SERVER_ID, FilesUploadDto(path="/server.properties", files=[("a", _stream())]))
 
     async def test_name_of_existing_directory_conflicts(self, service):
         with pytest.raises(ConflictError):
-            await service.upload(SERVER_ID, FilesUploadDto(path="/", files=[("world", b"x")]))
+            await service.upload(SERVER_ID, FilesUploadDto(path="/", files=[("world", _stream(b"x"))]))
+
+    async def test_writes_stream_chunk_by_chunk(self, service, root):
+        await service.upload(
+            SERVER_ID,
+            FilesUploadDto(path="/", files=[("big.bin", _stream(b"ab", b"cd", b"ef"))])
+        )
+
+        assert (root / "big.bin").read_bytes() == b"abcdef"
 
 
 class TestMoveRenameDuplicate:

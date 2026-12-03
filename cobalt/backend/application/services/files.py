@@ -372,12 +372,13 @@ class FilesService(AbstractFilesService):
         for filename, _ in dto.files:
             self._validate_name(filename)
 
-        for filename, data in dto.files:
+        for filename, chunks in dto.files:
             target = destination / filename
 
             try:
                 async with open(target, mode="wb") as file:
-                    await file.write(data)
+                    async for chunk in chunks:
+                        await file.write(chunk)
             except FileNotFoundError:
                 raise NotFoundError('Path "{path}" not found', path=dto.path)
             except IsADirectoryError:
