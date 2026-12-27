@@ -1,7 +1,7 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * Generates a self-signed SSL certificate for the selected host.
+ * Generates a self-signed certificate for the selected host. Browsers warn about it until the user installs an own one.
  */
 export class SslGenerator {
   static PHASE_ID = "ssl";
@@ -17,15 +17,12 @@ export class SslGenerator {
   /**
    * Creates a generator.
    *
-   * Parameters:
-   * - runner (CommandRunner): Command runner.
-   * - tracker (ProgressTracker): Progress tracker.
-   * - environmentName (string): "dev" or "prod".
-   * - host (string): IP address or domain.
-   * - repositoryRoot (string): Absolute path of the repository root.
-   *
-   * Returns:
-   * - SslGenerator: A new generator instance.
+   * @param {CommandRunner} runner - Command runner.
+   * @param {ProgressTracker} tracker - Progress tracker.
+   * @param {string} environmentName - "dev" or "prod".
+   * @param {string} host - IP address or domain.
+   * @param {string} repositoryRoot - Absolute path of the repository root.
+   * @returns {SslGenerator} A new generator instance.
    */
   constructor(runner, tracker, environmentName, host, repositoryRoot) {
     this.runner = runner;
@@ -38,11 +35,7 @@ export class SslGenerator {
   /**
    * Creates the certificate and private key with openssl.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>: Resolves when the files are written.
+   * @returns {Promise<void>} Resolves when the files are written.
    */
   async generate() {
     this.tracker.setTotal(SslGenerator.PHASE_ID, 1);
@@ -74,11 +67,7 @@ export class SslGenerator {
   /**
    * Creates the output directory for the certificate.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - string: Absolute path of the directory.
+   * @returns {string} Absolute path of the directory.
    */
   #prepareCertificateDirectory() {
     const safeHostName = this.host.replaceAll(":", "_");
@@ -100,11 +89,7 @@ export class SslGenerator {
   /**
    * Builds the subjectAltName value for an IP address or a domain.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - string: For example "IP:1.2.3.4" or "DNS:example.com".
+   * @returns {string} For example "IP:1.2.3.4" or "DNS:example.com".
    */
   #buildSubjectAlternativeName() {
     const isIpAddress = /^\d{1,3}(\.\d{1,3}){3}$/.test(this.host);

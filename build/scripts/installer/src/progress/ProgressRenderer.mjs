@@ -1,7 +1,7 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
@@ -10,7 +10,7 @@ import process from "node:process";
 import { TerminalStyle } from "../ui/TerminalStyle.mjs";
 
 /**
- * Draws a single-line progress bar with a spinner for a ProgressTracker.
+ * Draws the state of a {@link ProgressTracker} as one line with a bar and a spinner.
  */
 export class ProgressRenderer {
   static BAR_WIDTH = 30;
@@ -20,11 +20,8 @@ export class ProgressRenderer {
   /**
    * Creates a renderer.
    *
-   * Parameters:
-   * - tracker (ProgressTracker): Source of percentage and label.
-   *
-   * Returns:
-   * - ProgressRenderer: A new renderer instance.
+   * @param {ProgressTracker} tracker - Source of percentage and label.
+   * @returns {ProgressRenderer} A new renderer instance.
    */
   constructor(tracker) {
     this.tracker = tracker;
@@ -35,11 +32,7 @@ export class ProgressRenderer {
   /**
    * Starts the animated progress line.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @returns {void} Nothing.
    */
   start() {
     TerminalStyle.hideCursor();
@@ -50,11 +43,7 @@ export class ProgressRenderer {
   /**
    * Stops the animation, clears the line and restores the cursor.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @returns {void} Nothing.
    */
   stop() {
     clearInterval(this.timer);
@@ -65,11 +54,8 @@ export class ProgressRenderer {
   /**
    * Builds the full progress line for the current state.
    *
-   * Parameters:
-   * - icon (string): Status icon shown before the bar.
-   *
-   * Returns:
-   * - string: The formatted line.
+   * @param {string} icon - Status icon shown before the bar.
+   * @returns {string} The formatted line.
    */
   formatLine(icon) {
     const percentText = String(Math.floor(this.tracker.percent + 1e-9)).padStart(3);
@@ -80,11 +66,7 @@ export class ProgressRenderer {
   /**
    * Draws one animation frame.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @returns {void} Nothing.
    */
   #draw() {
     const frames = ProgressRenderer.SPINNER_FRAMES;
@@ -96,11 +78,8 @@ export class ProgressRenderer {
   /**
    * Builds the bar graphic.
    *
-   * Parameters:
-   * - percent (number): Completion percentage.
-   *
-   * Returns:
-   * - string: The styled bar.
+   * @param {number} percent - Completion percentage.
+   * @returns {string} The styled bar.
    */
   #buildBar(percent) {
     const filledCount = Math.round((ProgressRenderer.BAR_WIDTH * percent) / 100);
@@ -111,11 +90,8 @@ export class ProgressRenderer {
   /**
    * Truncates a label so the line fits the terminal width.
    *
-   * Parameters:
-   * - label (string): Label to fit.
-   *
-   * Returns:
-   * - string: The original or truncated label.
+   * @param {string} label - Label to fit.
+   * @returns {string} The original or truncated label.
    */
   #fitLabel(label) {
     const columnCount = process.stdout.columns || 80;

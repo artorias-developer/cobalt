@@ -1,22 +1,19 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 /**
- * Splits a stream of output chunks into complete lines.
+ * Splits a stream of output chunks into complete lines. A chunk may end in the middle of a line,
+ * the rest waits for the next {@link OutputLineSplitter.push}.
  */
 export class OutputLineSplitter {
   /**
    * Creates an empty splitter.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - OutputLineSplitter: A new splitter instance.
+   * @returns {OutputLineSplitter} A new splitter instance.
    */
   constructor() {
     this.pendingText = "";
@@ -25,11 +22,8 @@ export class OutputLineSplitter {
   /**
    * Adds a chunk and returns every line that is now complete.
    *
-   * Parameters:
-   * - chunk (Buffer|string): Raw output chunk.
-   *
-   * Returns:
-   * - string[]: Completed lines (without line terminators).
+   * @param {Buffer|string} chunk - Raw output chunk.
+   * @returns {string[]} Completed lines (without line terminators).
    */
   push(chunk) {
     this.pendingText += chunk.toString();
@@ -41,11 +35,7 @@ export class OutputLineSplitter {
   /**
    * Returns and clears the trailing incomplete line.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - string: The remaining text (may be empty).
+   * @returns {string} The remaining text (may be empty).
    */
   flush() {
     const remainingText = this.pendingText;

@@ -1,7 +1,7 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
@@ -18,13 +18,10 @@ export class DockerInstaller {
   /**
    * Creates an installer.
    *
-   * Parameters:
-   * - runner (CommandRunner): Command runner.
-   * - tracker (ProgressTracker): Progress tracker.
-   * - status (object): Result of DockerInstaller.detect().
-   *
-   * Returns:
-   * - DockerInstaller: A new installer instance.
+   * @param {CommandRunner} runner - Command runner.
+   * @param {ProgressTracker} tracker - Progress tracker.
+   * @param {object} status - Result of {@link DockerInstaller.detect}.
+   * @returns {DockerInstaller} A new installer instance.
    */
   constructor(runner, tracker, status) {
     this.runner = runner;
@@ -35,11 +32,7 @@ export class DockerInstaller {
   /**
    * Checks whether Docker and Docker Compose are installed.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - object: An object with hasDocker (boolean) and hasCompose (boolean).
+   * @returns {object} An object with hasDocker (boolean) and hasCompose (boolean).
    */
   static detect() {
     const hasDocker = !spawnSync("docker", ["--version"], { stdio: "ignore" }).error;
@@ -51,11 +44,7 @@ export class DockerInstaller {
   /**
    * Installs whatever is missing, reporting progress per executed command.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>: Resolves when Docker and Compose are available.
+   * @returns {Promise<void>} Resolves when Docker and Compose are available.
    */
   async install() {
     if (this.status.hasCompose) {
@@ -80,11 +69,7 @@ export class DockerInstaller {
   /**
    * Plan for installing only the Compose plugin.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - object[]: Steps with command, commandArguments and optional standardInput.
+   * @returns {object[]} Steps with command, commandArguments and optional standardInput.
    */
   #buildComposePluginPlan() {
     return [
@@ -96,11 +81,7 @@ export class DockerInstaller {
   /**
    * Plan for installing Docker Engine and all plugins from the official repository.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - object[]: Steps with command, commandArguments and optional standardInput.
+   * @returns {object[]} Steps with command, commandArguments and optional standardInput.
    */
   #buildFullInstallPlan() {
     const repository = this.#resolveRepository();
@@ -139,12 +120,9 @@ export class DockerInstaller {
   /**
    * Builds the contents of the Docker apt sources file.
    *
-   * Parameters:
-   * - repositoryUrl (string): Docker repository URL for the detected distribution.
-   * - codename (string): Release codename (for example "bookworm" or "jammy").
-   *
-   * Returns:
-   * - string: The sources file text.
+   * @param {string} repositoryUrl - Docker repository URL for the detected distribution.
+   * @param {string} codename - Release codename (for example "bookworm" or "jammy").
+   * @returns {string} The sources file text.
    */
   #buildSourcesFile(repositoryUrl, codename) {
     const architecture = spawnSync("dpkg", ["--print-architecture"], { encoding: "utf8" }).stdout.trim();
@@ -165,11 +143,7 @@ export class DockerInstaller {
    * Ubuntu derivatives (for example Linux Mint) expose UBUNTU_CODENAME and use the
    * Ubuntu repository. Everything else (Debian, Raspberry Pi OS, ...) uses the Debian one.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - object: An object with distribution ("ubuntu" or "debian") and codename (string).
+   * @returns {object} An object with distribution ("ubuntu" or "debian") and codename (string).
    */
   #resolveRepository() {
     const releaseText = fs.readFileSync("/etc/os-release", "utf8");

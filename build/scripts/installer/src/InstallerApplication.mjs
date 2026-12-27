@@ -1,7 +1,7 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
@@ -24,20 +24,19 @@ import { SslGenerator } from "./steps/SslGenerator.mjs";
 import { TerminalStyle } from "./ui/TerminalStyle.mjs";
 
 /**
- * Coordinates the whole installation: questions, steps, progress and reporting.
+ * Coordinates the whole installation: questions ({@link InstallerPrompts}), steps ({@link DockerInstaller},
+ * {@link SslGenerator}, {@link ConfigGenerator}, {@link ComposeDeployer}), progress and the final report.
  */
 export class InstallerApplication {
   static ELEVATION_REFRESH_INTERVAL_MILLISECONDS = 60_000;
+  static LOG_FILE_MODE = 0o600;
   static FAILURE_TAIL_LENGTH = 15;
 
   /**
    * Creates the application.
    *
-   * Parameters:
-   * - installDirectory (string): Directory that contains install.sh.
-   *
-   * Returns:
-   * - InstallerApplication: A new application instance.
+   * @param {string} installDirectory - Directory that contains install.sh.
+   * @returns {InstallerApplication} A new application instance.
    */
   constructor(installDirectory) {
     this.installDirectory = path.resolve(installDirectory);
@@ -54,11 +53,7 @@ export class InstallerApplication {
   /**
    * Runs the installer from the first question to the final report.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>: Resolves on success; exits the process on failure.
+   * @returns {Promise<void>} Resolves on success; exits the process on failure.
    */
   async run() {
     const version = ComposeDeployer.detectVersion(this.repositoryRoot);
@@ -81,20 +76,17 @@ export class InstallerApplication {
 
     try {
       const result = await this.#executeSteps(answers, dockerStatus);
-      this.#reportSuccess(answers, result.appBasePath);
+      this.#reportSuccess(answers, result);
     } catch (error) {
       this.#reportFailure(error);
     }
   }
 
   /**
-   * Asks for administrator rights up front when Docker must be installed.
-   *
-   * Parameters:
-   * - dockerStatus (object): Result of DockerInstaller.detect().
-   *
-   * Returns:
-   * - void: Nothing.
+   * Asks for administrator rights at the beginning when Docker must be installed, so the password prompt does not appear
+   * in the middle of the progress line. The rights are renewed until {@link InstallerApplication.#shutdownInterface}.
+   * @param {object} dockerStatus - Result of {@link DockerInstaller.detect}.
+   * @returns {void} Nothing.
    */
   #requestElevation(dockerStatus) {
     const isRoot = typeof process.getuid === "function" && process.getuid() === 0;
@@ -116,11 +108,10 @@ export class InstallerApplication {
   /**
    * Opens the install log file, falling back to the system temp directory.
    *
-   * Parameters:
-   * - answers (object): Result of InstallerPrompts.ask().
+   * An old log is removed first, because the mode applies only to a newly created file.
    *
-   * Returns:
-   * - void: Nothing.
+   * @param {object} answers - Result of {@link InstallerPrompts.ask}.
+   * @returns {void} Nothing.
    */
   #openLogStream(answers) {
     try {
@@ -129,7 +120,11 @@ export class InstallerApplication {
       this.logPath = path.join(os.tmpdir(), "cobalt-install.log");
     }
 
-    this.logStream = fs.createWriteStream(this.logPath, { flags: "w" });
+    fs.rmSync(this.logPath, { force: true });
+    this.logStream = fs.createWriteStream(this.logPath, {
+      flags: "wx",
+      mode: InstallerApplication.LOG_FILE_MODE,
+    });
     this.logStream.write(
       `Cobalt install: env=${answers.environmentName} host=${answers.host} port=${answers.port} base_path=${answers.useBasePath}\n`,
     );
@@ -138,11 +133,8 @@ export class InstallerApplication {
   /**
    * Creates the progress tracker with weighted phases.
    *
-   * Parameters:
-   * - dockerStatus (object): Result of DockerInstaller.detect().
-   *
-   * Returns:
-   * - ProgressTracker: A new tracker.
+   * @param {object} dockerStatus - Result of {@link DockerInstaller.detect}.
+   * @returns {ProgressTracker} A new tracker.
    */
   #createTracker(dockerStatus) {
     return new ProgressTracker([
@@ -157,13 +149,9 @@ export class InstallerApplication {
 
   /**
    * Executes every installation step in order.
-   *
-   * Parameters:
-   * - answers (object): Result of InstallerPrompts.ask().
-   * - dockerStatus (object): Result of DockerInstaller.detect().
-   *
-   * Returns:
-   * - Promise<object>: An object with appBasePath (string).
+   * @param {object} answers - Result of {@link InstallerPrompts.ask}.
+   * @param {object} dockerStatus - Result of {@link DockerInstaller.detect}.
+   * @returns {Promise<object>} Result of {@link ConfigGenerator.generate}, needed for the final report.
    */
   async #executeSteps(answers, dockerStatus) {
     const { environmentName, host, port, useBasePath } = answers;
@@ -201,11 +189,7 @@ export class InstallerApplication {
   /**
    * Stops the progress line, the elevation refresh and the log stream.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @returns {void} Nothing.
    */
   #shutdownInterface() {
     this.renderer.stop();
@@ -216,11 +200,7 @@ export class InstallerApplication {
   /**
    * Handles Ctrl+C: stops running commands and exits.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - never: The process exits.
+   * @returns {never} The process exits.
    */
   #handleInterrupt() {
     this.runner.terminateAll();
@@ -232,11 +212,8 @@ export class InstallerApplication {
   /**
    * Prints the failure report and exits with the failing command's exit code.
    *
-   * Parameters:
-   * - error (Error): The error that stopped the installation.
-   *
-   * Returns:
-   * - never: The process exits.
+   * @param {Error} error - The error that stopped the installation.
+   * @returns {never} The process exits.
    */
   #reportFailure(error) {
     const failedActivity = this.tracker.label;
@@ -258,14 +235,13 @@ export class InstallerApplication {
   /**
    * Prints the success report with the panel URL and credentials.
    *
-   * Parameters:
-   * - answers (object): Result of InstallerPrompts.ask().
-   * - appBasePath (string): Generated admin base path (may be empty).
-   *
-   * Returns:
-   * - void: Nothing.
+   * @param {object} answers - Result of {@link InstallerPrompts.ask}.
+   * @param {object} generationResult - Result of {@link ConfigGenerator.generate}.
+   * @returns {void} Nothing.
    */
-  #reportSuccess(answers, appBasePath) {
+  #reportSuccess(answers, generationResult) {
+    const { appBasePath, adminPassword, isExistingInstallation } = generationResult;
+
     this.#shutdownInterface();
     console.log(this.renderer.formatLine(TerminalStyle.green("✔")));
 
@@ -275,7 +251,13 @@ export class InstallerApplication {
 
     const summaryLines = [`URL:      ${loginUrl}`];
     if (appBasePath) summaryLines.push(`Base:     ${appBasePath}`);
-    summaryLines.push("Login:    admin", "Password: admin");
+
+    if (!adminPassword) {
+      summaryLines.push("Login and password: unchanged");
+    } else {
+      summaryLines.push("Login:    admin", `Password: ${adminPassword}`);
+      if (isExistingInstallation) summaryLines.push("(the first password: it does not work if you have changed it)");
+    }
 
     clackPrompts.note(summaryLines.join("\n"), "Cobalt is running");
     clackPrompts.outro("Installation complete");
