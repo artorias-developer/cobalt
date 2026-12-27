@@ -11,15 +11,17 @@
       <BlockServerControl
         :server-id="serverId"
       />
-      <ChartCpuUsage
-        :key="serverId ?? 'none'"
+      <ChartUsage
+        metric="cpu"
+        :key="`cpu-${serverId ?? 'none'}`"
         :mode="serverId ? 'server' : 'empty'"
         :server-id="serverId"
         :labels-to-show="labelsToShow"
         :max-points="maxPoints"
       />
-      <ChartRamUsage
-        :key="serverId ?? 'none'"
+      <ChartUsage
+        metric="ram"
+        :key="`ram-${serverId ?? 'none'}`"
         :mode="serverId ? 'server' : 'empty'"
         :server-id="serverId"
         :labels-to-show="labelsToShow"
@@ -41,8 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import ChartRamUsage from "@/components/widgets/charts/ChartRamUsage.vue"
-import ChartCpuUsage from "@/components/widgets/charts/ChartCpuUsage.vue"
+import ChartUsage from "@/components/widgets/charts/ChartUsage.vue"
 import BlockServerConsole from "@/components/widgets/blocks/server/BlockServerConsole.vue"
 import BlockServerControl from "@/components/widgets/blocks/server/BlockServerControl.vue"
 

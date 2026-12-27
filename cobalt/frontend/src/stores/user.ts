@@ -1,7 +1,7 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
@@ -10,31 +10,27 @@ import { ref } from "vue"
 
 import type { PermissionEnum, RoleEntity, UserEntity, UserMeEntity, SettingsEntity } from "@/types"
 
+/**
+ * The signed-in user. The permission checks here only hide what the user may not do,
+ * the real check is always made by the backend.
+ */
 export const useUserStore = defineStore("user", () => {
   const user = ref<UserMeEntity | null>(null)
 
   /**
-   * Sets the current authenticated user.
+   * Stores the current user after loading, see {@link setupRouterGuard}.
    *
-   * Parameters:
-   * - data: UserMeEntity to set.
-   *
-   * Returns:
-   * - void.
+   * @param data - User with role and settings.
    */
   function setUser(data: UserMeEntity): void {
     user.value = data
   }
 
   /**
-   * Updates the current user from a UserEntity (after edit).
-   * Preserves settings from the existing store state.
+   * Applies changed data of the current user. Settings are kept, because {@link UserEntity} does not have them.
+   * Does nothing when nobody is signed in.
    *
-   * Parameters:
-   * - data: UserEntity to merge into the current user.
-   *
-   * Returns:
-   * - void.
+   * @param data - New data of the same user.
    */
   function updateUser(data: UserEntity): void {
     if (!user.value) return
@@ -42,13 +38,9 @@ export const useUserStore = defineStore("user", () => {
   }
 
   /**
-   * Sets the current user's role.
+   * Replaces the role with its permissions, see {@link setupRoleUpdateWatch}. Does nothing when nobody is signed in.
    *
-   * Parameters:
-   * - role: Role entity to set.
-   *
-   * Returns:
-   * - void.
+   * @param role - New role.
    */
   function setUserRole(role: RoleEntity): void {
     if (!user.value) return
@@ -56,13 +48,10 @@ export const useUserStore = defineStore("user", () => {
   }
 
   /**
-   * Sets the current user's settings.
+   * Replaces the settings. Theme, language and timezone follow by themselves, see {@link setupThemeWatch}.
+   * Does nothing when nobody is signed in.
    *
-   * Parameters:
-   * - settings: Settings entity to set.
-   *
-   * Returns:
-   * - void.
+   * @param settings - New settings.
    */
   function setUserSettings(settings: SettingsEntity): void {
     if (!user.value) return
@@ -70,26 +59,17 @@ export const useUserStore = defineStore("user", () => {
   }
 
   /**
-   * Clears the current authenticated user.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - void.
+   * Forgets the user after signing out.
    */
   function clearUser(): void {
     user.value = null
   }
 
   /**
-   * Checks whether the current user has a specific permission.
+   * Checks a permission of the current user.
    *
-   * Parameters:
-   * - permission: Permission to check.
-   *
-   * Returns:
-   * - boolean: `true` if the user has the permission, `false` otherwise.
+   * @param permission - Permission to check.
+   * @returns `true` if the role has it, `false` also when nobody is signed in.
    */
   function hasPermission(permission: PermissionEnum): boolean {
     if (!user.value) return false
@@ -97,13 +77,10 @@ export const useUserStore = defineStore("user", () => {
   }
 
   /**
-   * Checks whether the current user has at least one permission from the provided list.
+   * Checks whether the current user has at least one of the permissions.
    *
-   * Parameters:
-   * - permissions: Array of permissions to check.
-   *
-   * Returns:
-   * - boolean: `true` if the user has at least one of the permissions, `false` otherwise.
+   * @param permissions - Permissions to check.
+   * @returns `true` if the role has one of them, `false` also when nobody is signed in.
    */
   function hasAnyPermission(permissions: PermissionEnum[]): boolean {
     const currentUser = user.value

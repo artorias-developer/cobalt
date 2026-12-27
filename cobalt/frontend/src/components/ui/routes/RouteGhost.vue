@@ -46,27 +46,18 @@ const props = defineProps<{
 const route = useRoute()
 
 /**
- * Returns whether the button is in "filled with text" mode.
- * In this mode the button itself gets a colored background instead of just the icon.
+ * Checks whether the whole button is colored. Without a text only the icon gets the background.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if filled and text are both provided.
+ * @returns `true` if it is filled and has a text.
  */
 const isFilledWithText = computed((): boolean =>
   props.filled && !!props.text
 )
 
 /**
- * Checks if the current route matches the component's target route.
+ * Checks whether the link leads to the opened page. A query in the link is not compared.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the current route matches the target route, otherwise `false`.
+ * @returns `true` to highlight it.
  */
 const isActiveRoute = computed((): boolean => {
   if (typeof props.to === "string") {
@@ -81,13 +72,9 @@ const isActiveRoute = computed((): boolean => {
 })
 
 /**
- * Returns the list of dynamic CSS classes for the button.
+ * Collects the CSS classes for the colors, the alignment and the opened page.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - string[]: Array of CSS class names based on current props and route state.
+ * @returns Class names; unused places are empty strings.
  */
 const buttonClasses = computed((): string[] => [
   props.baseColor,

@@ -6,7 +6,7 @@
  */
 
 /**
- * Represents a single CPU or RAM metric data point.
+ * CPU or memory usage in percent at one moment.
  */
 export interface MetricEntity {
   value: number
@@ -14,7 +14,7 @@ export interface MetricEntity {
 }
 
 /**
- * Represents host disk usage metrics.
+ * Disk space of the host. It is checked on a schedule, `last_check` and `next_check` tell when.
  */
 export interface DiskMetricsEntity {
   free: number

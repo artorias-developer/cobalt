@@ -1,3 +1,10 @@
+<!--
+  - Copyright (C) 2026 Artorias
+  - Author: Artorias
+  - Repository: https://github.com/artorias-developer/cobalt
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+
 <template>
   <Popup
     ref="popup"
@@ -29,7 +36,7 @@
         <ButtonSolid
           submit
           form="confirm-popup"
-          :text="confirmText ?? $t('common.confirm')"
+          :text="$t('common.confirm')"
           color="blue"
           name="confirm"
           :is-loading="isPopupConfirming"
@@ -52,7 +59,6 @@ import warningIcon from "@/assets/images/svg/warning.svg?raw"
 defineProps<{
   title?: string
   message?: string
-  confirmText?: string
   cancelText?: string
 }>()
 
@@ -64,14 +70,9 @@ let pendingCallback: (() => void | Promise<void>) | null = null
 defineExpose({ open, close })
 
 /**
- * Opens the confirm popup with a callback to invoke on confirmation.
- * The callback may be async: the confirm button shows loading until it resolves.
+ * Asks for a confirmation.
  *
- * Parameters:
- * - onConfirm: Callback to invoke when the user confirms the action.
- *
- * Returns:
- * - void.
+ * @param onConfirm - Runs after the confirmation. While its promise is running the button shows a spinner.
  */
 function open(onConfirm: () => void | Promise<void>): void {
   pendingCallback = onConfirm
@@ -79,13 +80,7 @@ function open(onConfirm: () => void | Promise<void>): void {
 }
 
 /**
- * Closes the confirm popup and clears the pending callback.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Closes the popup without running the callback.
  */
 function close(): void {
   popup.value?.close()
@@ -93,14 +88,9 @@ function close(): void {
 }
 
 /**
- * Handles confirmation - awaits the pending callback, then closes the popup.
- * If the callback throws, the popup stays open and the loading state is reset.
+ * Runs the callback and closes the popup. If the callback throws, the popup stays open for another try.
  *
- * Parameters:
- * - closeFn: Popup close callback from slot.
- *
- * Returns:
- * - Promise that resolves when the callback is finished.
+ * @param closeFn - Closes {@link Popup}.
  */
 async function handleConfirm(closeFn: () => void): Promise<void> {
   if (isPopupConfirming.value) return

@@ -16,7 +16,7 @@ import type {
 } from "@/types"
 
 /**
- * API service for users endpoints.
+ * Requests of `/api/v1/users`, see {@link IHttpUsersApiService}.
  */
 export class HttpUsersApiService implements IHttpUsersApiService {
   private readonly prefix = "/api/v1/users"
@@ -26,94 +26,37 @@ export class HttpUsersApiService implements IHttpUsersApiService {
     this.client = client
   }
 
-  /**
-   * Gets the currently authenticated user.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<UserMeEntity>: Current user entity.
-   */
+  /** {@inheritDoc IHttpUsersApiService.getMe} */
   async getMe(): Promise<UserMeEntity> {
     return this.client.get<UserMeEntity>(`${this.prefix}/me`)
   }
 
-  /**
-   * Gets a paginated list of users.
-   *
-   * Parameters:
-   * - params: UsersPageRequest object.
-   *
-   * Returns:
-   * - Promise<UsersPageEntity>: Paginated list of users.
-   */
+  /** {@inheritDoc IHttpUsersApiService.getPage} */
   async getPage(params: UsersPageRequest): Promise<UsersPageEntity> {
     return this.client.get<UsersPageEntity>(`${this.prefix}/`, { params })
   }
 
-  /**
-   * Gets an existing user.
-   *
-   * Parameters:
-   * - userId: User ID.
-   *
-   * Returns:
-   * - Promise<UserEntity>: User entity.
-   */
+  /** {@inheritDoc IHttpUsersApiService.getOne} */
   async getOne(userId: number): Promise<UserEntity> {
     return this.client.get<UserEntity>(`${this.prefix}/${userId}`)
   }
 
-  /**
-   * Creates a new user.
-   *
-   * Parameters:
-   * - data: UserCreateRequest object.
-   *
-   * Returns:
-   * - Promise<UserEntity>: Created user entity.
-   */
+  /** {@inheritDoc IHttpUsersApiService.createOne} */
   async createOne(data: UserCreateRequest): Promise<UserEntity> {
     return this.client.post<UserEntity>(`${this.prefix}/`, data)
   }
 
-  /**
-   * Updates an existing user.
-   *
-   * Parameters:
-   * - userId: User ID.
-   * - data: UserUpdateRequest object.
-   *
-   * Returns:
-   * - Promise<UserEntity>: Updated user entity.
-   */
+  /** {@inheritDoc IHttpUsersApiService.updateOne} */
   async updateOne(userId: number, data: UserUpdateRequest): Promise<UserEntity> {
     return this.client.patch<UserEntity>(`${this.prefix}/${userId}`, data)
   }
 
-  /**
-   * Deletes an existing user.
-   *
-   * Parameters:
-   * - userId: User ID.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpUsersApiService.deleteOne} */
   async deleteOne(userId: number): Promise<void> {
     return this.client.delete<void>(`${this.prefix}/${userId}`)
   }
 
-  /**
-   * Deletes multiple existing users.
-   *
-   * Parameters:
-   * - ids: List of user IDs.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpUsersApiService.deleteMany} */
   async deleteMany(ids: number[]): Promise<void> {
     return this.client.delete<void>(`${this.prefix}/batch`, { data: ids })
   }

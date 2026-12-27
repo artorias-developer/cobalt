@@ -8,7 +8,7 @@
 import { PermissionEnum, type SortDirection } from "@/types"
 
 /**
- * Represents a paginated roles list request.
+ * Query of {@link IHttpRolesApiService.getPage}. The backend fills in the values that are left out.
  */
 export interface RolesPageRequest {
   page?: number
@@ -19,7 +19,7 @@ export interface RolesPageRequest {
 }
 
 /**
- * Represents a role create request.
+ * Request body of {@link IHttpRolesApiService.createOne}.
  */
 export interface RoleCreateRequest {
   name: string
@@ -27,7 +27,7 @@ export interface RoleCreateRequest {
 }
 
 /**
- * Represents a role update request.
+ * Request body of {@link IHttpRolesApiService.updateOne}. `permissions` replaces the whole list.
  */
 export interface RoleUpdateRequest {
   name?: string

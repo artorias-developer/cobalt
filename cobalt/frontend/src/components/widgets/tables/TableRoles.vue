@@ -63,6 +63,7 @@
           v-if="hasSelected && hasRolesDeleteAccess"
           :text="$t('common.delete')"
           color="gray"
+          name="roles-delete-popup"
           @click="handleDeleteSelected"
         />
       </template>
@@ -208,7 +209,8 @@ import { useNotification } from "@kyvg/vue3-notification"
 import { useTableStore, useUserStore } from "@/stores"
 import { LOCALE_HELPER_KEY, HTTP_ROLES_API_SERVICE_KEY } from "@/constants"
 import { PermissionEnum } from "@/types"
-import type { BlockHeaderSize, Color, PermissionGroup, RolesPageRequest, RolesPageEntity, TableColumn } from "@/types"
+import type { BlockHeaderSize, Color, PermissionGroup, RolesPageRequest, RolesPageEntity, TableColumn, EntityTableRow } from "@/types"
+import { getErrorMessage, getErrorStatus } from "@/helpers"
 
 import Block from "@/components/ui/Block.vue"
 import Header from "@/components/ui/Header.vue"
@@ -267,6 +269,11 @@ const isRoleEditing = ref<boolean>(false)
 
 const confirmPopup = ref<InstanceType<typeof PopupConfirm> | null>(null)
 
+/**
+ * Lists all permissions in the groups of the role form.
+ *
+ * @returns Groups with translated names.
+ */
 const permissionGroups = computed((): PermissionGroup[] => [
   {
     label: t("roles.list.permissions.groups.dashboard"),
@@ -351,7 +358,7 @@ const permissionGroups = computed((): PermissionGroup[] => [
   }
 ])
 
-const columns: TableColumn[] = [
+const columns: TableColumn<EntityTableRow>[] = [
   {
     field: "name",
     type: "text",
@@ -385,13 +392,7 @@ const columns: TableColumn[] = [
 ]
 
 /**
- * Fetches paginated roles list from the API using current page and sort state from the store.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads a page of roles with the page, search and sorting of {@link useTableStore}.
  */
 async function fetchRoles(): Promise<void> {
   const sort = tableStore.getSort(tableStoreId)
@@ -405,23 +406,25 @@ async function fetchRoles(): Promise<void> {
       sort_field: sort?.field as RolesPageRequest["sort_field"],
       sort_direction: sort?.direction
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
+    // The last page disappears when all its rows are deleted.
+    if (getErrorStatus(error) === 404 && page > 1) {
+      tableStore.setPage(tableStoreId, page - 1)
+      return fetchRoles()
+    }
+
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("roles.list.fetch.error")
+      text: getErrorMessage(error, t("roles.list.fetch.error"))
     })
     pageData.value = null
   }
 }
 
 /**
- * Handles page change event from Pagination component.
+ * Opens another page of the table.
  *
- * Parameters:
- * - page: Target page number to navigate to.
- *
- * Returns:
- * - void.
+ * @param page - Page number, starts at 1.
  */
 function handlePageChange(page: number): void {
   tableStore.setPage(tableStoreId, page)
@@ -429,28 +432,14 @@ function handlePageChange(page: number): void {
 }
 
 /**
- * Handles sort change event from Table component.
- * Sort state is already updated in the store by the time this is called.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Loads the rows again. {@link Table} has already put the new sorting into the store.
  */
 function handleSortChange(): void {
   fetchRoles()
 }
 
 /**
- * Handles search change event from Search component.
- * Resets page to 1 and re-fetches data with updated search query.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Loads the rows again from the first page, the current one may not exist in the found rows.
  */
 function handleSearchChange(): void {
   tableStore.setPage(tableStoreId, 1)
@@ -458,16 +447,11 @@ function handleSearchChange(): void {
 }
 
 /**
- * Toggles a permission in the given permissions array.
- * If checked - adds the value, otherwise removes it.
+ * Adds or removes a permission.
  *
- * Parameters:
- * - permissions: The permissions array to modify.
- * - value: Permission value to toggle.
- * - checked: Whether the permission is checked.
- *
- * Returns:
- * - void.
+ * @param permissions - Permissions of the form, changed in place.
+ * @param value - Permission.
+ * @param checked - `true` to add it.
  */
 function togglePermission(permissions: PermissionEnum[], value: PermissionEnum, checked: boolean): void {
   if (checked) {
@@ -478,15 +462,10 @@ function togglePermission(permissions: PermissionEnum[], value: PermissionEnum, 
 }
 
 /**
- * Toggles all permissions in a group.
- * If all permissions in the group are selected - deselects all, otherwise selects all.
+ * Selects all permissions of a group, or removes them if all are selected.
  *
- * Parameters:
- * - group: The permission group to toggle.
- * - permissions: The permissions array to modify.
- *
- * Returns:
- * - void.
+ * @param group - Group from {@link permissionGroups}.
+ * @param permissions - Permissions of the form, changed in place.
  */
 function toggleGroup(group: PermissionGroup, permissions: PermissionEnum[]): void {
   const allSelected = group.permissions.every(permission => permissions.includes(permission.value))
@@ -500,26 +479,18 @@ function toggleGroup(group: PermissionGroup, permissions: PermissionEnum[]): voi
 }
 
 /**
- * Opens the confirm popup before deleting a role.
+ * Asks before deleting a role.
  *
- * Parameters:
- * - roleId: ID of the role to delete.
- *
- * Returns:
- * - void.
+ * @param roleId - ID of the role.
  */
 function handleDeleteRole(roleId: number): void {
   confirmPopup.value?.open(async () => await deleteRole(roleId))
 }
 
 /**
- * Deletes a role by ID and refreshes the table.
+ * Deletes a role, see {@link IHttpRolesApiService.deleteOne}.
  *
- * Parameters:
- * - roleId: ID of the role to delete.
- *
- * Returns:
- * - Promise<void>.
+ * @param roleId - ID of the role.
  */
 async function deleteRole(roleId: number): Promise<void> {
   try {
@@ -532,35 +503,23 @@ async function deleteRole(roleId: number): Promise<void> {
 
     tableStore.removeSelected(tableStoreId, [roleId])
     fetchRoles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("roles.list.delete.error")
+      text: getErrorMessage(error, t("roles.list.delete.error"))
     })
   }
 }
 
 /**
- * Opens the confirm popup before deleting selected roles.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Asks before deleting the selected roles.
  */
 function handleDeleteSelected(): void {
   confirmPopup.value?.open(async () => await deleteSelected())
 }
 
 /**
- * Deletes all selected roles and refreshes the table.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Deletes the selected roles of all pages in one request.
  */
 async function deleteSelected(): Promise<void> {
   const selected = [...tableStore.getSelected(tableStoreId)] as number[]
@@ -575,22 +534,16 @@ async function deleteSelected(): Promise<void> {
 
     tableStore.clearSelected(tableStoreId)
     fetchRoles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("roles.list.deleteSelected.error")
+      text: getErrorMessage(error, t("roles.list.deleteSelected.error"))
     })
   }
 }
 
 /**
- * Resets the create role popup form state to its initial values.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Empties the form after the creation. Closing the popup does not empty it, the typed values stay.
  */
 function resetCreateRoleForm(): void {
   roleName.value = ""
@@ -598,13 +551,7 @@ function resetCreateRoleForm(): void {
 }
 
 /**
- * Resets the edit role popup form state to its initial values.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Empties the form after saving.
  */
 function resetEditRoleForm(): void {
   editRoleId.value = null
@@ -613,14 +560,9 @@ function resetEditRoleForm(): void {
 }
 
 /**
- * Creates a new role from the popup form data.
- * On success resets the form state, closes the popup, and refreshes the table.
+ * Creates a role from the form and loads the table again.
  *
- * Parameters:
- * - close: Popup close callback.
- *
- * Returns:
- * - Promise<void>.
+ * @param close - Closes the popup, called only on success.
  */
 async function handleCreateRole(close: () => void): Promise<void> {
   if (isRoleCreating.value) return
@@ -639,10 +581,10 @@ async function handleCreateRole(close: () => void): Promise<void> {
     close()
     resetCreateRoleForm()
     fetchRoles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("roles.list.create.error")
+      text: getErrorMessage(error, t("roles.list.create.error"))
     })
   } finally {
     isRoleCreating.value = false
@@ -650,14 +592,9 @@ async function handleCreateRole(close: () => void): Promise<void> {
 }
 
 /**
- * Updates an existing role from the edit popup form data.
- * On success resets the form state, closes the popup, and refreshes the table.
+ * Saves the changed role and loads the table again.
  *
- * Parameters:
- * - close: Popup close callback.
- *
- * Returns:
- * - Promise<void>.
+ * @param close - Closes the popup, called only on success.
  */
 async function handleEditRole(close: () => void): Promise<void> {
   if (isRoleEditing.value || !editRoleId.value) return
@@ -681,10 +618,10 @@ async function handleEditRole(close: () => void): Promise<void> {
     close()
     resetEditRoleForm()
     fetchRoles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("roles.list.update.error")
+      text: getErrorMessage(error, t("roles.list.update.error"))
     })
   } finally {
     isRoleEditing.value = false
@@ -692,26 +629,16 @@ async function handleEditRole(close: () => void): Promise<void> {
 }
 
 /**
- * Opens the create role popup.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Opens the form for a new role.
  */
 function openCreateRole(): void {
   createRolePopup.value?.open()
 }
 
 /**
- * Opens the edit role popup and fetches current role data from the API.
+ * Opens the form and loads the current values, the row may be out of date.
  *
- * Parameters:
- * - roleId: ID of the role to edit.
- *
- * Returns:
- * - Promise<void>.
+ * @param roleId - ID of the role.
  */
 async function openEditRole(roleId: number): Promise<void> {
   try {
@@ -722,24 +649,20 @@ async function openEditRole(roleId: number): Promise<void> {
     editSelectedPermissions.value = [...role.permissions]
 
     editRolePopup.value?.open()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("roles.list.role.fetch.error")
+      text: getErrorMessage(error, t("roles.list.role.fetch.error"))
     })
   }
 }
 
 /**
- * Maps roles response to flat row objects for the table.
+ * Turns the roles into rows with formatted dates.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Array<Record<string, any>>: Flat row objects with primitive values, or empty array if no data.
+ * @returns Rows for {@link Table}.
  */
-const rows = computed((): Array<Record<string, any>> =>
+const rows = computed((): Array<EntityTableRow> =>
   pageData.value?.roles.map(role => ({
     id: role.id,
     name: role.name,
@@ -747,14 +670,10 @@ const rows = computed((): Array<Record<string, any>> =>
   })) ?? [])
 
 /**
- * Returns true if at least one row is selected in the current table.
- * Uses selectionVersion as a reactive dependency since Set mutations are not tracked by Vue.
+ * Checks whether rows are selected. It reads the selection version, because changes inside a `Set` are not noticed,
+ * see {@link useTableStore.getSelectionVersion}.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if at least one row is selected across any page, `false` otherwise.
+ * @returns `true` if at least one row of any page is selected.
  */
 const hasSelected = computed((): boolean => {
   void tableStore.getSelectionVersion(tableStoreId)
@@ -762,52 +681,36 @@ const hasSelected = computed((): boolean => {
 })
 
 /**
- * Checks whether the current user has access to view roles.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.ROLES_VIEW}.
  */
 const hasRolesViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.ROLES_VIEW)
 )
 
 /**
- * Checks whether the current user has access to create roles.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.ROLES_CREATE}.
  */
 const hasRolesCreateAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.ROLES_CREATE)
 )
 
 /**
- * Checks whether the current user has access to update roles.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.ROLES_UPDATE}.
  */
 const hasRolesUpdateAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.ROLES_UPDATE)
 )
 
 /**
- * Checks whether the current user has access to delete roles.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.ROLES_DELETE}.
  */
 const hasRolesDeleteAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.ROLES_DELETE)

@@ -40,7 +40,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in rows" :key="row.id">
+          <tr v-for="row in rows" :key="row.id" :data-row-id="row.id">
             <td v-if="withCheckboxes">
               <div class="label-checkbox">
                 <input
@@ -56,6 +56,7 @@
               v-for="column in columns"
               :key="column.field"
               class="cell"
+              :data-field="column.field"
               :class="{ clickable: !!column.params.action }"
               @click="column.params.action?.(row)"
             >
@@ -84,8 +85,8 @@
                       :class="column.params.iconSize"
                     >
                       <img
-                        :src="row[column.params.iconField]"
-                        :alt="row[column.field]"
+                        :src="String(row[column.params.iconField])"
+                        :alt="String(row[column.field] ?? '')"
                       />
                     </div>
                     <p class="value">
@@ -130,11 +131,11 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="Row extends TableRow">
 import { computed } from "vue"
 
 import { useTableStore } from "@/stores"
-import type { SortDirection, SortState, TableColumn } from "@/types"
+import type { SortDirection, SortState, TableColumn, TableRow } from "@/types"
 
 import Message from "@/components/ui/Message.vue"
 
@@ -143,8 +144,8 @@ import listIcon from "@/assets/images/svg/clipboard-blank.svg?raw"
 
 const props = withDefaults(defineProps<{
   tableId: string
-  columns: TableColumn[]
-  rows: Array<Record<string, any>>
+  columns: TableColumn<Row>[]
+  rows: Array<Row>
   withActions?: boolean
   withCheckboxes?: boolean
   accessDenied?: boolean
@@ -163,41 +164,29 @@ const emit = defineEmits<{
 const tableStore = useTableStore()
 
 /**
- * Toggles selection state for all rows on the current page.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Selects all rows of the page, or removes them from the selection.
+ * See {@link useTableStore.toggleAllSelection}.
  */
 function handleToggleAllSelection(): void {
   tableStore.toggleAllSelection(props.tableId, rowIds.value)
 }
 
 /**
- * Toggles selection state for a single row.
+ * Selects a row, or removes it from the selection.
  *
- * Parameters:
- * - id: string | number - unique identifier of the row to toggle.
- *
- * Returns:
- * - void.
+ * @param id - Row ID.
  */
 function handleToggleItemSelection(id: string | number): void {
   tableStore.toggleItemSelection(props.tableId, id)
 }
 
 /**
- * Handles sort column click, toggles direction if same field or resets to desc for a new field.
+ * Changes the sorting and tells the parent to load the page again: the rows are sorted by the backend.
+ * Clicks while the table is loading are ignored.
  *
- * Parameters:
- * - field: string - column field name to sort by.
- *
- * Returns:
- * - void.
+ * @param column - Clicked column; it may sort by another field than it shows.
  */
-function handleSortClick(column: TableColumn): void {
+function handleSortClick(column: TableColumn<Row>): void {
   if (props.loading) return
   const field = column.params.sorting?.field ?? column.field
   const sort = tableStore.toggleSort(props.tableId, field)
@@ -205,13 +194,9 @@ function handleSortClick(column: TableColumn): void {
 }
 
 /**
- * Returns a list of all row IDs on the current page.
+ * Collects the rows that can be selected. The `..` row of the file list is not one of them.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Array<string | number>: List of IDs from all currently rendered rows.
+ * @returns Row IDs of the page.
  */
 const rowIds = computed((): Array<string | number> =>
   props.rows
@@ -220,26 +205,18 @@ const rowIds = computed((): Array<string | number> =>
 )
 
 /**
- * Returns true if all rows on the current page are selected.
+ * Checks whether the checkbox in the header is on.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if every row on the current page is selected, `false` otherwise.
+ * @returns `true` if every row of the page is selected.
  */
 const allSelected = computed((): boolean =>
   tableStore.isAllSelected(props.tableId, rowIds.value)
 )
 
 /**
- * Returns current sort state for the table.
+ * Gets the sorting to show in the header.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - SortState | null: current sort field and direction, or null if no sort is applied.
+ * @returns Field and direction, or `null` without sorting.
  */
 const currentSort = computed((): SortState | null =>
   tableStore.getSort(props.tableId)

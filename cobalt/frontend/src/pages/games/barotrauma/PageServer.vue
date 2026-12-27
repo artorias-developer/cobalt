@@ -37,7 +37,7 @@ import { useI18n } from "vue-i18n"
 import TabsPage from "@/components/ui/tabs/TabsPage.vue"
 import ServerTabOverview from "@/components/widgets/server/tabs/ServerTabOverview.vue"
 import ServerTabFiles from "@/components/widgets/server/tabs/ServerTabFiles.vue"
-import TabSettings from "@/components/games/dont-starve-together/tabs/TabSettings.vue"
+import TabSettings from "@/components/games/barotrauma/tabs/TabSettings.vue"
 
 defineProps<{
   serverId: number

@@ -6,7 +6,7 @@
  */
 
 /**
- * Represents an auth login request.
+ * Request body of {@link IHttpAuthApiService.login}.
  */
 export interface AuthLoginRequest {
   login: string
@@ -14,7 +14,7 @@ export interface AuthLoginRequest {
 }
 
 /**
- * Represents a change credentials request.
+ * Request body of {@link IHttpAuthApiService.updateCredentials}. A new password needs the old one.
  */
 export interface AuthChangeCredentialsRequest {
   login?: string

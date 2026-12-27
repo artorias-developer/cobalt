@@ -8,30 +8,22 @@
 import type { LogEntity } from "@/types"
 
 /**
- * Interface for logs API service operations.
- * Defines contract for fetching host and server logs.
- * Implementation-agnostic - not tied to any specific HTTP client.
+ * Log history. New lines come through {@link IWsLogsApiService}, both are put together by {@link LiveLogsJoiner}.
+ * Implemented by {@link HttpLogsApiService}.
  */
 export interface IHttpLogsApiService {
   /**
-   * Gets all host log values.
+   * Gets the latest log lines of the dashboard itself.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<LogEntity[]>: List of host logs.
+   * @returns Lines from old to new.
    */
   getHostAll(): Promise<LogEntity[]>
 
   /**
-   * Gets all log values for a specific server.
+   * Gets the latest console lines of a game server.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<LogEntity[]>: List of server logs.
+   * @param serverId - Server ID.
+   * @returns Lines from old to new.
    */
   getServerAll(serverId: number): Promise<LogEntity[]>
 }

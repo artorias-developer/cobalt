@@ -6,7 +6,7 @@
  */
 
 /**
- * Represents a file or directory entry.
+ * File or folder in the list. `path` starts at the server folder, `format` and `size` are `null` for folders.
  */
 export interface FileEntity {
   name: string
@@ -18,7 +18,7 @@ export interface FileEntity {
 }
 
 /**
- * Represents a file list response.
+ * Content of one folder of {@link IHttpFilesApiService.getList}.
  */
 export interface FilesListEntity {
   files: FileEntity[]
@@ -28,7 +28,7 @@ export interface FilesListEntity {
 }
 
 /**
- * Represents a file content response.
+ * Text file opened in the editor.
  */
 export interface FileContentEntity {
   path: string

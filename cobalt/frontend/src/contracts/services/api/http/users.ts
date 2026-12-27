@@ -15,86 +15,61 @@ import type {
 } from "@/types"
 
 /**
- * Interface for users API service operations.
- * Defines contract for managing users.
- * Implementation-agnostic - not tied to any specific HTTP client.
+ * Users of the dashboard. Implemented by {@link HttpUsersApiService}.
  */
 export interface IHttpUsersApiService {
   /**
-   * Gets the currently authenticated user.
+   * Gets the current user with the role and the settings. The router calls it on the first page to find out
+   * whether there is a valid session, see {@link setupRouterGuard}.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<UserMeEntity>: Current user entity.
+   * @returns The current user.
    */
   getMe(): Promise<UserMeEntity>
 
   /**
-   * Gets a paginated list of users.
+   * Gets one page of users.
    *
-   * Parameters:
-   * - params: UsersPageRequest object.
-   *
-   * Returns:
-   * - Promise<UsersPageEntity>: Paginated list of users.
+   * @param params - Page, search and sorting.
+   * @returns Users of the page and the page count.
    */
   getPage(params: UsersPageRequest): Promise<UsersPageEntity>
 
   /**
-   * Gets an existing user.
+   * Gets a user with the role.
    *
-   * Parameters:
-   * - userId: User ID.
-   *
-   * Returns:
-   * - Promise<UserEntity>: User entity.
+   * @param userId - User ID.
+   * @returns The user.
    */
   getOne(userId: number): Promise<UserEntity>
 
   /**
-   * Creates a new user.
+   * Creates a user.
    *
-   * Parameters:
-   * - data: UserCreateRequest object.
-   *
-   * Returns:
-   * - Promise<UserEntity>: Created user entity.
+   * @param data - Login, password and role.
+   * @returns The created user.
    */
   createOne(data: UserCreateRequest): Promise<UserEntity>
 
   /**
-   * Updates an existing user.
+   * Changes a user. A new password ends all sessions of this user.
    *
-   * Parameters:
-   * - userId: User ID.
-   * - data: UserUpdateRequest object.
-   *
-   * Returns:
-   * - Promise<UserEntity>: Updated user entity.
+   * @param userId - User ID.
+   * @param data - New values; a value that is left out does not change.
+   * @returns The changed user.
    */
   updateOne(userId: number, data: UserUpdateRequest): Promise<UserEntity>
 
   /**
-   * Deletes an existing user.
+   * Deletes a user and ends all sessions of this user.
    *
-   * Parameters:
-   * - userId: User ID.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param userId - User ID.
    */
   deleteOne(userId: number): Promise<void>
 
   /**
-   * Deletes multiple existing users.
+   * Deletes several users in one request.
    *
-   * Parameters:
-   * - ids: List of user IDs.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param ids - User IDs.
    */
   deleteMany(ids: number[]): Promise<void>
 }

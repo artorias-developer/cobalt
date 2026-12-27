@@ -7,3 +7,5 @@
 
 export * from "./locale"
 export * from "./document"
+export * from "./errors"
+export * from "./logs"

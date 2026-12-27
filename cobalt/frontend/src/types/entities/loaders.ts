@@ -6,7 +6,7 @@
  */
 
 /**
- * Represents a loader object.
+ * Way to run a game, for example vanilla or a mod loader, with the versions it can install.
  */
 export interface LoaderEntity {
   id: number

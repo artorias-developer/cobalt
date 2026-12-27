@@ -8,41 +8,30 @@
 import type { SettingsEntity, SettingsUpdateRequest } from "@/types"
 
 /**
- * Interface for settings API service operations.
- * Defines contract for managing settings.
- * Implementation-agnostic - not tied to any specific HTTP client.
+ * Personal settings of the user and maintenance of the dashboard. Implemented by {@link HttpSettingsApiService}.
  */
 export interface IHttpSettingsApiService {
   /**
-   * Updates settings for the currently authenticated user.
+   * Changes the theme, language or timezone of the current user.
    *
-   * Parameters:
-   * - data: SettingsUpdateRequest object.
-   *
-   * Returns:
-   * - Promise<SettingsEntity>: Updated settings entity.
+   * @param data - New values; a value that is left out does not change.
+   * @returns All settings after the change.
    */
   updateMe(data: SettingsUpdateRequest): Promise<SettingsEntity>
 
   /**
-   * Clears application cached data.
+   * Clears the cache of the dashboard. Sessions are kept, nobody is signed out.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>: Empty promise.
+   * @returns Empty promise.
+   * /
    */
   clearCache(): Promise<void>
 
   /**
-   * Clears unused containers data.
+   * Removes containers, images and files on the host that belong to no server.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>: Empty promise.
+   * @returns Empty promise.
+   * /
    */
   clearContainers(): Promise<void>
 }

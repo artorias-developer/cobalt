@@ -8,41 +8,26 @@
 import type { AuthLoginRequest, AuthChangeCredentialsRequest } from "@/types"
 
 /**
- * Interface for auth API service operations.
- * Defines contract for authentication.
- * Implementation-agnostic - not tied to any specific HTTP client.
+ * Sign-in, sign-out and own credentials. Implemented by {@link HttpAuthApiService}.
  */
 export interface IHttpAuthApiService {
   /**
-   * Authenticates a user and creates a session.
+   * Signs a user in. The session comes back as an `HttpOnly` cookie, so there is no token to store.
    *
-   * Parameters:
-   * - data: AuthLoginRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param data - Login and password.
    */
   login(data: AuthLoginRequest): Promise<void>
 
   /**
-   * Logs out the currently authenticated user.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>.
+   * Ends the current session on the server. The other sessions of the user stay valid.
    */
   logout(): Promise<void>
 
   /**
-   * Updates login and/or password for the currently authenticated user.
+   * Changes the login or the password of the current user. A new password ends all other sessions of the user,
+   * the current one stays valid.
    *
-   * Parameters:
-   * - data: AuthChangeCredentialsRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param data - Current password and the new values; a value that is left out does not change.
    */
   updateCredentials(data: AuthChangeCredentialsRequest): Promise<void>
 }

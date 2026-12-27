@@ -67,13 +67,10 @@ const propertiesHighlight = HighlightStyle.define(
 )
 
 /**
- * Resolves CodeMirror language mode.
+ * Chooses the syntax highlighting.
  *
- * Parameters:
- * - language: Language identifier.
- *
- * Returns:
- * - Extension: CodeMirror extension.
+ * @param language - Language name from the file type.
+ * @returns CodeMirror extension, an empty one for an unknown language.
  */
 function resolveLanguage(language: string): Extension {
   switch (language) {
@@ -95,26 +92,19 @@ function resolveLanguage(language: string): Extension {
 }
 
 /**
- * Resolves the CodeMirror editor theme extension based on the current user theme setting.
+ * Chooses the colors of the editor.
  *
- * Parameters:
- * - light: Whether the light theme is currently active.
- *
- * Returns:
- * - Extension: CodeMirror theme extension.
+ * @param light - `true` for the light theme.
+ * @returns CodeMirror extension.
  */
 function resolveTheme(light: boolean): Extension {
   return light ? githubLight : githubDark
 }
 
 /**
- * Determines whether the light theme is selected.
+ * Checks whether the user has a light theme. Every light theme has `light` in its name.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: True if the user's theme setting is "light".
+ * @returns `true` for a light theme.
  */
 const isLightTheme = computed((): boolean =>
   Boolean(userStore.user?.settings?.theme?.toLowerCase().includes("light"))
@@ -123,11 +113,7 @@ const isLightTheme = computed((): boolean =>
 /**
  * Watches for language prop changes and updates editor mode via Compartment.
  *
- * Parameters:
- * - language: New language.
- *
- * Returns:
- * - void.
+ * @param language - New language.
  */
 watch(() => props.language, (language: string): void => {
   if (!view) return
@@ -140,11 +126,7 @@ watch(() => props.language, (language: string): void => {
 /**
  * Watches for user theme setting changes and updates editor theme via Compartment.
  *
- * Parameters:
- * - light: Whether the light theme is currently active.
- *
- * Returns:
- * - void.
+ * @param light - Whether the light theme is currently active.
  */
 watch(isLightTheme, (light: boolean): void => {
   if (!view) return

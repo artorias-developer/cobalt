@@ -46,13 +46,8 @@ const showSpinner = ref(false)
 let spinnerTimer: ReturnType<typeof setTimeout> | null = null
 
 /**
- * Cancels the pending spinner timer if there is one.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Cancels the planned spinner. It appears only after a short delay ({@link SPINNER_DELAY_MS}),
+ * so fast requests do not make the button blink.
  */
 function clearSpinnerTimer(): void {
   if (spinnerTimer !== null) {

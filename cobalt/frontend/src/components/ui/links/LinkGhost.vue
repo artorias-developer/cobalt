@@ -45,27 +45,18 @@ const props = defineProps<{
 }>()
 
 /**
- * Returns whether the button is in "filled with text" mode.
- * In this mode the button itself gets a colored background instead of just the icon.
+ * Checks whether the whole link is colored. Without a text only the icon gets the background.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if filled and text are both provided.
+ * @returns `true` if it is filled and has a text.
  */
 const isFilledWithText = computed((): boolean =>
   props.filled && !!props.text
 )
 
 /**
- * Returns the list of dynamic CSS classes for the link.
+ * Collects the CSS classes for the colors and the alignment.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - string[]: Array of CSS class names based on current props.
+ * @returns Class names; unused places are empty strings.
  */
 const buttonClasses = computed((): string[] => [
   props.baseColor,

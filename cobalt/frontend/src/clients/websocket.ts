@@ -14,37 +14,32 @@ import type { IWsClient, MessageHandler } from "@/contracts"
 const RECONNECT_CLOSE_CODE = 4000
 
 /**
- * Close codes after which the client must not try to reconnect
- * (e.g. the session is no longer valid).
+ * Close code sent by the server when the session is no longer valid.
  */
-const NO_RECONNECT_CLOSE_CODES = new Set([4401, 4403])
+const SESSION_EXPIRED_CLOSE_CODE = 4401
 
 /**
- * WebSocket client implementation using native WebSocket API.
- * Provides:
- * - Automatic reconnection
- * - Event-based subscriptions
- * - Message queuing while disconnected
- * - Multiple event handlers per event
+ * Close codes after which the client must not try to reconnect.
+ */
+const NO_RECONNECT_CLOSE_CODES = new Set([SESSION_EXPIRED_CLOSE_CODE, 4403])
+
+/**
+ * {@link IWsClient} built on the WebSocket of the browser. It reconnects by itself, restores the subscriptions
+ * and keeps the events sent while there is no connection.
  */
 export class WebSocketClient implements IWsClient {
   private ws: WebSocket | null = null
   private handlers: Map<string, Set<MessageHandler>> = new Map()
   private reconnectTimeout: number = 3000
-  private reconnectTimer: any = null
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private pendingMessages: Array<{ event: string, data?: Record<string, unknown> }> = []
   private url: string = ""
   private subscriptions: Map<string, { event: string, data?: Record<string, unknown>, count: number }> = new Map()
   private shouldReconnect: boolean = false
+  private sessionExpiredHandler: (() => void) | null = null
 
   /**
-   * Clears the pending reconnect timer, if any.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - void.
+   * Cancels a planned reconnect, if there is one.
    */
   private clearReconnectTimer(): void {
     if (this.reconnectTimer) {
@@ -54,14 +49,7 @@ export class WebSocketClient implements IWsClient {
   }
 
   /**
-   * Detaches handlers from the current socket and closes it,
-   * so its close event does not schedule a reconnect.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - void.
+   * Closes the current socket. Its handlers are removed first, otherwise the close event would plan a reconnect.
    */
   private closeSocket(): void {
     if (!this.ws) return
@@ -75,14 +63,26 @@ export class WebSocketClient implements IWsClient {
   }
 
   /**
-   * Connects to a WebSocket server at the given URL.
+   * Parses a message of the server. An invalid one is written to the console and skipped,
+   * so it cannot break the messages after it.
    *
-   * Parameters:
-   * - url: WebSocket server URL to connect to.
-   *
-   * Returns:
-   * - void.
+   * @param text - Message text.
+   * @returns The message, or `null` if it is not a JSON object.
    */
+  private parseMessage(text: string): Record<string, unknown> | null {
+    try {
+      const message = JSON.parse(text)
+
+      if (message !== null && typeof message === "object") return message
+    } catch {
+      // Reported below together with valid JSON of a wrong type.
+    }
+
+    console.error("Invalid WebSocket message:", text)
+    return null
+  }
+
+  /** {@inheritDoc IWsClient.connect} */
   connect(url: string): void {
     this.clearReconnectTimer()
     this.closeSocket()
@@ -105,10 +105,12 @@ export class WebSocketClient implements IWsClient {
     }
 
     this.ws.onmessage = (event) => {
-      const message = JSON.parse(event.data)
+      const message = this.parseMessage(event.data)
+
+      if (!message) return
 
       if (message.type === "message") {
-        const handlers = this.handlers.get(message.event)
+        const handlers = this.handlers.get(message.event as string)
 
         if (handlers) {
           handlers.forEach(handler => handler(message))
@@ -128,6 +130,9 @@ export class WebSocketClient implements IWsClient {
 
       if (!this.shouldReconnect || NO_RECONNECT_CLOSE_CODES.has(event.code)) {
         this.shouldReconnect = false
+
+        if (event.code === SESSION_EXPIRED_CLOSE_CODE) this.sessionExpiredHandler?.()
+
         return
       }
 
@@ -139,15 +144,7 @@ export class WebSocketClient implements IWsClient {
     }
   }
 
-  /**
-   * Returns whether the WebSocket is currently connected.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - boolean: `true` if connected, `false` otherwise.
-   */
+  /** {@inheritDoc IWsClient.isConnected} */
   isConnected(): boolean {
     return (
       this.ws?.readyState === WebSocket.OPEN ||
@@ -156,16 +153,7 @@ export class WebSocketClient implements IWsClient {
     )
   }
 
-  /**
-   * Sends an action message to the WebSocket server.
-   *
-   * Parameters:
-   * - event: The name of the event to send.
-   * - data?: Optional payload for the event.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsClient.send} */
   send(event: string, data?: Record<string, unknown>): void {
     const message = {
       type: "action",
@@ -181,30 +169,17 @@ export class WebSocketClient implements IWsClient {
   }
 
   /**
-   * Builds the key of a subscription from its subscribe event and payload.
+   * Builds the key two subscribers share when they need the same data.
    *
-   * Parameters:
-   * - event: The subscribe event name.
-   * - data?: Optional subscription payload.
-   *
-   * Returns:
-   * - string: Subscription key.
+   * @param event - Subscribe event.
+   * @param data - Payload of the subscription.
+   * @returns Event and payload as one string.
    */
   private subscriptionKey(event: string, data?: Record<string, unknown>): string {
     return `${event}:${JSON.stringify(data ?? {})}`
   }
 
-  /**
-   * Subscribes to a server-side event. Subscriptions are counted per event and payload: the subscribe message is
-   * sent only for the first subscriber, and active subscriptions are re-sent after a reconnect.
-   *
-   * Parameters:
-   * - event: The name of the event to subscribe to.
-   * - data?: Optional payload for the subscription.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsClient.subscribe} */
   subscribe(event: string, data?: Record<string, unknown>): void {
     const key = this.subscriptionKey(event, data)
     const subscription = this.subscriptions.get(key)
@@ -215,21 +190,12 @@ export class WebSocketClient implements IWsClient {
     }
 
     this.subscriptions.set(key, { event, data, count: 1 })
-    this.send(event, data)
+
+    // Without a connection it is sent by `onopen`, like every active subscription.
+    if (this.ws?.readyState === WebSocket.OPEN) this.send(event, data)
   }
 
-  /**
-   * Unsubscribes from a server-side event. The unsubscribe message is sent only when the last subscriber with the
-   * same subscribe event and payload leaves.
-   *
-   * Parameters:
-   * - subscribeEvent: The event the subscription was created with.
-   * - unsubscribeEvent: The name of the event to unsubscribe with.
-   * - data?: Optional payload, the same as on subscribe.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsClient.unsubscribe} */
   unsubscribe(subscribeEvent: string, unsubscribeEvent: string, data?: Record<string, unknown>): void {
     const key = this.subscriptionKey(subscribeEvent, data)
     const subscription = this.subscriptions.get(key)
@@ -241,52 +207,34 @@ export class WebSocketClient implements IWsClient {
     if (subscription.count > 0) return
 
     this.subscriptions.delete(key)
-    this.send(unsubscribeEvent, data)
+
+    // A new connection starts without subscriptions, so there is nothing to cancel later.
+    if (this.ws?.readyState === WebSocket.OPEN) this.send(unsubscribeEvent, data)
   }
 
-  /**
-   * Registers a handler function for a specific event.
-   *
-   * Parameters:
-   * - event: The event name to listen for.
-   * - handler: A callback to execute when the event is received.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsClient.listen} */
   listen<T>(event: string, handler: MessageHandler<T>): void {
     if (!this.handlers.has(event)) {
       this.handlers.set(event, new Set())
     }
-    this.handlers.get(event)!.add(handler)
+    // The server sends the type the subscriber expects for this event, the client cannot check it.
+    this.handlers.get(event)!.add(handler as MessageHandler)
   }
 
-  /**
-   * Removes a previously registered handler for a specific event.
-   *
-   * Parameters:
-   * - event: The event name.
-   * - handler: The handler to remove.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsClient.unlisten} */
   unlisten<T>(event: string, handler: MessageHandler<T>): void {
     const handlers = this.handlers.get(event)
     if (handlers) {
-      handlers.delete(handler)
+      handlers.delete(handler as MessageHandler)
     }
   }
 
-  /**
-   * Disconnects from the WebSocket server and disables automatic reconnection.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsClient.onSessionExpired} */
+  onSessionExpired(handler: () => void): void {
+    this.sessionExpiredHandler = handler
+  }
+
+  /** {@inheritDoc IWsClient.disconnect} */
   disconnect(): void {
     this.shouldReconnect = false
     this.clearReconnectTimer()

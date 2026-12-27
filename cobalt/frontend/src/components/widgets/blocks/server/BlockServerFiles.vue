@@ -119,6 +119,7 @@
           ref="fileEditorRef"
           :model-value="openedFile?.content ?? ''"
           :language="getEditorLanguage(openedFile?.name ?? '')"
+          @update:model-value="editedContent = $event"
         />
         <div class="footer">
           <ButtonSolid
@@ -126,13 +127,14 @@
             :text="$t('common.save')"
             color="gray"
             name="file-save"
+            :is-loading="isFileSaving"
             @click="handleSaveContent"
           />
           <ButtonSolid
             :text="$t('common.close')"
             color="gray"
             name="file-close"
-            @click="closeEditor"
+            @click="handleCloseEditor"
           />
         </div>
       </div>
@@ -317,16 +319,23 @@
     </template>
   </Popup>
   <PopupConfirm ref="confirmPopup"/>
+  <PopupConfirm
+    ref="unsavedPopup"
+    :title="$t('servers.server.files.popups.unsaved.title')"
+    :message="$t('servers.server.files.popups.unsaved.message')"
+  />
 </template>
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n"
 import { computed, inject, onMounted, onUnmounted, ref, shallowRef } from "vue"
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from "vue-router"
 import { useNotification } from "@kyvg/vue3-notification"
+import type { RouteLocationNormalized } from "vue-router"
 
 import { useTableStore, useUserStore } from "@/stores"
 import { HTTP_FILES_API_SERVICE_KEY, LOCALE_HELPER_KEY } from "@/constants"
-import { PermissionEnum } from "@/types"
+import { PermissionEnum, RouteEnum } from "@/types"
 import type {
   FileContentEntity,
   FilesListEntity,
@@ -336,9 +345,11 @@ import type {
   FileType,
   FileTypeEntry,
   SelectOption,
+  FileTableRow,
   TableColumn,
   BlockMode
 } from "@/types"
+import { getErrorMessage } from "@/helpers"
 
 import Block from "@/components/ui/Block.vue"
 import Header from "@/components/ui/Header.vue"
@@ -403,6 +414,7 @@ const tableStore = useTableStore()
 const userStore = useUserStore()
 const { notify } = useNotification()
 const { t } = useI18n()
+const router = useRouter()
 
 const tableStoreId = "files"
 const listData = ref<FilesListEntity | null>(null)
@@ -418,7 +430,9 @@ const isFilesDuplicating = ref<boolean>(false)
 const isFilesDeleting = ref<boolean>(false)
 const isFileExtracting = ref<boolean>(false)
 const isFileEditing = ref<boolean>(false)
+const isFileSaving = ref<boolean>(false)
 const openedFile = ref<FileContentEntity | null>(null)
+const editedContent = ref<string | null>(null)
 const fileEditorRef = ref<InstanceType<typeof Editor> | null>(null)
 
 const createFilePopup = ref<InstanceType<typeof Popup> | null>(null)
@@ -446,8 +460,14 @@ const uploadFilesProgress = ref<number | null>(null)
 const isFilesUploading = ref<boolean>(false)
 
 const confirmPopup = ref<InstanceType<typeof PopupConfirm> | null>(null)
+const unsavedPopup = ref<InstanceType<typeof PopupConfirm> | null>(null)
 
-const columns = computed((): TableColumn[] => [
+/**
+ * Columns of the file list. A click on a name opens the file or the folder.
+ *
+ * @returns Columns with translated titles.
+ */
+const columns = computed((): TableColumn<FileTableRow>[] => [
   {
     field: "name",
     type: "icon-text",
@@ -493,6 +513,11 @@ const columns = computed((): TableColumn[] => [
   }
 ])
 
+/**
+ * Lists what can be created.
+ *
+ * @returns Options for the select field.
+ */
 const createTypeOptions = computed((): SelectOption[] => [
   {
     value: "file",
@@ -529,15 +554,13 @@ const FILE_TYPE_MAP: Record<string, FileTypeEntry> = {
 }
 
 /**
- * Returns the list of visible action items for a given row based on user permissions.
+ * Builds the menu of a row. Actions the user has no permission for are left out,
+ * extraction is only there for ZIP archives.
  *
- * Parameters:
- * - row: Table row data object.
- *
- * Returns:
- * - Array of menu item descriptors with label, icon, danger flag, and action callback.
+ * @param row - File or folder.
+ * @returns Entries for {@link ButtonActions}.
  */
-function actionsMenuItems(row: Record<string, any>): Array<ActionsMenuButton> {
+function actionsMenuItems(row: FileTableRow): Array<ActionsMenuButton> {
   return [
     {
       label: t("servers.server.files.actions.open"),
@@ -593,14 +616,11 @@ function actionsMenuItems(row: Record<string, any>): Array<ActionsMenuButton> {
 }
 
 /**
- * Resolves the `FileTypeEntry` for a given file or directory.
+ * Finds how to show an entry by its name.
  *
- * Parameters:
- * - name: File or directory name.
- * - type: FileType object.
- *
- * Returns:
- * - FileTypeEntry: Resolved icon and optional language.
+ * @param name - Name with the extension.
+ * @param type - File or folder.
+ * @returns Icon and, for known text files, the highlighting.
  */
 function resolveFileType(name: string, type: FileType): FileTypeEntry {
   if (type === "directory") return FILE_TYPE_MAP["__directory__"] as FileTypeEntry
@@ -612,42 +632,29 @@ function resolveFileType(name: string, type: FileType): FileTypeEntry {
 }
 
 /**
- * Returns the raw SVG icon string for a given file or directory.
+ * Gets the icon of an entry, see {@link resolveFileType}.
  *
- * Parameters:
- * - name: File or directory name.
- * - type: FileType object.
- *
- * Returns:
- * - string: Raw SVG string.
+ * @param name - Name with the extension.
+ * @param type - File or folder.
+ * @returns SVG markup.
  */
 function getFileIcon(name: string, type: FileType): string {
   return resolveFileType(name, type).icon
 }
 
 /**
- * Resolves the editor language identifier for a given file name.
+ * Gets the highlighting for a file, see {@link resolveFileType}.
  *
- * Parameters:
- * - name: File name including extension.
- *
- * Returns:
- * - string: Language id.
+ * @param name - Name with the extension.
+ * @returns Language name for {@link Editor}.
  */
 function getEditorLanguage(name: string): string {
   return resolveFileType(name, "file").language ?? "plaintext"
 }
 
 /**
- * Fetches the file list for the current path from the API and applies
- * any active search filter from the table store. When a search filter is
- * active, the file and directory counters reflect the filtered list.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads the opened folder. The search of {@link useTableStore} is applied here, the backend always sends the whole
+ * folder; the counters then count only the files that were found.
  */
 async function fetchFiles(): Promise<void> {
   if (isFilesLoading.value) return
@@ -673,10 +680,10 @@ async function fetchFiles(): Promise<void> {
         total_directories: filtered.filter(file => file.type === "directory").length,
       }
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.fetch.error"),
+      text: getErrorMessage(error, t("servers.server.files.fetch.error")),
     })
     listData.value = null
   } finally {
@@ -686,15 +693,10 @@ async function fetchFiles(): Promise<void> {
 }
 
 /**
- * Pushes the current path onto the history stack and navigates into a
- * subdirectory, then refreshes the file list. Ignored while a list
- * request is in progress.
+ * Opens a folder and remembers the current one for {@link navigateBack}. A click while a list is loading is ignored,
+ * otherwise a double click would go two folders deep.
  *
- * Parameters:
- * - path: Absolute path of the directory to navigate into.
- *
- * Returns:
- * - void.
+ * @param path - Path of the folder.
  */
 function navigateInto(path: string): void {
   if (isFilesLoading.value) return
@@ -706,15 +708,7 @@ function navigateInto(path: string): void {
 }
 
 /**
- * Pops the most recent path from the history stack and navigates back to
- * it, then refreshes the file list. Ignored while a list request is in
- * progress.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Returns to the folder opened before. A click while a list is loading is ignored.
  */
 function navigateBack(): void {
   if (isFilesLoading.value) return
@@ -728,16 +722,11 @@ function navigateBack(): void {
 }
 
 /**
- * Handles a row open action: navigates back if the back row is clicked,
- * navigates into a directory, or opens a file in the editor.
+ * Opens a row: the `..` row goes back, a folder is entered, a file opens in the editor.
  *
- * Parameters:
- * - row: Table row data object.
- *
- * Returns:
- * - void.
+ * @param row - Clicked row.
  */
-function handleOpen(row: Record<string, any>): void {
+function handleOpen(row: FileTableRow): void {
   if (row.id === "__back__") {
     navigateBack()
   } else if (row.type === "directory") {
@@ -748,15 +737,11 @@ function handleOpen(row: Record<string, any>): void {
 }
 
 /**
- * Fetches file content from the API and opens it in the editor.
+ * Loads a file and opens it in the editor.
  *
- * Parameters:
- * - row: Table row data object containing at least a `path` property.
- *
- * Returns:
- * - Promise<void>.
+ * @param row - File.
  */
-async function openFile(row: Record<string, any>): Promise<void> {
+async function openFile(row: FileTableRow): Promise<void> {
   if (isFileLoading.value) return
 
   isFileLoading.value = true
@@ -766,10 +751,10 @@ async function openFile(row: Record<string, any>): Promise<void> {
       path: row.path
     })
     isFileEditing.value = true
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.open.error"),
+      text: getErrorMessage(error, t("servers.server.files.open.error")),
     })
   } finally {
     isFileLoading.value = false
@@ -777,84 +762,105 @@ async function openFile(row: Record<string, any>): Promise<void> {
 }
 
 /**
- * Persists the current editor content back to the server and shows
- * a notification with the result. The editor stays open.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Saves the text of the editor. The editor stays open.
  */
 async function handleSaveContent(): Promise<void> {
-  if (!openedFile.value) return
+  const file = openedFile.value
+
+  if (!file || isFileSaving.value) return
+
+  const content = fileEditorRef.value?.getValue() ?? ""
+  isFileSaving.value = true
 
   try {
     await httpFilesApiService.saveContent(props.serverId!, {
-      path: openedFile.value.path,
-      content: fileEditorRef.value?.getValue() ?? "",
+      path: file.path,
+      content,
     })
+    file.content = content
     notify({
       type: "success",
       text: t("servers.server.files.save.success")
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.save.error"),
+      text: getErrorMessage(error, t("servers.server.files.save.error")),
     })
+  } finally {
+    isFileSaving.value = false
   }
 }
 
 /**
- * Closes the editor and clears the opened file reference.
+ * Closes the editor. With unsaved changes it asks first.
+ */
+function handleCloseEditor(): void {
+  if (hasUnsavedChanges.value) {
+    unsavedPopup.value?.open(closeEditor)
+  } else {
+    closeEditor()
+  }
+}
+
+/**
+ * Stops leaving the page with unsaved changes and repeats it after the confirmation. The login page is always
+ * opened: the session has already ended, so nothing could be saved.
  *
- * Parameters:
- * - null.
+ * @param to - Page to open.
+ * @param from - Current page.
+ * @returns `true` to let the navigation go on.
+ */
+function guardNavigation(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
+  if (!hasUnsavedChanges.value || to.path === from.path || to.name === RouteEnum.LOGIN) return true
+
+  unsavedPopup.value?.open(async () => {
+    closeEditor()
+    await router.push(to.fullPath)
+  })
+
+  return false
+}
+
+/**
+ * Makes the browser ask before the tab with unsaved changes is closed or reloaded.
+ * The router does not see it, see {@link guardNavigation}.
  *
- * Returns:
- * - void.
+ * @param event - Event of the browser.
+ */
+function handleBeforeUnload(event: BeforeUnloadEvent): void {
+  if (hasUnsavedChanges.value) event.preventDefault()
+}
+
+/**
+ * Closes the editor and drops its text.
  */
 function closeEditor(): void {
   isFileEditing.value = false
   openedFile.value = null
+  editedContent.value = null
 }
 
 /**
- * Triggers a download for a single table row.
+ * Downloads one row.
  *
- * Parameters:
- * - row: Table row data object containing at least a `path` property.
- *
- * Returns:
- * - Promise<void>.
+ * @param row - File or folder.
  */
-async function handleDownloadOne(row: Record<string, any>): Promise<void> {
+async function handleDownloadOne(row: FileTableRow): Promise<void> {
   await downloadPaths([row.path])
 }
 
 /**
- * Triggers a download for all currently selected rows.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Downloads the selected rows as one archive.
  */
 async function handleDownloadSelected(): Promise<void> {
   await downloadPaths(selectedPaths.value)
 }
 
 /**
- * Requests a ZIP archive for the given paths from the API and triggers a
- * browser download.
+ * Asks for a ZIP archive and hands it to the browser as a download.
  *
- * Parameters:
- * - paths: Array of absolute file/directory paths to include in the archive.
- *
- * Returns:
- * - Promise<void>.
+ * @param paths - Paths to pack.
  */
 async function downloadPaths(paths: string[]): Promise<void> {
   if (isFilesDownloading.value) return
@@ -871,10 +877,10 @@ async function downloadPaths(paths: string[]): Promise<void> {
     element.click()
     element.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.download.error"),
+      text: getErrorMessage(error, t("servers.server.files.download.error")),
     })
   } finally {
     isFilesDownloading.value = false
@@ -882,26 +888,16 @@ async function downloadPaths(paths: string[]): Promise<void> {
 }
 
 /**
- * Duplicates a single table row.
+ * Copies one row.
  *
- * Parameters:
- * - row: Table row data object containing at least a `path` property.
- *
- * Returns:
- * - Promise<void>.
+ * @param row - File or folder.
  */
-async function handleDuplicateOne(row: Record<string, any>): Promise<void> {
+async function handleDuplicateOne(row: FileTableRow): Promise<void> {
   await duplicatePaths([row.path])
 }
 
 /**
- * Duplicates all currently selected rows.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Copies the selected rows.
  */
 async function handleDuplicateSelected(): Promise<void> {
   await duplicatePaths(selectedPaths.value)
@@ -910,11 +906,7 @@ async function handleDuplicateSelected(): Promise<void> {
 /**
  * Sends a duplicate request for the given paths and refreshes the file list.
  *
- * Parameters:
- * - paths: Array of absolute paths to duplicate.
- *
- * Returns:
- * - Promise<void>.
+ * @param paths - Array of absolute paths to duplicate.
  */
 async function duplicatePaths(paths: string[]): Promise<void> {
   if (isFilesDuplicating.value) return
@@ -928,10 +920,10 @@ async function duplicatePaths(paths: string[]): Promise<void> {
       text: t("servers.server.files.duplicate.success")
     })
     await fetchFiles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.duplicate.error"),
+      text: getErrorMessage(error, t("servers.server.files.duplicate.error")),
     })
   } finally {
     isFilesDuplicating.value = false
@@ -941,11 +933,7 @@ async function duplicatePaths(paths: string[]): Promise<void> {
 /**
  * Opens the confirm popup before deleting a single file or directory.
  *
- * Parameters:
- * - path: Absolute path of the entry to delete.
- *
- * Returns:
- * - void.
+ * @param path - Absolute path of the entry to delete.
  */
 function handleDeleteOne(path: string): void {
   confirmPopup.value?.open(async () => await deletePaths([path]))
@@ -953,12 +941,6 @@ function handleDeleteOne(path: string): void {
 
 /**
  * Opens the confirm popup before deleting all currently selected rows.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
  */
 function handleDeleteSelected(): void {
   confirmPopup.value?.open(async () => await deletePaths(selectedPaths.value))
@@ -968,11 +950,7 @@ function handleDeleteSelected(): void {
  * Sends a delete request for the given paths, removes them from the
  * selection and refreshes the file list.
  *
- * Parameters:
- * - paths: Array of absolute paths to delete.
- *
- * Returns:
- * - Promise<void>.
+ * @param paths - Array of absolute paths to delete.
  */
 async function deletePaths(paths: string[]): Promise<void> {
   if (isFilesDeleting.value) return
@@ -987,10 +965,10 @@ async function deletePaths(paths: string[]): Promise<void> {
     })
     tableStore.removeSelected(tableStoreId, paths)
     fetchFiles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.delete.error"),
+      text: getErrorMessage(error, t("servers.server.files.delete.error")),
     })
   } finally {
     isFilesDeleting.value = false
@@ -998,29 +976,16 @@ async function deletePaths(paths: string[]): Promise<void> {
 }
 
 /**
- * Resets the create-popup form fields and opens the popup.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Opens the form for a new file or folder. Values typed before the popup was closed are still there.
  */
 function openCreatePopup(): void {
-  createFileName.value = ""
-  createFileType.value = "file"
   createFilePopup.value?.open()
 }
 
 /**
- * Creates a new file or directory at the current path using the values from
- * the create form, then closes the popup and refreshes the file list.
+ * Creates a file or a folder in the opened folder and loads the list again.
  *
- * Parameters:
- * - close: Callback that closes the create popup.
- *
- * Returns:
- * - Promise<void>.
+ * @param close - Closes the popup, called only on success.
  */
 async function handleCreate(close: () => void): Promise<void> {
   if (isFileCreating.value) return
@@ -1036,11 +1001,13 @@ async function handleCreate(close: () => void): Promise<void> {
       text: t("servers.server.files.create.success")
     })
     close()
+    createFileName.value = ""
+    createFileType.value = "file"
     fetchFiles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.create.error"),
+      text: getErrorMessage(error, t("servers.server.files.create.error")),
     })
   } finally {
     isFileCreating.value = false
@@ -1048,13 +1015,7 @@ async function handleCreate(close: () => void): Promise<void> {
 }
 
 /**
- * Re-fetches the file list for the current path and shows a success notification.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads the list again and confirms it with a notification.
  */
 async function handleReload(): Promise<void> {
   if (isFilesReloading.value) return
@@ -1070,10 +1031,10 @@ async function handleReload(): Promise<void> {
         text: t("servers.server.files.reload.success")
       })
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.reload.error"),
+      text: getErrorMessage(error, t("servers.server.files.reload.error")),
     })
   } finally {
     isFilesReloading.value = false
@@ -1081,30 +1042,20 @@ async function handleReload(): Promise<void> {
 }
 
 /**
- * Populates the rename form with the current name of a row and opens the
- * rename popup.
+ * Opens the form for a new name, the current one is filled in.
  *
- * Parameters:
- * - row: Table row data object containing `path` and `name` properties.
- *
- * Returns:
- * - void.
+ * @param row - File or folder.
  */
-function openRenamePopup(row: Record<string, any>): void {
+function openRenamePopup(row: FileTableRow): void {
   renameFileTargetPath.value = row.path
   renameFileName.value = row.name
   renameFilePopup.value?.open()
 }
 
 /**
- * Sends a rename request for the target path using the value from the rename
- * form, then closes the popup and refreshes the file list.
+ * Renames the entry of {@link openRenamePopup}.
  *
- * Parameters:
- * - close: Callback that closes the rename popup.
- *
- * Returns:
- * - Promise<void>.
+ * @param close - Closes the popup, called only on success.
  */
 async function handleRename(close: () => void): Promise<void> {
   if (isFileRenaming.value) return
@@ -1122,10 +1073,10 @@ async function handleRename(close: () => void): Promise<void> {
     })
     close()
     fetchFiles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.rename.error"),
+      text: getErrorMessage(error, t("servers.server.files.rename.error")),
     })
   } finally {
     isFileRenaming.value = false
@@ -1133,30 +1084,19 @@ async function handleRename(close: () => void): Promise<void> {
 }
 
 /**
- * Stores the paths to move and opens the move popup with a blank destination.
+ * Opens the form for the target folder. A folder typed before the popup was closed is still there.
  *
- * Parameters:
- * - paths: Array of absolute paths that will be moved.
- *
- * Returns:
- * - void.
+ * @param paths - Paths to move.
  */
 function openMovePopup(paths: string[]): void {
   moveFilesPaths.value = paths
-  moveFilesDestination.value = ""
   moveFilesPopup.value?.open()
 }
 
 /**
- * Sends a move request for the stored paths using the destination from the
- * move form, then clears the selection, closes the popup, and refreshes the
- * file list.
+ * Moves the entries of {@link openMovePopup} and removes them from the selection.
  *
- * Parameters:
- * - close: Callback that closes the move popup.
- *
- * Returns:
- * - Promise<void>.
+ * @param close - Closes the popup, called only on success.
  */
 async function handleMove(close: () => void): Promise<void> {
   if (isFilesMoving.value) return
@@ -1174,11 +1114,12 @@ async function handleMove(close: () => void): Promise<void> {
     })
     tableStore.clearSelected(tableStoreId)
     close()
+    moveFilesDestination.value = ""
     fetchFiles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.move.error"),
+      text: getErrorMessage(error, t("servers.server.files.move.error")),
     })
   } finally {
     isFilesMoving.value = false
@@ -1186,14 +1127,9 @@ async function handleMove(close: () => void): Promise<void> {
 }
 
 /**
- * Extracts a ZIP archive in place. Ignored while another extraction is
- * in progress.
+ * Extracts an archive next to it. Only one archive at a time.
  *
- * Parameters:
- * - path: Absolute path to the ZIP archive.
- *
- * Returns:
- * - Promise<void>.
+ * @param path - Path of the archive.
  */
 async function handleExtract(path: string): Promise<void> {
   if (isFileExtracting.value) return
@@ -1207,10 +1143,10 @@ async function handleExtract(path: string): Promise<void> {
       text: t("servers.server.files.extract.success")
     })
     fetchFiles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.extract.error"),
+      text: getErrorMessage(error, t("servers.server.files.extract.error")),
     })
   } finally {
     isFileExtracting.value = false
@@ -1218,14 +1154,7 @@ async function handleExtract(path: string): Promise<void> {
 }
 
 /**
- * Opens the upload popup. The selected files are reset only when no upload
- * is currently running, so an in-progress upload keeps its state.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Opens the upload form. A running upload keeps its files and its progress.
  */
 function openUploadPopup(): void {
   if (!isFilesUploading.value) {
@@ -1235,14 +1164,7 @@ function openUploadPopup(): void {
 }
 
 /**
- * Shows a warning that the upload continues in the background when the
- * upload popup is closed during an active upload.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Tells the user that a running upload goes on after the popup is closed.
  */
 function handleUploadPopupBeforeClose(): void {
   if (isFilesUploading.value) {
@@ -1254,14 +1176,9 @@ function handleUploadPopupBeforeClose(): void {
 }
 
 /**
- * Uploads the selected files to the current directory path, then closes
- * the popup and refreshes the file list on success.
+ * Uploads the chosen files to the opened folder and loads the list again.
  *
- * Parameters:
- * - close: Callback that closes the upload popup.
- *
- * Returns:
- * - Promise<void>.
+ * @param close - Closes the popup, called only on success.
  */
 async function handleUpload(close: () => void): Promise<void> {
   if (isFilesUploading.value || !uploadFilesFiles.value.length) return
@@ -1284,10 +1201,10 @@ async function handleUpload(close: () => void): Promise<void> {
     uploadFilesProgress.value = null
     close()
     fetchFiles()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.files.upload.error"),
+      text: getErrorMessage(error, t("servers.server.files.upload.error")),
     })
   } finally {
     uploadFilesProgress.value = null
@@ -1296,39 +1213,24 @@ async function handleUpload(close: () => void): Promise<void> {
 }
 
 /**
- * Re-fetches the file list when the search input changes.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Loads the list again after a change of the search.
  */
 function handleSearchChange(): void {
   fetchFiles()
 }
 
 /**
- * Re-fetches the file list when a column sort change is emitted.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Loads the list again after a change of the sorting.
  */
 function handleSortChange(): void {
   fetchFiles()
 }
 
 /**
- * Formats a byte count into a human-readable size string.
+ * Formats a size for the table.
  *
- * Parameters:
- * - bytes: Number of bytes, or null for directories.
- *
- * Returns:
- * - string: Formatted size string (e.g. "1.23 MB").
+ * @param bytes - Size in bytes, `null` for a folder.
+ * @returns Text with a unit, for example `1.23 MB`.
  */
 function formatSize(bytes: number | null): string {
   if (bytes === null) return "-"
@@ -1339,16 +1241,11 @@ function formatSize(bytes: number | null): string {
 }
 
 /**
- * Returns the computed list of table rows for the current directory.
- * Prepends a ".." back-navigation row when inside a subdirectory.
+ * Turns the files into rows. In a subfolder the first row is `..`, which goes back.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Array<Record<string, any>>: List of rows ready for the Table component.
+ * @returns Rows for {@link Table}.
  */
-const rows = computed((): Array<Record<string, any>> => {
+const rows = computed((): Array<FileTableRow> => {
   const fileRows = listData.value?.files.map(file => ({
     id: file.path,
     name: file.name,
@@ -1384,14 +1281,10 @@ const rows = computed((): Array<Record<string, any>> => {
 })
 
 /**
- * Returns true if at least one row is currently selected.
- * Subscribes to selection version to stay reactive on external changes.
+ * Checks whether rows are selected. It reads the selection version, because changes inside a `Set` are not noticed,
+ * see {@link useTableStore.getSelectionVersion}.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if any row is selected, `false` otherwise.
+ * @returns `true` if at least one row of any page is selected.
  */
 const hasSelected = computed((): boolean => {
   void tableStore.getSelectionVersion(tableStoreId)
@@ -1399,116 +1292,101 @@ const hasSelected = computed((): boolean => {
 })
 
 /**
- * Returns the list of file paths for all currently selected rows.
+ * Gets the selected rows. Their IDs are the paths.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - string[]: Array of absolute paths of selected rows.
+ * @returns Paths.
  */
 const selectedPaths = computed((): string[] =>
   [...tableStore.getSelected(tableStoreId)] as string[]
 )
 
 /**
- * Checks whether the current user has access to view server files.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_FILES_VIEW}.
  */
 const hasServerFilesViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_FILES_VIEW)
 )
 
 /**
- * Checks whether the current user has access to create server files/directories.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_FILES_CREATE}.
  */
 const hasServerFilesCreateAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_FILES_CREATE)
 )
 
 /**
- * Checks whether the current user has access to update server files.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_FILES_UPDATE}.
  */
 const hasServerFilesUpdateAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_FILES_UPDATE)
 )
 
 /**
- * Checks whether the current user has access to delete server files.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_FILES_DELETE}.
  */
 const hasServerFilesDeleteAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_FILES_DELETE)
 )
 
 /**
- * Checks whether the current user has access to upload server files.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_FILES_UPLOAD}.
  */
 const hasServerFilesUploadAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_FILES_UPLOAD)
 )
 
 /**
- * Checks whether the current user has access to download server files.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_FILES_DOWNLOAD}.
  */
 const hasServerFilesDownloadAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_FILES_DOWNLOAD)
 )
 
 /**
- * Checks whether the current user has access to extract server file archives.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_FILES_EXTRACT}.
  */
 const hasServerFilesExtractAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_FILES_EXTRACT)
 )
 
+/**
+ * Checks whether the editor has changes. A user who may not save has none.
+ *
+ * @returns `true` if they would be lost.
+ */
+const hasUnsavedChanges = computed((): boolean =>
+  hasServerFilesUpdateAccess.value
+  && editedContent.value !== null
+  && editedContent.value !== openedFile.value?.content
+)
+
+onBeforeRouteLeave(guardNavigation)
+onBeforeRouteUpdate(guardNavigation)
+
 onMounted(() => {
+  window.addEventListener("beforeunload", handleBeforeUnload)
+
   if (props.mode !== "empty" && hasServerFilesViewAccess.value) {
     fetchFiles()
   }
 })
 
 onUnmounted(() => {
+  window.removeEventListener("beforeunload", handleBeforeUnload)
   tableStore.clear(tableStoreId)
 })
 </script>

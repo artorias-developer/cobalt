@@ -13,7 +13,7 @@ import type {
 } from "@/types"
 
 /**
- * Represents a server object.
+ * Game server with its game, loader and attributes. Whether it is running is in {@link ServerStatusEntity}.
  */
 export interface ServerEntity {
   id: number
@@ -28,7 +28,7 @@ export interface ServerEntity {
 }
 
 /**
- * Represents a paginated servers page object.
+ * One page of {@link ServerEntity} with the total count.
  */
 export interface ServersPageEntity {
   servers: ServerEntity[]
@@ -38,7 +38,7 @@ export interface ServersPageEntity {
 }
 
 /**
- * Represents a server status object.
+ * State of the container. `port` is `null` when players cannot connect.
  */
 export interface ServerStatusEntity {
   running: boolean
@@ -46,11 +46,12 @@ export interface ServerStatusEntity {
 }
 
 /**
- * Represents a server state update object.
+ * Live change of a server. Only the changed fields are present; `deleted` comes last, when the server is gone.
  */
 export interface ServerStateEntity {
   server_id: number
   state?: ServerStateEnum
   version?: string
   running?: boolean
+  deleted?: boolean
 }

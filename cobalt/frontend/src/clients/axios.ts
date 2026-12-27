@@ -12,6 +12,7 @@ import type { Router } from "vue-router"
 
 import { RouteEnum } from "@/types"
 import type { IHttpClient } from "@/contracts"
+import { getErrorMessage } from "@/helpers"
 
 declare module "axios" {
   export interface AxiosRequestConfig {
@@ -25,8 +26,8 @@ declare module "axios" {
 }
 
 /**
- * HTTP Client class for Synapse API requests with centralized error handling
- * and automatic authentication redirects.
+ * {@link IHttpClient} built on axios. It sends the session cookie and the timezone of the browser with every request
+ * and opens the login page when the session is no longer valid.
  */
 export class HttpAxiosClient implements IHttpClient {
   private client: AxiosInstance
@@ -38,10 +39,9 @@ export class HttpAxiosClient implements IHttpClient {
   /**
    * Creates a new HttpAxiosClient instance with configured axios client.
    *
-   * Parameters:
-   * - router: Router instance used for auth redirects.
-   * - t: Translation function used for error notifications.
-   * - baseURL: Base URL for all API requests (default: empty string)
+   * @param router - Router instance used for auth redirects.
+   * @param t - Translation function used for error notifications.
+   * @param baseURL - Base URL for all API requests (default: empty string)
    */
   constructor(router: Router, t: (key: string) => string, baseURL?: string) {
     this.router = router
@@ -61,14 +61,9 @@ export class HttpAxiosClient implements IHttpClient {
   }
 
   /**
-   * Setup request and response interceptors for the axios client.
-   * Response interceptor handles errors globally.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - void.
+   * Adds the common handling of requests and responses. A request answered with 401 never settles: the login page is
+   * already opening, and the component that sent it must not show an error of its own on top. Requests with
+   * `skipAuthHandling` are not touched, their caller gets the error.
    */
   private setupInterceptors(): void {
     this.client.interceptors.response.use(
@@ -96,14 +91,10 @@ export class HttpAxiosClient implements IHttpClient {
   }
 
   /**
-   * Handle HTTP errors with appropriate logging and redirects.
-   * Redirects to login page on 401 Unauthorized (only once).
+   * Reacts to a failed request before its caller sees the error. On 401 it shows a notification and opens the login
+   * page, once even if several requests fail together. Other errors are left to the caller, see {@link getErrorMessage}.
    *
-   * Parameters:
-   * - error: Axios error object containing response details.
-   *
-   * Returns:
-   * - void.
+   * @param error - Error of the request.
    */
   private handleError(error: AxiosError): void {
     if (!error.response) {
@@ -116,7 +107,7 @@ export class HttpAxiosClient implements IHttpClient {
     if (status === 401) {
       notify({
         type: "error",
-        text: (error.response.data as any)?.message ?? this.t("auth.session.fetch.error")
+        text: getErrorMessage(error, this.t("auth.session.fetch.error"))
       })
 
       if (this.router.currentRoute.value.name !== RouteEnum.LOGIN && !this.isRedirecting) {
@@ -128,80 +119,32 @@ export class HttpAxiosClient implements IHttpClient {
     }
   }
 
-  /**
-   * Perform a GET request.
-   *
-   * Parameters:
-   * - url: Request URL path.
-   * - config: Optional Axios request configuration.
-   *
-   * Returns:
-   * - Promise<T>: Promise resolving to response data of type T.
-   */
-  async get<T = any>(url: string, config?: AxiosRequestConfig): Promise<T> {
+  /** {@inheritDoc IHttpClient.get} */
+  async get<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T> {
     const response: AxiosResponse<T> = await this.client.get(url, config)
     return response.data
   }
 
-  /**
-   * Perform a POST request.
-   *
-   * Parameters:
-   * - url: Request URL path.
-   * - data: Request body data.
-   * - config: Optional Axios request configuration.
-   *
-   * Returns:
-   * - Promise<T>: Promise resolving to response data of type T.
-   */
-  async post<T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> {
+  /** {@inheritDoc IHttpClient.post} */
+  async post<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
     const response: AxiosResponse<T> = await this.client.post(url, data, config)
     return response.data
   }
 
-  /**
-   * Perform a PUT request.
-   *
-   * Parameters:
-   * - url: Request URL path.
-   * - data: Request body data.
-   * - config: Optional Axios request configuration.
-   *
-   * Returns:
-   * - Promise<T>: Promise resolving to response data of type T.
-   */
-  async put<T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> {
+  /** {@inheritDoc IHttpClient.put} */
+  async put<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
     const response: AxiosResponse<T> = await this.client.put(url, data, config)
     return response.data
   }
 
-  /**
-   * Perform a PATCH request.
-   *
-   * Parameters:
-   * - url: Request URL path.
-   * - data: Request body data.
-   * - config: Optional Axios request configuration.
-   *
-   * Returns:
-   * - Promise<T>: Promise resolving to response data of type T.
-   */
-  async patch<T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> {
+  /** {@inheritDoc IHttpClient.patch} */
+  async patch<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
     const response: AxiosResponse<T> = await this.client.patch(url, data, config)
     return response.data
   }
 
-  /**
-   * Perform a DELETE request.
-   *
-   * Parameters:
-   * - url: Request URL path.
-   * - config: Optional Axios request configuration.
-   *
-   * Returns:
-   * - Promise<T>: Promise resolving to response data of type T.
-   */
-  async delete<T = any>(url: string, config?: AxiosRequestConfig): Promise<T> {
+  /** {@inheritDoc IHttpClient.delete} */
+  async delete<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T> {
     const response: AxiosResponse<T> = await this.client.delete(url, config)
     return response.data
   }

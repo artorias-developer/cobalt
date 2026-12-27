@@ -6,7 +6,7 @@
  */
 
 /**
- * Represents a server attribute.
+ * Extra value of a server the game module saved, for example a port or a password. It is always text.
  */
 export interface AttributeEntity {
   id: number

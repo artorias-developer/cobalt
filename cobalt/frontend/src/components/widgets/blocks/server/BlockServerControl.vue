@@ -85,6 +85,7 @@ import { useUserStore, useServerStore } from "@/stores"
 import { HTTP_SERVERS_API_SERVICE_KEY } from "@/constants"
 import { PermissionEnum, ServerStateEnum } from "@/types"
 import type { InfoField } from "@/types"
+import { getErrorMessage } from "@/helpers"
 
 import Block from "@/components/ui/Block.vue"
 import Header from "@/components/ui/Header.vue"
@@ -112,35 +113,24 @@ const isServerStoping = ref<boolean>(false)
 const isServerRestarting = ref<boolean>(false)
 
 /**
- * Fetches the server container status from the API and saves it to the store.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads the container status into {@link useServerStore}. An error is shown here and not thrown.
  */
 async function fetchServerStatus(): Promise<void> {
   try {
     const data = await httpServersApiService.status(props.serverId)
     serverStore.setStatus(props.serverId, data)
+    // The game servers run on the same host as the dashboard.
     serverStore.setHostname(props.serverId, window.location.hostname)
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.overview.control.fetch.error")
+      text: getErrorMessage(error, t("servers.server.overview.control.fetch.error"))
     })
   }
 }
 
 /**
- * Sends a start request for the current server and refreshes status.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Starts the server. The status is loaded again also after an error, so the buttons show the real state.
  */
 async function handleServerStart(): Promise<void> {
   if (isServerBusy.value) return
@@ -149,19 +139,19 @@ async function handleServerStart(): Promise<void> {
 
   try {
     await httpServersApiService.start(props.serverId)
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.overview.control.start.error")
+      text: getErrorMessage(error, t("servers.server.overview.control.start.error"))
     })
   }
 
   try {
     await fetchServerStatus()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.overview.control.fetch.error")
+      text: getErrorMessage(error, t("servers.server.overview.control.fetch.error"))
     })
   }
 
@@ -169,13 +159,7 @@ async function handleServerStart(): Promise<void> {
 }
 
 /**
- * Sends a stop request for the current server and refreshes status.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Stops the server. The status is loaded again also after an error, so the buttons show the real state.
  */
 async function handleServerStop(): Promise<void> {
   if (isServerBusy.value) return
@@ -184,19 +168,19 @@ async function handleServerStop(): Promise<void> {
 
   try {
     await httpServersApiService.stop(props.serverId)
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.overview.control.stop.error")
+      text: getErrorMessage(error, t("servers.server.overview.control.stop.error"))
     })
   }
 
   try {
     await fetchServerStatus()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.overview.control.fetch.error")
+      text: getErrorMessage(error, t("servers.server.overview.control.fetch.error"))
     })
   }
 
@@ -204,13 +188,7 @@ async function handleServerStop(): Promise<void> {
 }
 
 /**
- * Sends a restart request for the current server and refreshes status.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Restarts the server. The status is loaded again also after an error, so the buttons show the real state.
  */
 async function handleServerRestart(): Promise<void> {
   if (isServerBusy.value) return
@@ -219,19 +197,19 @@ async function handleServerRestart(): Promise<void> {
 
   try {
     await httpServersApiService.restart(props.serverId)
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.overview.control.restart.error")
+      text: getErrorMessage(error, t("servers.server.overview.control.restart.error"))
     })
   }
 
   try {
     await fetchServerStatus()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.overview.control.fetch.error")
+      text: getErrorMessage(error, t("servers.server.overview.control.fetch.error"))
     })
   }
 
@@ -239,13 +217,9 @@ async function handleServerRestart(): Promise<void> {
 }
 
 /**
- * Copies a value to the clipboard and shows a notification.
+ * Copies a value to the clipboard.
  *
- * Parameters:
- * - value: String to copy, or null to do nothing.
- *
- * Returns:
- * - Promise<void>.
+ * @param value - Text; `null` does nothing.
  */
 async function copyValue(value: string | null): Promise<void> {
   if (!value) return
@@ -259,19 +233,15 @@ async function copyValue(value: string | null): Promise<void> {
   } catch {
     notify({
       type: "error",
-      text: t("common.copyError")
+      text: t("common.copy.error")
     })
   }
 }
 
 /**
- * Returns the list of info fields to display.
+ * Lists the address and the port players connect to.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - InfoField[]: Array of label/value pairs, empty if no data is available.
+ * @returns Lines with a copy button, empty while there is nothing to show.
  */
 const fields = computed((): InfoField[] => {
   if (!hostname.value && status.value?.port == null) return []
@@ -291,13 +261,9 @@ const fields = computed((): InfoField[] => {
 })
 
 /**
- * Checks whether at least one action button should be visible.
+ * Checks whether the row with the buttons is needed. During an upgrade the server cannot be controlled.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if any button (start, stop, or restart) is visible, `false` otherwise.
+ * @returns `true` if at least one button is visible.
  */
 const hasAnyVisibleButton = computed((): boolean => {
   if (isUpgrading.value) return false
@@ -308,79 +274,54 @@ const hasAnyVisibleButton = computed((): boolean => {
 })
 
 /**
- * Checks whether any server action (start, stop, restart) is currently in progress.
- * While `true`, all action buttons are disabled.
+ * Checks whether an action is running. All buttons are disabled then, two actions at once would fight each other.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if any action is running, `false` otherwise.
+ * @returns `true` while the server starts, stops or restarts.
  */
 const isServerBusy = computed((): boolean =>
   isServerStarting.value || isServerStoping.value || isServerRestarting.value
 )
 
 /**
- * Returns the status entity from the store for the given server ID.
+ * Gets the container status.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - ServerStatusEntity | null.
+ * @returns The status, or `null` until it is loaded.
  */
 const status = computed(() =>
   serverStore.getStatus(props.serverId)
 )
 
 /**
- * Returns the hostname from the store for the given server ID.
+ * Gets the address players connect to.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - string | null.
+ * @returns Host name, or `null` until it is set.
  */
 const hostname = computed((): string | null =>
   serverStore.getHostname(props.serverId)
 )
 
 /**
- * Checks whether the server is currently in the upgrading state.
+ * Checks whether an upgrade is running.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the server is upgrading, `false` otherwise.
+ * @returns `true` in the state {@link ServerStateEnum.UPGRADING}.
  */
 const isUpgrading = computed((): boolean =>
   serverStore.getState(props.serverId) === ServerStateEnum.UPGRADING
 )
 
 /**
- * Checks whether the current user has access to start and restart the server.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_START}.
  */
 const hasServerStartAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_START)
 )
 
 /**
- * Checks whether the current user has access to stop the server.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_STOP}.
  */
 const hasServerStopAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_STOP)

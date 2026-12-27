@@ -58,27 +58,18 @@ const showSpinner = ref(false)
 let spinnerTimer: ReturnType<typeof setTimeout> | null = null
 
 /**
- * Returns whether the button is in "filled with text" mode.
- * In this mode the button itself gets a colored background instead of just the icon.
+ * Checks whether the whole button is colored. Without a text only the icon gets the background.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if filled and text are both provided.
+ * @returns `true` if it is filled and has a text.
  */
 const isFilledWithText = computed((): boolean =>
   props.filled && !!props.text
 )
 
 /**
- * Returns the list of dynamic CSS classes for the button.
+ * Collects the CSS classes for the colors, the alignment and the loading state.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - string[]: Array of CSS class names based on current props and loading state.
+ * @returns Class names; unused places are empty strings.
  */
 const buttonClasses = computed((): string[] => [
   props.baseColor,
@@ -92,13 +83,8 @@ const buttonClasses = computed((): string[] => [
 ])
 
 /**
- * Cancels the pending spinner timer if there is one.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Cancels the planned spinner. It appears only after a short delay ({@link SPINNER_DELAY_MS}),
+ * so fast requests do not make the button blink.
  */
 function clearSpinnerTimer(): void {
   if (spinnerTimer !== null) {

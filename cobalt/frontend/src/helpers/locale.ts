@@ -8,9 +8,9 @@
 import type { ILocaleHelper } from "@/contracts"
 
 /**
- * LocaleHelper provides utility methods for locale-specific formatting.
- * Uses Intl.DateTimeFormat for formatting dates and times.
- * Timezone can be updated at runtime via setTimezone.
+ * {@link ILocaleHelper} built on `Intl.DateTimeFormat`. The formatters are created once per timezone, because
+ * creating one is much slower than using it. It starts with the timezone of the browser,
+ * {@link setupTimezoneWatch} replaces it with the one from the user settings.
  */
 export class LocaleHelper implements ILocaleHelper {
   private timezone: string
@@ -29,11 +29,8 @@ export class LocaleHelper implements ILocaleHelper {
    * Converts a UTC±N offset string to a valid IANA timezone name.
    * Intl.DateTimeFormat requires IANA names - Etc/GMT uses inverted sign convention.
    *
-   * Parameters:
-   * - timezone: Timezone string, either UTC±N or a valid IANA name.
-   *
-   * Returns:
-   * - string: Valid IANA timezone string.
+   * @param timezone - Timezone string, either UTC±N or a valid IANA name.
+   * @returns Valid IANA timezone string.
    */
   private toIANA(timezone: string): string {
     const match = timezone.match(/^UTC([+-])(\d+)$/)
@@ -50,15 +47,7 @@ export class LocaleHelper implements ILocaleHelper {
     return `Etc/GMT${etcSign}${offset}`
   }
 
-  /**
-   * Updates the timezone and rebuilds the formatters.
-   *
-   * Parameters:
-   * - timezone: IANA timezone string or UTC±N offset string.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc ILocaleHelper.setTimezone} */
   setTimezone(timezone: string): void {
     this.timezone = this.toIANA(timezone)
     this.timeFormatter = this.createTimeFormatter(this.timezone)
@@ -69,11 +58,8 @@ export class LocaleHelper implements ILocaleHelper {
   /**
    * Creates a time formatter for the given timezone.
    *
-   * Parameters:
-   * - timezone: IANA timezone string.
-   *
-   * Returns:
-   * - Intl.DateTimeFormat: Time formatter instance.
+   * @param timezone - IANA timezone string.
+   * @returns Time formatter instance.
    */
   private createTimeFormatter(timezone: string): Intl.DateTimeFormat {
     return new Intl.DateTimeFormat("ru", {
@@ -86,11 +72,8 @@ export class LocaleHelper implements ILocaleHelper {
   /**
    * Creates a time formatter with seconds for the given timezone.
    *
-   * Parameters:
-   * - timezone: IANA timezone string.
-   *
-   * Returns:
-   * - Intl.DateTimeFormat: Time formatter instance with seconds.
+   * @param timezone - IANA timezone string.
+   * @returns Time formatter instance with seconds.
    */
   private createTimeWithSecondsFormatter(timezone: string): Intl.DateTimeFormat {
     return new Intl.DateTimeFormat("ru", {
@@ -104,11 +87,8 @@ export class LocaleHelper implements ILocaleHelper {
   /**
    * Creates a date and time formatter for the given timezone.
    *
-   * Parameters:
-   * - timezone: IANA timezone string.
-   *
-   * Returns:
-   * - Intl.DateTimeFormat: Date and time formatter instance.
+   * @param timezone - IANA timezone string.
+   * @returns Date and time formatter instance.
    */
   private createDateTimeFormatter(timezone: string): Intl.DateTimeFormat {
     return new Intl.DateTimeFormat("ru", {
@@ -121,41 +101,17 @@ export class LocaleHelper implements ILocaleHelper {
     })
   }
 
-  /**
-   * Formats a date string into a localized "HH:mm" time string.
-   *
-   * Parameters:
-   * - dateString: An ISO date string or any string parseable by `Date`.
-   *
-   * Returns:
-   * - string: Formatted time in "HH:mm" format according to the locale and timezone.
-   */
+  /** {@inheritDoc ILocaleHelper.formatTime} */
   formatTime(dateString: string): string {
     return this.timeFormatter.format(new Date(dateString))
   }
 
-  /**
-   * Formats a date string into a localized "HH:mm:ss" time string.
-   *
-   * Parameters:
-   * - dateString: An ISO date string or any string parseable by `Date`.
-   *
-   * Returns:
-   * - string: Formatted time in "HH:mm:ss" format according to the locale and timezone.
-   */
+  /** {@inheritDoc ILocaleHelper.formatTimeWithSeconds} */
   formatTimeWithSeconds(dateString: string): string {
     return this.timeWithSecondsFormatter.format(new Date(dateString))
   }
 
-  /**
-   * Formats a date string into a localized full date and time string.
-   *
-   * Parameters:
-   * - dateString: An ISO date string or any string parseable by `Date`.
-   *
-   * Returns:
-   * - string: Formatted date and time in "DD.MM.YYYY, HH:mm" format according to the locale and timezone.
-   */
+  /** {@inheritDoc ILocaleHelper.formatDateTime} */
   formatDateTime(dateString: string): string {
     return this.dateTimeFormatter.format(new Date(dateString))
   }

@@ -5,17 +5,26 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+/**
+ * Languages of the interface, the values are the file names of the locales.
+ */
 export enum LanguageEnum {
   EN = "en",
   RU = "ru",
   UK = "uk",
 }
 
+/**
+ * Themes, the values are used in the `data-theme` attribute of the page.
+ */
 export enum ThemeEnum {
   COBALT_DARK = "cobalt_dark",
   COBALT_LIGHT ="cobalt_light"
 }
 
+/**
+ * Timezones a user can choose. {@link LocaleHelper} turns them into names the browser knows.
+ */
 export enum TimezoneEnum {
   UTC_MINUS_12 = "UTC-12",
   UTC_MINUS_11 = "UTC-11",

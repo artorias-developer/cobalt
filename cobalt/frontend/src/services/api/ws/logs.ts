@@ -10,7 +10,7 @@ import { LogEventEnum } from "@/types"
 import type { LogEntity, WsMessageEntity, WsServerMessageEntity } from "@/types"
 
 /**
- * WebSocket service for logs events.
+ * Log events ({@link LogEventEnum}) over the shared {@link IWsClient}, see {@link IWsLogsApiService}.
  */
 export class WsLogsApiService implements IWsLogsApiService {
   private readonly client: IWsClient
@@ -19,44 +19,19 @@ export class WsLogsApiService implements IWsLogsApiService {
     this.client = client
   }
 
-  /**
-   * Subscribes to host live logs and registers a handler.
-   *
-   * Parameters:
-   * - handler: Callback function for incoming log messages.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsLogsApiService.subscribeHost} */
   subscribeHost(handler: (message: WsMessageEntity<LogEntity[]>) => void): void {
     this.client.listen(LogEventEnum.HOST_LOG, handler)
     this.client.subscribe(LogEventEnum.SUBSCRIBE_HOST)
   }
 
-  /**
-   * Unsubscribes from host live logs and removes the handler.
-   *
-   * Parameters:
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsLogsApiService.unsubscribeHost} */
   unsubscribeHost(handler: (message: WsMessageEntity<LogEntity[]>) => void): void {
     this.client.unlisten(LogEventEnum.HOST_LOG, handler)
     this.client.unsubscribe(LogEventEnum.SUBSCRIBE_HOST, LogEventEnum.UNSUBSCRIBE_HOST)
   }
 
-  /**
-   * Subscribes to server live logs and registers a handler.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function for incoming log messages.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsLogsApiService.subscribeServer} */
   subscribeServer(serverId: number, handler: (message: WsServerMessageEntity<LogEntity[]>) => void): void {
     this.client.listen(LogEventEnum.SERVER_LOG, handler)
     this.client.subscribe(LogEventEnum.SUBSCRIBE_SERVER, {
@@ -64,16 +39,7 @@ export class WsLogsApiService implements IWsLogsApiService {
     })
   }
 
-  /**
-   * Unsubscribes from server live logs and removes the handler.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsLogsApiService.unsubscribeServer} */
   unsubscribeServer(serverId: number, handler: (message: WsServerMessageEntity<LogEntity[]>) => void): void {
     this.client.unlisten(LogEventEnum.SERVER_LOG, handler)
     this.client.unsubscribe(LogEventEnum.SUBSCRIBE_SERVER, LogEventEnum.UNSUBSCRIBE_SERVER, {

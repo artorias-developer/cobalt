@@ -10,7 +10,7 @@ import { MetricEventEnum } from "@/types"
 import type { MetricEntity, WsMessageEntity, WsServerMessageEntity } from "@/types"
 
 /**
- * WebSocket service for metrics events.
+ * Metric events over the shared {@link IWsClient}, see {@link IWsMetricsApiService}.
  */
 export class WsMetricsApiService implements IWsMetricsApiService {
   private readonly client: IWsClient
@@ -19,72 +19,31 @@ export class WsMetricsApiService implements IWsMetricsApiService {
     this.client = client
   }
 
-  /**
-   * Subscribes to host CPU live metrics and registers a handler.
-   *
-   * Parameters:
-   * - handler: Callback function for incoming metric updates.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsMetricsApiService.subscribeHostCpu} */
   subscribeHostCpu(handler: (message: WsMessageEntity<MetricEntity>) => void): void {
     this.client.listen(MetricEventEnum.HOST_CPU_METRIC, handler)
     this.client.subscribe(MetricEventEnum.SUBSCRIBE_HOST_CPU)
   }
 
-  /**
-   * Unsubscribes from host CPU live metrics and removes the handler.
-   *
-   * Parameters:
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsMetricsApiService.unsubscribeHostCpu} */
   unsubscribeHostCpu(handler: (message: WsMessageEntity<MetricEntity>) => void): void {
     this.client.unlisten(MetricEventEnum.HOST_CPU_METRIC, handler)
     this.client.unsubscribe(MetricEventEnum.SUBSCRIBE_HOST_CPU, MetricEventEnum.UNSUBSCRIBE_HOST_CPU)
   }
 
-  /**
-   * Subscribes to host RAM live metrics and registers a handler.
-   *
-   * Parameters:
-   * - handler: Callback function for incoming metric updates.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsMetricsApiService.subscribeHostRam} */
   subscribeHostRam(handler: (message: WsMessageEntity<MetricEntity>) => void): void {
     this.client.listen(MetricEventEnum.HOST_RAM_METRIC, handler)
     this.client.subscribe(MetricEventEnum.SUBSCRIBE_HOST_RAM)
   }
 
-  /**
-   * Unsubscribes from host RAM live metrics and removes the handler.
-   *
-   * Parameters:
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsMetricsApiService.unsubscribeHostRam} */
   unsubscribeHostRam(handler: (message: WsMessageEntity<MetricEntity>) => void): void {
     this.client.unlisten(MetricEventEnum.HOST_RAM_METRIC, handler)
     this.client.unsubscribe(MetricEventEnum.SUBSCRIBE_HOST_RAM, MetricEventEnum.UNSUBSCRIBE_HOST_RAM)
   }
 
-  /**
-   * Subscribes to server CPU live metrics and registers a handler.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function for incoming metric updates.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsMetricsApiService.subscribeServerCpu} */
   subscribeServerCpu(serverId: number, handler: (message: WsServerMessageEntity<MetricEntity>) => void): void {
     this.client.listen(MetricEventEnum.SERVER_CPU_METRIC, handler)
     this.client.subscribe(MetricEventEnum.SUBSCRIBE_SERVER_CPU, {
@@ -92,16 +51,7 @@ export class WsMetricsApiService implements IWsMetricsApiService {
     })
   }
 
-  /**
-   * Unsubscribes from server CPU live metrics and removes the handler.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsMetricsApiService.unsubscribeServerCpu} */
   unsubscribeServerCpu(serverId: number, handler: (message: WsServerMessageEntity<MetricEntity>) => void): void {
     this.client.unlisten(MetricEventEnum.SERVER_CPU_METRIC, handler)
     this.client.unsubscribe(MetricEventEnum.SUBSCRIBE_SERVER_CPU, MetricEventEnum.UNSUBSCRIBE_SERVER_CPU, {
@@ -109,16 +59,7 @@ export class WsMetricsApiService implements IWsMetricsApiService {
     })
   }
 
-  /**
-   * Subscribes to server RAM live metrics and registers a handler.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function for incoming metric updates.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsMetricsApiService.subscribeServerRam} */
   subscribeServerRam(serverId: number, handler: (message: WsServerMessageEntity<MetricEntity>) => void): void {
     this.client.listen(MetricEventEnum.SERVER_RAM_METRIC, handler)
     this.client.subscribe(MetricEventEnum.SUBSCRIBE_SERVER_RAM, {
@@ -126,16 +67,7 @@ export class WsMetricsApiService implements IWsMetricsApiService {
     })
   }
 
-  /**
-   * Unsubscribes from server RAM live metrics and removes the handler.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsMetricsApiService.unsubscribeServerRam} */
   unsubscribeServerRam(serverId: number, handler: (message: WsServerMessageEntity<MetricEntity>) => void): void {
     this.client.unlisten(MetricEventEnum.SERVER_RAM_METRIC, handler)
     this.client.unsubscribe(MetricEventEnum.SUBSCRIBE_SERVER_RAM, MetricEventEnum.UNSUBSCRIBE_SERVER_RAM, {
