@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 
 class BaseRepository:
     """
-    Base repository for all Postgres repositories.
+    Common parts of the Postgres repositories: sessions, pagination and the details of integrity errors.
     """
     REGEX_DETAIL_KEY = compile(r"Key \((.*?)\)=\((.*?)\)")
 
@@ -33,13 +33,13 @@ class BaseRepository:
         session: Optional[AsyncSession] = None
     ) -> AsyncGenerator[AsyncSession, None]:
         """
-        Returns an existing session or creates a new one.
+        Yields the given session, so the call becomes a part of its transaction, or opens a new one for this call.
 
         Parameters:
-        - session: AsyncSession object.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Yields:
-        - AsyncSession: AsyncSession instance.
+        - AsyncSession: Given session or a new one, which is closed after the call.
         """
         if session is not None:
             yield session
@@ -55,7 +55,14 @@ class BaseRepository:
         limit: int = 10
     ) -> Tuple[Sequence, int, int, int]:
         """
-        Applies pagination to a SQLAlchemy select statement.
+        Loads one page of a statement together with the total count. The count ignores the sorting, it would only cost
+        time.
+
+        Parameters:
+        - session: Database session.
+        - stmt: Statement to load.
+        - page: Page number, starts at 1.
+        - limit: Number of rows on a page.
 
         Returns:
         - Tuple: List of records, total count, current page, total pages.
@@ -92,12 +99,13 @@ class BaseRepository:
         Extracts key=value pairs from the asyncpg error DETAIL.
 
         Parameters:
-        - e: IntegrityError object.
+        - e: Error of the database.
 
         Returns:
         - Dict: Dictionary of key value pairs.
         """
         orig = getattr(e, "orig", None)
+        # SQLAlchemy wraps the error of asyncpg, only the original one has the detail.
         pg_exc = getattr(orig, "__cause__", None) or orig
         detail = getattr(pg_exc, "detail", None)
 

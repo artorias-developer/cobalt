@@ -13,11 +13,11 @@ def setup_fastapi_ws_errors_interceptor(
     logger: AbstractLogger
 ) -> None:
     """
-    Setups the WebSocket errors interceptor.
+    Adds the WebSocket errors interceptor.
 
     Parameters:
-    - managers: ManagersContainer object.
-    - logger: AbstractLogger object.
+    - managers: Managers of the application.
+    - logger: Logger of the application.
 
     Returns:
     - None.
@@ -36,11 +36,11 @@ def setup_fastapi_interceptors(
     logger: AbstractLogger
 ) -> None:
     """
-    Setups the application interceptors.
+    Adds all interceptors.
 
     Parameters:
-    - managers: ManagersContainer object.
-    - logger: AbstractLogger object.
+    - managers: Managers of the application.
+    - logger: Logger of the application.
 
     Returns:
     - None.

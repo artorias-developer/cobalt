@@ -19,6 +19,9 @@ from presentation.http.fastapi.v1.schemas.attributes import AttributeSchema
 
 
 class ServerSchema(BaseModel):
+    """
+    Game server in a response.
+    """
     id: int = Field(
         ...,
         title="Server id",
@@ -111,6 +114,9 @@ class ServerSchema(BaseModel):
     )
 
 class ServersPageSchema(BaseModel):
+    """
+    One page of servers with the total count in a response.
+    """
     servers: List[ServerSchema] = Field(
         ...,
         title="Servers",
@@ -180,6 +186,9 @@ class ServersPageSchema(BaseModel):
     )
 
 class ServerStatusSchema(BaseModel):
+    """
+    State of the server container in a response.
+    """
     running: bool = Field(
         ...,
         title="Running",
@@ -203,6 +212,9 @@ class ServerStatusSchema(BaseModel):
     )
 
 class ServersGetPageSchema(BaseModel):
+    """
+    Query of a page of servers with the page, search and sorting.
+    """
     page: int = Field(
         1,
         title="Page",
@@ -247,6 +259,9 @@ class ServersGetPageSchema(BaseModel):
     )
 
 class ServerCreateSchema(BaseModel):
+    """
+    Request body with the values of a new game server.
+    """
     name: str = Field(
         ...,
         title="Server name",
@@ -284,6 +299,9 @@ class ServerCreateSchema(BaseModel):
     )
 
 class ServerUpdateSchema(BaseModel):
+    """
+    Request body with the changed values of a game server. A value that is left out does not change.
+    """
     name: Optional[str] = Field(
         None,
         title="Server name",
@@ -300,6 +318,9 @@ class ServerUpdateSchema(BaseModel):
     )
 
 class ServerUpgradeSchema(BaseModel):
+    """
+    Request body with the version to upgrade to.
+    """
     version: str = Field(
         ...,
         title="Server version",
@@ -316,6 +337,9 @@ class ServerUpgradeSchema(BaseModel):
     )
 
 class ServersDeleteSchema(RootModel):
+    """
+    Request body with the IDs of the servers to delete.
+    """
     root: List[int] = Field(
         ...,
         title="Server ids",
@@ -329,6 +353,9 @@ class ServersDeleteSchema(RootModel):
     )
 
 class ServerExecuteSchema(BaseModel):
+    """
+    Request body with a command for the game console.
+    """
     command: str = Field(
         ...,
         title="Command",

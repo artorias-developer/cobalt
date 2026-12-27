@@ -10,6 +10,10 @@ from typing import TypeVar, Type, Dict, Any
 T = TypeVar('T', bound='BaseDto')
 
 class BaseDto(BaseModel):
+    """
+    Base of all DTOs. A DTO carries the data between the services and the layers around them, so neither the routers nor
+    the repositories depend on the entities or the schemas of the other side.
+    """
     model_config = ConfigDict(
         from_attributes=True,
         extra="ignore",
@@ -23,7 +27,7 @@ class BaseDto(BaseModel):
         Converts a Python dict to a Pydantic model.
 
         Parameters:
-        - data: Dict object.
+        - data: Fields of the object.
 
         Returns:
         - Instance of the Dto class.

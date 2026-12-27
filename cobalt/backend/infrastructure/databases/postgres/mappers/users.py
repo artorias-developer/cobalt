@@ -25,7 +25,7 @@ from infrastructure.databases.postgres.models import UserModel
 
 class UsersRepositoryMapper(AbstractUsersRepositoryMapper):
     """
-    Users repository mapper.
+    Converts the users between database models and entities.
     """
     roles_mapper: AbstractRolesRepositoryMapper
     settings_mapper: AbstractSettingsRepositoryMapper
@@ -43,13 +43,13 @@ class UsersRepositoryMapper(AbstractUsersRepositoryMapper):
         model: UserModel
     ) -> UserEntity:
         """
-        Converts UserModel object to UserEntity object.
+        Converts :class:`UserModel` to :class:`UserEntity`.
 
         Parameters:
-        - model: UserModel object.
+        - model: :class:`UserModel`.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` with the same data.
         """
         return UserEntity(
             id=model.id,
@@ -72,13 +72,13 @@ class UsersRepositoryMapper(AbstractUsersRepositoryMapper):
         models: List[UserModel]
     ) -> List[UserEntity]:
         """
-        Converts UserModel objects to UserEntity objects.
+        Converts every :class:`UserModel` to :class:`UserEntity`.
 
         Parameters:
-        - models: List of UserModel objects.
+        - models: :class:`UserModel` objects.
 
         Returns:
-        - List: List of UserEntity objects.
+        - List: :class:`UserEntity` objects.
         """
         return [
             self.model_to_entity(model)
@@ -90,13 +90,13 @@ class UsersRepositoryMapper(AbstractUsersRepositoryMapper):
         entity: UserCreateEntity
     ) -> UserModel:
         """
-        Converts UserCreateEntity object to UserModel object.
+        Converts :class:`UserCreateEntity` to :class:`UserModel`.
 
         Parameters:
-        - entity: UserCreateEntity object.
+        - entity: :class:`UserCreateEntity` with the values of the new user.
 
         Returns:
-        - UserModel: UserModel object.
+        - UserModel: :class:`UserModel` with the same data.
         """
         return UserModel(
             login=entity.login.value,
@@ -112,14 +112,14 @@ class UsersRepositoryMapper(AbstractUsersRepositoryMapper):
         entity: UserUpdateEntity
     ) -> UserModel:
         """
-        Updates UserModel object with data from UserUpdateEntity object.
+        Writes the changed values of :class:`UserUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: UserModel object.
-        - entity: UserUpdateEntity object.
+        - model: :class:`UserModel`.
+        - entity: :class:`UserUpdateEntity` with the changed values.
 
         Returns:
-        - UserModel: UserModel object.
+        - UserModel: The same row with the new values.
         """
         if entity.login is not None:
             model.login = entity.login.value

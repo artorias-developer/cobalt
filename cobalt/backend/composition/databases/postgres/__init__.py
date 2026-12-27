@@ -26,15 +26,16 @@ def create_postgres_database_container(
     logger: AbstractLogger
 ) -> DatabaseContainer:
     """
-    Creates a Postgres database container.
+    Creates the Postgres database container. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
-    - mappers: MappersContainer object.
-    - logger: AbstractLogger object.
+    - config: :class:`ApplicationConfig` of the application.
+    - mappers: Mappers of the application.
+    - logger: Logger of the application.
 
     Returns:
-    - DatabaseContainer: DatabaseContainer object.
+    - DatabaseContainer: :class:`DatabaseContainer` that is ready to use.
     """
     engine = create_async_engine(
         url=config.database.url,

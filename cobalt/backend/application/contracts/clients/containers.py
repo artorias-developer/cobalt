@@ -15,16 +15,15 @@ from application.clients.containers.shared import (
 
 class AbstractContainersClient(ABC):
     """
-    Abstract client for managing container engines such as Docker, Podman, containerd and other
-    OCI-compatible runtimes. Provides operations for working with containers, images and builds:
-    starting, stopping, building and so on.
+    Abstract client for managing container engines such as Docker, Podman, containerd and other OCI-compatible runtimes.
+    Provides operations for working with containers, images and builds: starting, stopping, building and so on.
     """
 
     @abstractmethod
     async def initialize(self) -> None:
         """
-        Open the client session to the container engine and prepare the client for use. Should be called on
-        application startup if the client isn't used as an async context manager.
+        Open the client session to the container engine and prepare the client for use. Should be called on application
+        startup if the client isn't used as an async context manager.
 
         Parameters:
         - None.
@@ -37,8 +36,8 @@ class AbstractContainersClient(ABC):
     @abstractmethod
     async def close(self) -> None:
         """
-        Close the client session to the container engine and free all underlying resources. Should be called
-        on application shutdown if the client wasn't used as an async context manager.
+        Close the client session to the container engine and free all underlying resources. Should be called on
+        application shutdown if the client wasn't used as an async context manager.
 
         Parameters:
         - None.
@@ -71,6 +70,9 @@ class AbstractContainersClient(ABC):
 
         Returns:
         - str: Built image ID or tag.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         ...
 
@@ -88,6 +90,13 @@ class AbstractContainersClient(ABC):
         - image: Image name or ID
         - force: Force remove even if used
         - no_prune: Do not delete untagged parents
+
+        Returns:
+        - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the image does not exist.
         """
         ...
 
@@ -97,13 +106,16 @@ class AbstractContainersClient(ABC):
         filters: Optional[Dict[str, Any]] = None
     ) -> None:
         """
-        Prunes images by filters.
+        Removes the images that no container uses.
 
         Parameters:
         - filters: Filters to apply.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         ...
 
@@ -114,14 +126,17 @@ class AbstractContainersClient(ABC):
         filters: Optional[Dict[str, Any]] = None
     ) -> List[Any]:
         """
-        Lists containers by filters.
+        Lists containers.
 
         Parameters:
         - all_containers: Get all the containers.
         - filters: Filters to apply.
 
         Returns:
-        - List: List of container objects.
+        - List: References to the containers.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         ...
 
@@ -139,7 +154,7 @@ class AbstractContainersClient(ABC):
         **kwargs: Any
     ) -> None:
         """
-        Creates the container without starting it.
+        Creates a container. It is not started, see :meth:`container_start`.
 
         Parameters:
         - image: Image name or ID.
@@ -154,6 +169,9 @@ class AbstractContainersClient(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         ...
 
@@ -163,13 +181,17 @@ class AbstractContainersClient(ABC):
         container_name: str
     ) -> None:
         """
-        Starts the existing container.
+        Starts a container.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         ...
 
@@ -180,14 +202,18 @@ class AbstractContainersClient(ABC):
         timeout: int = 60
     ) -> None:
         """
-        Stops the running container.
+        Stops a container. If it does not stop in time it is killed.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - timeout: Seconds to wait before forceful stop.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         ...
 
@@ -199,15 +225,19 @@ class AbstractContainersClient(ABC):
         volumes: bool = False
     ) -> None:
         """
-        Removes the container.
+        Removes a container.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - force: Force removal of running container.
         - volumes: Remove associated volumes.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         ...
 
@@ -218,14 +248,18 @@ class AbstractContainersClient(ABC):
         timeout: int = 60
     ) -> None:
         """
-        Restarts the container.
+        Stops a container and starts it again.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - timeout: Seconds to wait before forceful restart.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         ...
 
@@ -235,13 +269,17 @@ class AbstractContainersClient(ABC):
         container_name: str
     ) -> Dict[str, Any]:
         """
-        Waits for the container to stop.
+        Waits until a container has finished.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
 
         Returns:
         - Dict: Wait result.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         ...
 
@@ -253,15 +291,19 @@ class AbstractContainersClient(ABC):
         timestamps: bool = False
     ) -> List[ContainerLog]:
         """
-        Gets the container logs.
+        Gets the latest log lines of a container.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - tail: Number of lines from end.
         - timestamps: Show timestamps.
 
         Returns:
-        - List: List of ContainerLog objects.
+        - List: :class:`ContainerLog` objects.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         ...
 
@@ -274,16 +316,20 @@ class AbstractContainersClient(ABC):
         since_nanoseconds: Optional[int] = None
     ) -> AsyncGenerator[ContainerLog, Any]:
         """
-        Streams the container logs in real-time.
+        Yields the log lines of a container as they are written, until it stops.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - tail: Number of lines from end to start with.
         - timestamps: Show timestamps.
         - since_nanoseconds: Only logs since this time (nanoseconds since epoch).
 
         Returns:
-        - AsyncGenerator: ContainerLog object.
+        - AsyncGenerator: :class:`ContainerLog`.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         ...
 
@@ -293,13 +339,17 @@ class AbstractContainersClient(ABC):
         container_name: str
     ) -> ContainerStatus:
         """
-        Gets the container status.
+        Gets whether a container runs and the port it publishes.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
 
         Returns:
-        - ContainerStatus: ContainerStatus object.
+        - ContainerStatus: :class:`ContainerStatus`.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         ...
 
@@ -309,14 +359,17 @@ class AbstractContainersClient(ABC):
         ports_label: str
     ) -> Set[int]:
         """
-        Gets ports used by containers: published by running ones and listed in the ports label
-        (comma-separated port numbers), which also covers stopped ones.
+        Gets ports used by containers: published by running ones and listed in the ports label (comma-separated port
+        numbers), which also covers stopped ones.
 
         Parameters:
         - ports_label: Label with the container host ports.
 
         Returns:
         - Set: Host port numbers.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         ...
 
@@ -327,14 +380,18 @@ class AbstractContainersClient(ABC):
         command: List[str]
     ) -> None:
         """
-        Executes a command inside the container.
+        Runs a command inside a running container.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - command: Command to execute.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the container does not exist.
+        - ConflictError: If the container is not running.
         """
         ...
 
@@ -344,13 +401,16 @@ class AbstractContainersClient(ABC):
         filters: Optional[Dict[str, Any]] = None
     ) -> None:
         """
-        Prunes volumes by filters.
+        Removes the volumes that no container uses.
 
         Parameters:
         - filters: Filters to apply.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         ...
 
@@ -364,7 +424,7 @@ class AbstractContainersClient(ABC):
         filters: Optional[Dict[str, Any]] = None
     ) -> None:
         """
-        Prunes the builder cache.
+        Removes the build cache.
 
         Parameters:
         - reserved_space: Amount of disk space in bytes to keep for cache.
@@ -375,5 +435,8 @@ class AbstractContainersClient(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         ...

@@ -10,7 +10,10 @@ set -u
 function sync_files() {
     rsync -a \
         --exclude 'installer.sh' \
-        "$INSTALLATION_DIR/." "$SERVER_ROOT/"
+        "$INSTALLATION_DIR/." "$SERVER_ROOT/" || {
+            echo "Copying files failed."
+            exit 1
+        }
 }
 
 function main() {

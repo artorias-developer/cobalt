@@ -12,6 +12,9 @@ from domain.enums import FileTypeEnum
 
 
 class FileSchema(BaseModel):
+    """
+    File or directory in a response.
+    """
     name: str = Field(
         ...,
         title="File name",
@@ -63,6 +66,9 @@ class FileSchema(BaseModel):
     )
 
 class FilesListSchema(BaseModel):
+    """
+    Content of one directory in a response.
+    """
     files: List[FileSchema] = Field(
         ...,
         title="Files",
@@ -117,6 +123,9 @@ class FilesListSchema(BaseModel):
     )
 
 class FileContentSchema(BaseModel):
+    """
+    Text file in a response.
+    """
     path: str = Field(
         ...,
         title="Path",
@@ -168,6 +177,9 @@ class FileContentSchema(BaseModel):
     )
 
 class FilesGetListSchema(BaseModel):
+    """
+    Query with the directory to list.
+    """
     path: str = Field(
         "/",
         title="Path",
@@ -184,6 +196,9 @@ class FilesGetListSchema(BaseModel):
     )
 
 class FileGetContentSchema(BaseModel):
+    """
+    Query with the file to open.
+    """
     path: str = Field(
         ...,
         title="Path",
@@ -200,6 +215,9 @@ class FileGetContentSchema(BaseModel):
     )
 
 class FilesMoveSchema(BaseModel):
+    """
+    Request body with the paths to move and their new directory.
+    """
     paths: List[str] = Field(
         ...,
         title="Paths",
@@ -223,6 +241,9 @@ class FilesMoveSchema(BaseModel):
     )
 
 class FileRenameSchema(BaseModel):
+    """
+    Request body with the new name of a file or directory.
+    """
     path: str = Field(
         ...,
         title="Path",
@@ -253,6 +274,9 @@ class FileRenameSchema(BaseModel):
     )
 
 class FileSaveContentSchema(BaseModel):
+    """
+    Request body with the new text of a file.
+    """
     path: str = Field(
         ...,
         title="Path",
@@ -276,6 +300,9 @@ class FileSaveContentSchema(BaseModel):
     )
 
 class FilesDeleteSchema(RootModel):
+    """
+    Request body with the paths to delete.
+    """
     root: List[str] = Field(
         ...,
         title="Paths",
@@ -289,6 +316,9 @@ class FilesDeleteSchema(RootModel):
     )
 
 class FilesDownloadSchema(RootModel):
+    """
+    Request body with the paths to download.
+    """
     root: List[str] = Field(
         ...,
         title="Paths",
@@ -302,6 +332,9 @@ class FilesDownloadSchema(RootModel):
     )
 
 class FilesDuplicateSchema(RootModel):
+    """
+    Request body with the paths to copy.
+    """
     root: List[str] = Field(
         ...,
         title="Paths",
@@ -315,6 +348,9 @@ class FilesDuplicateSchema(RootModel):
     )
 
 class FileCreateSchema(BaseModel):
+    """
+    Request body with a new file or directory.
+    """
     path: str = Field(
         ...,
         title="Path",
@@ -345,6 +381,9 @@ class FileCreateSchema(BaseModel):
     )
 
 class FilesExtractSchema(BaseModel):
+    """
+    Request body with the archive to extract and the directory for its content.
+    """
     path: str = Field(
         ...,
         title="Path",

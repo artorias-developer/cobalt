@@ -12,6 +12,7 @@ from fastapi import FastAPI, APIRouter
 from uvicorn import run as uvicorn_run
 
 from application.contracts.games import AbstractGameModule
+from application.shared import gather_in_batches
 from infrastructure.databases.postgres import check_default_user
 from infrastructure.configs import (
     ApplicationConfig,
@@ -27,7 +28,7 @@ from composition import (
 
 class CobaltApplication:
     """
-    Cobalt application.
+    Whole application: builds the dependencies, starts and stops everything that runs in the background.
     """
     app: FastAPI
     router: APIRouter
@@ -82,6 +83,25 @@ class CobaltApplication:
             except Exception:
                 self.container.logger.exception(f"Error while closing {type(client).__name__}:")
 
+    async def _close_queues(self) -> None:
+        """
+        Stops the background tasks. A failure to close one queue doesn't prevent closing the other.
+
+        Parameters:
+        - None.
+
+        Returns:
+        - None.
+        """
+        for queue in (
+            self.container.queue,
+            self.container.deletion_queue
+        ):
+            try:
+                await queue.close()
+            except Exception:
+                self.container.logger.exception("Error while closing queue:")
+
     async def _initialize_game_modules(self) -> None:
         """
         Initializes the game modules.
@@ -103,9 +123,17 @@ class CobaltApplication:
                 host_containers_dir=self.config.server.host_containers_dir
             )
 
-            await module.setup()
+            # One by one: new games get their IDs, and so their place in the list, in this order.
+            await module.setup_game()
 
             self.game_modules[module.name] = module
+
+        await gather_in_batches(
+            awaitables=[
+                module.setup_loaders()
+                for module in self.game_modules.values()
+            ]
+        )
 
     async def _check_default_user(self) -> None:
         """
@@ -120,6 +148,7 @@ class CobaltApplication:
         await check_default_user(
             roles_service=self.container.services.roles,
             users_service=self.container.services.users,
+            admin_password=self.config.security.admin_password,
             logger=self.container.logger
         )
 
@@ -153,6 +182,9 @@ class CobaltApplication:
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the scheduler cannot be stopped.
         """
         self.container.scheduler.shutdown(
             wait=False
@@ -164,10 +196,13 @@ class CobaltApplication:
         FastAPI app lifespan function.
 
         Parameters:
-        - app: Application object.
+        - app: FastAPI application.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the scheduler cannot be stopped.
         """
         await self._initialize_clients()
         await self._initialize_game_modules()
@@ -176,6 +211,8 @@ class CobaltApplication:
         self.container.logger.info(f"Cobalt running on http://{self.config.server.host}:{self.config.server.port}")
         yield
         self._disable_cron_jobs()
+        # Before the clients: the tasks use them for their cleanup.
+        await self._close_queues()
         await self._close_clients()
 
     def initialize(self) -> None:
@@ -216,7 +253,7 @@ class CobaltApplication:
 
     def run(self) -> None:
         """
-        Runs the application.
+        Starts the web server and blocks until it stops.
 
         Parameters:
         - None.

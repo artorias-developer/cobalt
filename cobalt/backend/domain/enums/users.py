@@ -7,6 +7,9 @@ from enum import StrEnum
 
 
 class UserSortFieldEnum(StrEnum):
+    """
+    Fields the users can be sorted by.
+    """
     ID = "id"
     LOGIN = "login"
     ROLE_ID = "role_id"

@@ -15,7 +15,7 @@ from games.dont_starve_together.vanilla.infrastructure import VanillaLoader
 
 class DontStarveTogetherGameModule(AbstractGameModule):
     """
-    Don't Starve Together game module.
+    Don't Starve Together with its loaders.
     """
     app_environment: EnvironmentEnum
     game_module_root_dir: Path
@@ -40,13 +40,13 @@ class DontStarveTogetherGameModule(AbstractGameModule):
 
     def get_loaders(self) -> List:
         """
-        Gets list of loaders for the game module.
+        Creates the loaders of the game. :meth:`AbstractGameModule.setup_loaders` registers them.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of loader instances.
+        - List: Loaders of the game.
         """
         vanilla_build_dir = self.game_module_root_dir / "vanilla" / "build"
 

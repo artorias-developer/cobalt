@@ -21,7 +21,7 @@ from infrastructure.databases.postgres.repositories import BaseRepository
 
 class SettingsRepository(AbstractSettingsRepository, BaseRepository):
     """
-    Repository for working with the 'users_settings' table.
+    Repository of the 'users_settings' table, see :class:`AbstractSettingsRepository`.
     """
     settings_mapper: AbstractSettingsRepositoryMapper
     logger: AbstractLogger
@@ -44,15 +44,15 @@ class SettingsRepository(AbstractSettingsRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[SettingsEntity]:
         """
-        Updates existing settings.
+        Changes the settings of a user.
 
         Parameters:
-        - user_id: User ID.
-        - entity: SettingsUpdateEntity object.
-        - session: AsyncSession object.
+        - user_id: ID of the user.
+        - entity: :class:`SettingsUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - SettingsEntity: SettingsEntity object.
+        - SettingsEntity: :class:`SettingsEntity` after the change, or None if it does not exist.
         """
         session_provided = session is not None
 

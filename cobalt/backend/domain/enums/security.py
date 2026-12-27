@@ -8,7 +8,7 @@ from enum import StrEnum
 
 class PermissionEnum(StrEnum):
     """
-    User permissions enum.
+    Permissions a role can have. The frontend has the same list.
     """
     DASHBOARD_VIEW = "dashboard_view"
     DASHBOARD_CPU_VIEW = "dashboard_cpu_view"

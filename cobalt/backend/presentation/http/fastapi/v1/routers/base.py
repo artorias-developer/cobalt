@@ -18,7 +18,7 @@ from application.dtos import UserDto
 
 class HttpBaseRouter:
     """
-    Base router.
+    Base of the HTTP routers with the checks of the session and the permissions.
     """
     auth_service: AbstractAuthService
 
@@ -33,13 +33,13 @@ class HttpBaseRouter:
         request: Request
     ) -> UserDto:
         """
-        Checks if user is authenticated.
+        Dependency that lets only signed-in users pass.
 
         Parameters:
-        - request: Request object.
+        - request: Request of the client.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto`.
 
         Raises:
         - AuthenticationError: If user is not authenticated.
@@ -56,7 +56,7 @@ class HttpBaseRouter:
         permissions: List[PermissionEnum]
     ) -> Callable:
         """
-        Checks if user has at least one of the required permissions.
+        Creates a dependency that lets only users with at least one of the permissions pass.
 
         Parameters:
         - permissions: List of PermissionsEnum values representing the required permissions.
@@ -69,6 +69,19 @@ class HttpBaseRouter:
         - PermissionsError: If user does not have required permissions.
         """
         async def dependency(request: Request) -> UserDto:
+            """
+            Checks the permissions of the user, see above.
+
+            Parameters:
+            - request: Request of the client.
+
+            Returns:
+            - None.
+
+            Raises:
+            - AuthenticationError: If the user is not signed in.
+            - PermissionsError: If the user has none of the required permissions.
+            """
             user = getattr(request.state, "user", None)
 
             if not user:

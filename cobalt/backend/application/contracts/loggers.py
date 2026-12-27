@@ -9,7 +9,7 @@ from typing import Any
 
 class AbstractLogger(ABC):
     """
-    Abstract logger.
+    Logger of the application. Implemented by :class:`StructlogLogger`.
     """
     logger: Any
 
@@ -30,7 +30,7 @@ class AbstractLogger(ABC):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.
@@ -48,7 +48,7 @@ class AbstractLogger(ABC):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.
@@ -66,7 +66,7 @@ class AbstractLogger(ABC):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.
@@ -84,7 +84,7 @@ class AbstractLogger(ABC):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.
@@ -102,7 +102,7 @@ class AbstractLogger(ABC):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.
@@ -120,7 +120,7 @@ class AbstractLogger(ABC):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.

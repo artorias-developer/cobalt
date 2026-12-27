@@ -13,17 +13,17 @@ class AbstractCacheClient(ABC):
     """
     Abstract cache client.
 
-    Cached DTOs are read with `get_item`/`get_page`, loaded by the caller on a miss, cached with
-    `set_item`/`set_page` and invalidated with `invalidate`; the key
-    layout (items, pages, versions, tags) is described in `CacheConstants`. Plain `get`/`set`/`delete` are for
-    values that are not DTOs of a resource (sessions, metrics).
+    Cached DTOs are read with :meth:`get_item`/:meth:`get_page`, loaded by the caller on a miss, cached with
+    :meth:`set_item`/:meth:`set_page` and invalidated with :meth:`invalidate`; the key layout (items, pages, versions,
+    tags) is described in `CacheConstants`. Plain `get`/`set`/:meth:`delete` are for values that are not DTOs of a
+    resource (sessions, metrics).
     """
 
     @abstractmethod
     async def initialize(self) -> None:
         """
-        Open the connection to the cache server and prepare the client for use. Should be called on
-        application startup if the client isn't used as an async context manager.
+        Open the connection to the cache server and prepare the client for use. Should be called on application startup
+        if the client isn't used as an async context manager.
 
         Parameters:
         - None.
@@ -36,8 +36,8 @@ class AbstractCacheClient(ABC):
     @abstractmethod
     async def close(self) -> None:
         """
-        Close the connection to the cache server and free all underlying resources. Should be called on
-        application shutdown if the client wasn't used as an async context manager.
+        Close the connection to the cache server and free all underlying resources. Should be called on application
+        shutdown if the client wasn't used as an async context manager.
 
         Parameters:
         - None.
@@ -76,8 +76,8 @@ class AbstractCacheClient(ABC):
         dto_type: Type[DtoType]
     ) -> CacheEntry[DtoType]:
         """
-        Reads a cached item together with the current resource version. Cache errors are logged and returned
-        as an entry without a version.
+        Reads a cached item together with the current resource version. Cache errors are logged and returned as an entry
+        without a version.
 
         Parameters:
         - key: Item key.
@@ -98,12 +98,12 @@ class AbstractCacheClient(ABC):
         tags: Optional[Iterable[str]] = None
     ) -> None:
         """
-        Caches an item loaded after `get_item` returned `entry`, if the resource version did not change since
-        then (so data read before a concurrent write never gets into the cache), and registers it in the tags.
-        Cache errors are logged.
+        Caches an item loaded after :meth:`get_item` returned `entry`, if the resource version did not change since then
+        (so data read before a concurrent write never gets into the cache), and registers it in the tags. Cache errors
+        are logged.
 
         Parameters:
-        - entry: Entry returned by `get_item`.
+        - entry: Entry returned by :meth:`get_item`.
         - value: Loaded item.
         - expire: Expiration time in seconds.
         - tags: Tag keys the item is registered in.
@@ -122,8 +122,8 @@ class AbstractCacheClient(ABC):
         dto_type: Type[DtoType]
     ) -> CacheEntry[DtoType]:
         """
-        Reads a cached page. The page key is `key_template` filled with `key_values` and the current resource
-        version. Cache errors are logged and returned as an entry without a key and version.
+        Reads a cached page. The page key is `key_template` filled with `key_values` and the current resource version.
+        Cache errors are logged and returned as an entry without a key and version.
 
         Parameters:
         - key_template: Page key template with a `{version}` placeholder.
@@ -144,11 +144,11 @@ class AbstractCacheClient(ABC):
         expire: int
     ) -> None:
         """
-        Caches a page loaded after `get_page` returned `entry`, if the resource version did not change since
-        then. Cache errors are logged.
+        Caches a page loaded after :meth:`get_page` returned `entry`, if the resource version did not change since then.
+        Cache errors are logged.
 
         Parameters:
-        - entry: Entry returned by `get_page`.
+        - entry: Entry returned by :meth:`get_page`.
         - value: Loaded page.
         - expire: Expiration time in seconds.
 
@@ -166,8 +166,8 @@ class AbstractCacheClient(ABC):
         raise_on_error: bool = False
     ) -> None:
         """
-        Atomically deletes items, deletes every item registered in the tags and replaces resource versions (which
-        drops all their pages). Call it after the change is committed.
+        Atomically deletes items, deletes every item registered in the tags and replaces resource versions (which drops
+        all their pages). Call it after the change is committed.
 
         Parameters:
         - keys: Item keys to delete.
@@ -177,6 +177,9 @@ class AbstractCacheClient(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         ...
 
@@ -195,6 +198,9 @@ class AbstractCacheClient(ABC):
 
         Returns:
         - Any: The cached value, or None if not found.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         ...
 
@@ -217,6 +223,9 @@ class AbstractCacheClient(ABC):
 
         Returns:
         - bool: True if the value was successfully set, False on error (when raise_on_error=False).
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         ...
 
@@ -237,6 +246,9 @@ class AbstractCacheClient(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         ...
 
@@ -255,21 +267,29 @@ class AbstractCacheClient(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         ...
 
     @abstractmethod
     async def clear(
         self,
+        kept_prefixes: Iterable[str] = (),
         raise_on_error: bool = False
     ) -> None:
         """
-        Clears all cached values.
+        Clears all values except the ones to keep.
 
         Parameters:
+        - kept_prefixes: Prefixes of the keys that are not deleted.
         - raise_on_error: If True, raises error instead of returning None on client errors.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         ...

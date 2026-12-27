@@ -14,13 +14,13 @@ def create_fastapi_events_manager(
     connections_manager: AbstractConnectionsManager
 ) -> AbstractEventsManager:
     """
-    Creates an event manager.
+    Creates the event manager. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - connections_manager: AbstractConnectionsManager object.
+    - connections_manager: :class:`AbstractConnectionsManager`.
 
     Returns:
-    - AbstractEventsManager: AbstractEventsManager object.
+    - AbstractEventsManager: :class:`EventsManager` that is ready to use.
     """
     return EventsManager(
         connections_manager=connections_manager

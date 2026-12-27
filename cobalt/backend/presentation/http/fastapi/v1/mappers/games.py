@@ -24,7 +24,7 @@ from presentation.http.fastapi.v1.schemas import (
 
 class GamesRouterMapper(AbstractGamesRouterMapper):
     """
-    Mapper for games router.
+    Converts the games between DTOs and schemas of the API.
     """
     loaders_mapper: AbstractLoadersRouterMapper
 
@@ -39,13 +39,13 @@ class GamesRouterMapper(AbstractGamesRouterMapper):
         dto: GameDto
     ) -> GameSchema:
         """
-        Converts GameDto object to GameSchema object.
+        Converts :class:`GameDto` to :class:`GameSchema`.
 
         Parameters:
-        - dto: GameDto object.
+        - dto: :class:`GameDto`.
 
         Returns:
-        - GameSchema: GameSchema object.
+        - GameSchema: :class:`GameSchema` with the same data.
         """
         return GameSchema(
             id=dto.id,
@@ -62,13 +62,13 @@ class GamesRouterMapper(AbstractGamesRouterMapper):
         dtos: List[GameDto]
     ) -> List[GameSchema]:
         """
-        Converts GameDto objects to GameSchema objects.
+        Converts every :class:`GameDto` to :class:`GameSchema`.
 
         Parameters:
-        - dtos: List of GameDto objects.
+        - dtos: :class:`GameDto` objects.
 
         Returns:
-        - List: List of GameSchema objects.
+        - List: :class:`GameSchema` objects.
         """
         return [
             self.dto_to_schema(dto)
@@ -80,13 +80,13 @@ class GamesRouterMapper(AbstractGamesRouterMapper):
         dto: GameDto
     ) -> GameShortSchema:
         """
-        Converts GameDto object to GameShortSchema object.
+        Converts :class:`GameDto` to :class:`GameShortSchema`.
 
         Parameters:
-        - dto: GameDto object.
+        - dto: :class:`GameDto`.
 
         Returns:
-        - GameShortSchema: GameShortSchema object.
+        - GameShortSchema: :class:`GameShortSchema` with the same data.
         """
         return GameShortSchema(
             id=dto.id,
@@ -100,13 +100,13 @@ class GamesRouterMapper(AbstractGamesRouterMapper):
         dto: GamesPageDto
     ) -> GamesPageSchema:
         """
-        Converts GamesPageDto object to GamesPageSchema object.
+        Converts :class:`GamesPageDto` to :class:`GamesPageSchema`.
 
         Parameters:
-        - dto: GamesPageDto object.
+        - dto: :class:`GamesPageDto`.
 
         Returns:
-        - GamesPageSchema: GamesPageSchema object.
+        - GamesPageSchema: :class:`GamesPageSchema` with the same data.
         """
         return GamesPageSchema(
             games=self.dtos_to_schemas(
@@ -122,13 +122,13 @@ class GamesRouterMapper(AbstractGamesRouterMapper):
         schema: GamesGetPageSchema
     ) -> GamesGetPageDto:
         """
-        Converts GamesGetPageSchema object to GamesGetPageDto object.
+        Converts :class:`GamesGetPageSchema` to :class:`GamesGetPageDto`.
 
         Parameters:
-        - schema: GamesGetPageSchema object.
+        - schema: :class:`GamesGetPageSchema` with the page, search and sorting.
 
         Returns:
-        - GamesGetPageDto: GamesGetPageDto object.
+        - GamesGetPageDto: :class:`GamesGetPageDto` with the same data.
         """
         return GamesGetPageDto(
             page=schema.page,

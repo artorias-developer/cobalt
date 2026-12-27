@@ -9,7 +9,7 @@ from typing import Any, Callable
 
 class AbstractInterceptor(ABC):
     """
-    Abstract interceptor.
+    Code around every WebSocket event, like a middleware around a request. Implemented by :class:`WsErrorsInterceptor`.
     """
 
     @abstractmethod
@@ -20,7 +20,7 @@ class AbstractInterceptor(ABC):
         **kwargs: Any
     ) -> None:
         """
-        Wraps handler with additional logic.
+        Runs code around the next handler.
 
         Parameters:
         - call_next: Async callable that processes the next handler in chain.

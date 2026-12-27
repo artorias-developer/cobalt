@@ -25,7 +25,8 @@ from presentation.http.fastapi.v1.schemas import (
 
 class HttpRolesRouter(AbstractHttpRolesRouter, HttpBaseRouter):
     """
-    Handles HTTP routes for roles operations.
+    HTTP endpoints of the roles. The router checks the permissions and converts the data, the work is done by
+    :class:`AbstractRolesService`.
     """
     router: APIRouter
     roles_service: AbstractRolesService
@@ -46,7 +47,7 @@ class HttpRolesRouter(AbstractHttpRolesRouter, HttpBaseRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -155,13 +156,17 @@ class HttpRolesRouter(AbstractHttpRolesRouter, HttpBaseRouter):
         schema: RolesGetPageSchema = Depends()
     ) -> RolesPageSchema:
         """
-        Gets a paginated list of roles.
+        Gets one page of roles. See :meth:`AbstractRolesService.get_page`.
 
         Parameters:
-        - schema: RolesGetPageSchema object.
+        - schema: :class:`RolesGetPageSchema` with the page, search and sorting.
 
         Returns:
-        - RolesPageSchema: RolesPageSchema object.
+        - RolesPageSchema: :class:`RolesPageSchema` with the rows and the total count.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         request_dto = self.roles_mapper.get_page_schema_to_dto(
             schema=schema
@@ -180,13 +185,16 @@ class HttpRolesRouter(AbstractHttpRolesRouter, HttpBaseRouter):
         role_id: int
     ) -> RoleSchema:
         """
-        Gets an existing role.
+        Gets a role by the ID. See :meth:`AbstractRolesService.get_one_by_id`.
 
         Parameters:
-        - role_id: Role ID.
+        - role_id: ID of the role.
 
         Returns:
-        - RoleSchema: RoleSchema object.
+        - RoleSchema: :class:`RoleSchema` that was found.
+
+        Raises:
+        - NotFoundError: If the role does not exist.
         """
         response_dto = await self.roles_service.get_one_by_id(
             role_id=role_id
@@ -201,13 +209,18 @@ class HttpRolesRouter(AbstractHttpRolesRouter, HttpBaseRouter):
         schema: RoleCreateSchema = Body(...)
     ) -> RoleSchema:
         """
-        Creates a new role.
+        Creates a role. See :meth:`AbstractRolesService.create_one`.
 
         Parameters:
-        - schema: RoleCreateSchema object.
+        - schema: :class:`RoleCreateSchema` with the values of the new role.
 
         Returns:
-        - RoleSchema: RoleSchema object.
+        - RoleSchema: :class:`RoleSchema` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         request_dto = self.roles_mapper.create_schema_to_dto(
             schema=schema
@@ -227,14 +240,20 @@ class HttpRolesRouter(AbstractHttpRolesRouter, HttpBaseRouter):
         schema: RoleUpdateSchema = Body(...)
     ) -> RoleSchema:
         """
-        Updates an existing role.
+        Changes a role. See :meth:`AbstractRolesService.update_one`.
 
         Parameters:
-        - role_id: Role ID.
-        - schema: RoleUpdateSchema object.
+        - role_id: ID of the role.
+        - schema: :class:`RoleUpdateSchema` with the changed values.
 
         Returns:
-        - RoleSchema: RoleSchema object.
+        - RoleSchema: :class:`RoleSchema` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the role does not exist.
         """
         request_dto = self.roles_mapper.update_schema_to_dto(
             schema=schema
@@ -254,13 +273,18 @@ class HttpRolesRouter(AbstractHttpRolesRouter, HttpBaseRouter):
         role_id: int
     ) -> Response:
         """
-        Deletes an existing role.
+        Deletes a role. See :meth:`AbstractRolesService.delete_one`.
 
         Parameters:
-        - role_id: Role ID.
+        - role_id: ID of the role.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the role does not exist.
         """
         await self.roles_service.delete_one(
             role_id=role_id
@@ -275,13 +299,20 @@ class HttpRolesRouter(AbstractHttpRolesRouter, HttpBaseRouter):
         schema: RolesDeleteSchema = Body(...)
     ) -> Response:
         """
-        Deletes multiple existing roles.
+        Deletes several roles with one statement. IDs that do not exist are skipped. See
+        :meth:`AbstractRolesService.delete_many`.
 
         Parameters:
-        - schema: RolesDeleteSchema object.
+        - schema: :class:`RolesDeleteSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If none of the roles exists.
         """
         await self.roles_service.delete_many(
             role_ids=schema.root

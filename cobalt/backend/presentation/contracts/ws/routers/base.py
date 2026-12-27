@@ -9,13 +9,13 @@ from typing import Any
 
 class AbstractWsRouter(ABC):
     """
-    Abstract WebSockets router.
+    Base contract of the WebSocket routers.
     """
 
     @abstractmethod
     def register(self, *args: Any, **kwargs: Any) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - *args: Positional arguments.

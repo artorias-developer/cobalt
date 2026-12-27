@@ -17,7 +17,7 @@ from application.dtos import (
 
 class AbstractAttributesRouterMapper(ABC):
     """
-    Abstract mapper for attributes router.
+    Converts the attributes between DTOs and schemas of the API. Implemented by :class:`AttributesRouterMapper`.
     """
 
     @abstractmethod
@@ -26,13 +26,13 @@ class AbstractAttributesRouterMapper(ABC):
         dto: AttributeDto
     ) -> Any:
         """
-        Converts AttributeDto object to schema object.
+        Converts :class:`AttributeDto` to a schema of the response.
 
         Parameters:
-        - dto: AttributeDto object.
+        - dto: :class:`AttributeDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -42,13 +42,13 @@ class AbstractAttributesRouterMapper(ABC):
         dtos: List[AttributeDto]
     ) -> List[Any]:
         """
-        Converts AttributeDto objects to schema objects.
+        Converts several :class:`AttributeDto` to schemas of the response.
 
         Parameters:
-        - dtos: List of AttributeDto objects.
+        - dtos: :class:`AttributeDto` objects.
 
         Returns:
-        - List: List of any schema objects.
+        - List: Schemas of the response.
         """
         ...
 
@@ -58,13 +58,13 @@ class AbstractAttributesRouterMapper(ABC):
         dto: AttributesPageDto
     ) -> Any:
         """
-        Converts AttributesPageDto object to schema object.
+        Converts :class:`AttributesPageDto` to a schema of the response.
 
         Parameters:
-        - dto: AttributesPageDto object.
+        - dto: :class:`AttributesPageDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -74,13 +74,13 @@ class AbstractAttributesRouterMapper(ABC):
         schema: Any
     ) -> AttributesGetPageDto:
         """
-        Converts schema object to AttributesGetPageDto object.
+        Converts a schema to :class:`AttributesGetPageDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - AttributesGetPageDto: AttributesGetPageDto object.
+        - AttributesGetPageDto: :class:`AttributesGetPageDto` with the same data.
         """
         ...
 
@@ -90,13 +90,13 @@ class AbstractAttributesRouterMapper(ABC):
         schema: Any
     ) -> AttributeCreateDto:
         """
-        Converts schema object to AttributeCreateDto object.
+        Converts a schema to :class:`AttributeCreateDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - AttributeCreateDto: AttributeCreateDto object.
+        - AttributeCreateDto: :class:`AttributeCreateDto` with the same data.
         """
         ...
 
@@ -106,13 +106,13 @@ class AbstractAttributesRouterMapper(ABC):
         schemas: List[Any]
     ) -> List[AttributeCreateDto]:
         """
-        Converts schema objects to AttributeCreateDto objects.
+        Converts several schemas to :class:`AttributeCreateDto`.
 
         Parameters:
-        - schemas: Schema objects.
+        - schemas: Validated data of the request.
 
         Returns:
-        - List: List of AttributeCreateDto objects.
+        - List: :class:`AttributeCreateDto` objects.
         """
         ...
 
@@ -123,14 +123,14 @@ class AbstractAttributesRouterMapper(ABC):
         schema: Any
     ) -> AttributeUpdateDto:
         """
-        Converts schema object to AttributeUpdateDto object.
+        Converts a schema to :class:`AttributeUpdateDto`.
 
         Parameters:
-        - attribute_id: Attribute ID.
-        - schema: Schema object.
+        - attribute_id: ID of the attribute.
+        - schema: Validated data of the request.
 
         Returns:
-        - AttributeUpdateDto: AttributeUpdateDto object.
+        - AttributeUpdateDto: :class:`AttributeUpdateDto` with the same data.
         """
         ...
 
@@ -140,12 +140,12 @@ class AbstractAttributesRouterMapper(ABC):
         schemas: List[Any]
     ) -> List[AttributeUpdateDto]:
         """
-        Converts schema objects to AttributeUpdateDto objects.
+        Converts several schemas to :class:`AttributeUpdateDto`.
 
         Parameters:
-        - schemas: Schema objects.
+        - schemas: Validated data of the request.
 
         Returns:
-        - List: List of AttributeUpdateDto objects.
+        - List: :class:`AttributeUpdateDto` objects.
         """
         ...

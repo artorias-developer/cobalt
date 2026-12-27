@@ -10,7 +10,7 @@ from domain.enums import LanguageEnum
 
 class AbstractI18nManager(ABC):
     """
-    Abstract i18n service.
+    Translations of the messages for the user. Implemented by :class:`I18nManager`.
     """
 
     @abstractmethod
@@ -19,10 +19,10 @@ class AbstractI18nManager(ABC):
         language: LanguageEnum
     ) -> None:
         """
-        Activates translations for the current async context.
+        Chooses the language of the current request. Other requests are not affected.
 
         Parameters:
-        - language: LanguageEnum object.
+        - language: Language to use.
 
         Returns:
         - None.
@@ -35,7 +35,7 @@ class AbstractI18nManager(ABC):
         message: str
     ) -> str:
         """
-        Translates a message using the current context translator.
+        Translates a message to the language chosen with :meth:`activate`.
 
         Parameters:
         - message: Message to translate.
@@ -48,7 +48,7 @@ class AbstractI18nManager(ABC):
     @abstractmethod
     def get_default_language(self) -> LanguageEnum:
         """
-        Returns the default language.
+        Gets the language used for users who have not chosen one.
 
         Parameters:
         - None.

@@ -24,7 +24,7 @@ from application.dtos import (
 
 class AbstractRolesServiceMapper(ABC):
     """
-    Abstract mapper for roles service.
+    Converts the roles between entities and DTOs. Implemented by :class:`RolesServiceMapper`.
     """
 
     @abstractmethod
@@ -33,13 +33,13 @@ class AbstractRolesServiceMapper(ABC):
         entity: RoleEntity
     ) -> RoleDto:
         """
-        Converts RoleEntity object to RoleDto object.
+        Converts :class:`RoleEntity` to :class:`RoleDto`.
 
         Parameters:
-        - entity: RoleEntity object.
+        - entity: :class:`RoleEntity`.
 
         Returns:
-        - RoleDto: RoleDto object.
+        - RoleDto: :class:`RoleDto` with the same data.
         """
         ...
 
@@ -49,13 +49,13 @@ class AbstractRolesServiceMapper(ABC):
         entities: List[RoleEntity]
     ) -> List[RoleDto]:
         """
-        Converts RoleEntity objects to RoleDto objects.
+        Converts every :class:`RoleEntity` to :class:`RoleDto`.
 
         Parameters:
-        - entities: List of RoleEntity objects.
+        - entities: :class:`RoleEntity` objects.
 
         Returns:
-        - List: List of RoleDto objects.
+        - List: :class:`RoleDto` objects.
         """
         ...
 
@@ -65,13 +65,13 @@ class AbstractRolesServiceMapper(ABC):
         entity: RolesPageEntity
     ) -> RolesPageDto:
         """
-        Converts RolesPageEntity object to RolesPageDto object.
+        Converts :class:`RolesPageEntity` to :class:`RolesPageDto`.
 
         Parameters:
-        - entity: RolesPageEntity object.
+        - entity: :class:`RolesPageEntity`.
 
         Returns:
-        - RolesPageDto: RolesPageDto object.
+        - RolesPageDto: :class:`RolesPageDto` with the same data.
         """
         ...
 
@@ -81,13 +81,16 @@ class AbstractRolesServiceMapper(ABC):
         dto: RolesGetPageDto
     ) -> RolesGetPageEntity:
         """
-        Converts RolesGetPageDto object to RolesGetPageEntity object.
+        Converts :class:`RolesGetPageDto` to :class:`RolesGetPageEntity`.
 
         Parameters:
-        - dto: RolesGetPageDto object.
+        - dto: :class:`RolesGetPageDto` with the page, search and sorting.
 
         Returns:
-        - RolesGetPageEntity: RolesGetPageEntity object.
+        - RolesGetPageEntity: :class:`RolesGetPageEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...
 
@@ -97,13 +100,16 @@ class AbstractRolesServiceMapper(ABC):
         dto: RoleCreateDto
     ) -> RoleCreateEntity:
         """
-        Converts RoleCreateDto object to RoleCreateEntity object.
+        Converts :class:`RoleCreateDto` to :class:`RoleCreateEntity`.
 
         Parameters:
-        - dto: RoleCreateDto object.
+        - dto: :class:`RoleCreateDto` with the values of the new role.
 
         Returns:
-        - RoleCreateEntity: RoleCreateEntity object.
+        - RoleCreateEntity: :class:`RoleCreateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...
 
@@ -114,13 +120,16 @@ class AbstractRolesServiceMapper(ABC):
         dto: RoleUpdateDto
     ) -> RoleUpdateEntity:
         """
-        Converts RoleUpdateDto object to RoleUpdateEntity object.
+        Converts :class:`RoleUpdateDto` to :class:`RoleUpdateEntity`.
 
         Parameters:
-        - role_id: Role ID.
-        - dto: RoleUpdateDto object.
+        - role_id: ID of the role.
+        - dto: :class:`RoleUpdateDto` with the changed values.
 
         Returns:
-        - RoleUpdateEntity: RoleUpdateEntity object.
+        - RoleUpdateEntity: :class:`RoleUpdateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...

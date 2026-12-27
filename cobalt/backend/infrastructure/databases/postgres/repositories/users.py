@@ -40,7 +40,7 @@ from infrastructure.databases.shared import (
 
 class UsersRepository(AbstractUsersRepository, BaseRepository):
     """
-    Repository for working with the 'users' table.
+    Repository of the 'users' table, see :class:`AbstractUsersRepository`.
     """
     users_mapper: AbstractUsersRepositoryMapper
     logger: AbstractLogger
@@ -62,14 +62,20 @@ class UsersRepository(AbstractUsersRepository, BaseRepository):
         operation: RepositoryOperationsEnum
     ) -> None:
         """
-        Handles IntegrityError exceptions for user operations.
+        Turns an integrity error of Postgres into an error for the user. An unknown one is logged and hidden from the
+        user.
 
         Parameters:
-        - e: The IntegrityError exception.
-        - operation: The operation that caused the error.
+        - e: Error of the database.
+        - operation: Operation that failed.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the role does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         sqlstate = getattr(e.orig, "sqlstate", None)
         details = self.parse_asyncpg_detail_to_dict(e)
@@ -101,14 +107,14 @@ class UsersRepository(AbstractUsersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> UsersPageEntity:
         """
-        Gets a paginated list of users.
+        Gets one page of users.
 
         Parameters:
-        - entity: UsersGetPageEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`UsersGetPageEntity` with the page, search and sorting.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UsersPageEntity: UsersPageEntity object.
+        - UsersPageEntity: :class:`UsersPageEntity` with the rows and the total count.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -122,9 +128,9 @@ class UsersRepository(AbstractUsersRepository, BaseRepository):
                 search = entity.search.value
 
                 stmt = stmt.filter(
-                    UserModel.login.ilike(f"%{search}%") |
+                    UserModel.login.icontains(search, autoescape=True) |
                     UserModel.role.has(
-                        RoleModel.name.ilike(f"%{search}%")
+                        RoleModel.name.icontains(search, autoescape=True)
                     )
                 )
 
@@ -138,7 +144,7 @@ class UsersRepository(AbstractUsersRepository, BaseRepository):
             records, total, page, pages = await self.paginate(
                 session=session,
                 stmt=stmt,
-                page=entity.page,
+                page=entity.page.value,
                 limit=entity.limit.value
             )
 
@@ -161,14 +167,14 @@ class UsersRepository(AbstractUsersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[UserEntity]:
         """
-        Gets an existing user by ID.
+        Gets a user by the ID.
 
         Parameters:
-        - user_id: User ID.
-        - session: AsyncSession object.
+        - user_id: ID of the user.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` that was found, or None if it does not exist.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -196,14 +202,14 @@ class UsersRepository(AbstractUsersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[UserEntity]:
         """
-        Gets an existing user by login.
+        Gets a user by the login.
 
         Parameters:
         - login: Login of the user.
-        - session: AsyncSession object.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` that was found, or None if it does not exist.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -231,14 +237,19 @@ class UsersRepository(AbstractUsersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> UserEntity:
         """
-        Creates a new user.
+        Creates a user.
 
         Parameters:
-        - entity: UserCreateEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`UserCreateEntity` with the values of the new user.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` that was created.
+
+        Raises:
+        - NotFoundError: If the role does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -293,14 +304,19 @@ class UsersRepository(AbstractUsersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[UserEntity]:
         """
-        Updates an existing user.
+        Changes a user.
 
         Parameters:
-        - entity: UserUpdateEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`UserUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - NotFoundError: If the role does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -353,14 +369,14 @@ class UsersRepository(AbstractUsersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[UserEntity]:
         """
-        Deletes an existing user.
+        Deletes a user.
 
         Parameters:
-        - user_id: User ID.
-        - session: AsyncSession object.
+        - user_id: ID of the user.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` that was deleted, or None if it does not exist.
         """
         session_provided = session is not None
 
@@ -403,14 +419,14 @@ class UsersRepository(AbstractUsersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> List[UserEntity]:
         """
-        Deletes multiple existing users.
+        Deletes several users with one statement. IDs that do not exist are skipped.
 
         Parameters:
-        - user_ids: Batch of user IDs.
-        - session: AsyncSession object.
+        - user_ids: IDs of the users.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of UserEntity objects.
+        - List: :class:`UserEntity` objects.
         """
         session_provided = session is not None
 

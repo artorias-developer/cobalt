@@ -18,7 +18,8 @@ from presentation.ws.fastapi.v1.routers import BaseWsRouter
 
 class WsServersEvents(AbstractWsServersEvents, BaseWsRouter):
     """
-    Handles WebSockets events for servers operations.
+    WebSocket events of the servers. A subscription puts the connection into a room, the data is sent to the room by the
+    services and the jobs.
     """
     router: APIRouter
     events_manager: AbstractEventsManager
@@ -39,7 +40,7 @@ class WsServersEvents(AbstractWsServersEvents, BaseWsRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -76,10 +77,11 @@ class WsServersEvents(AbstractWsServersEvents, BaseWsRouter):
         connection_id: int
     ) -> None:
         """
-        Subscribes to servers states.
+        Starts sending the state changes of all servers to a connection. See
+        :meth:`AbstractServersService.subscribe_states`.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -93,10 +95,11 @@ class WsServersEvents(AbstractWsServersEvents, BaseWsRouter):
         connection_id: int
     ) -> None:
         """
-        Unsubscribes from servers states.
+        Stops sending the state changes of the servers to a connection. See
+        :meth:`AbstractServersService.unsubscribe_states`.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.

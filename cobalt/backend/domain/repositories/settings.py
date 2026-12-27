@@ -11,7 +11,8 @@ from domain.entities import SettingsEntity, SettingsUpdateEntity
 
 class AbstractSettingsRepository(ABC):
     """
-    Abstract settings repository.
+    Storage of the settings. The services depend on it and not on a database. Implemented by
+    :class:`SettingsRepository`.
     """
 
     @abstractmethod
@@ -22,14 +23,14 @@ class AbstractSettingsRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[SettingsEntity]:
         """
-        Updates existing settings.
+        Changes the settings of a user.
 
         Parameters:
-        - user_id: User ID.
-        - entity: SettingsUpdateEntity object.
-        - session: Session object.
+        - user_id: ID of the user.
+        - entity: :class:`SettingsUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - SettingsEntity: SettingsEntity object.
+        - SettingsEntity: :class:`SettingsEntity` after the change, or None if it does not exist.
         """
         ...

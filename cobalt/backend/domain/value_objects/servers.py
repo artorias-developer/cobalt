@@ -13,7 +13,7 @@ from domain.value_objects import AbstractValueObject
 @dataclass(frozen=True, slots=True)
 class ServerName(AbstractValueObject):
     """
-    Server name value object.
+    Name of a server.
     """
     value: str
 
@@ -26,10 +26,14 @@ class ServerName(AbstractValueObject):
         Validates the server name.
 
         Parameters:
-        - value: Value to validate.
+        - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, if the value is too long, or if the value has characters that are
+          not allowed.
         """
         self._validate_length(
             value=self.value,
@@ -45,7 +49,7 @@ class ServerName(AbstractValueObject):
 @dataclass(frozen=True, slots=True)
 class ServerCommand(AbstractValueObject):
     """
-    Server command value object.
+    Command for a game console. Line breaks are not allowed: the console would run the rest as another command.
     """
     value: List[str]
 
@@ -57,10 +61,13 @@ class ServerCommand(AbstractValueObject):
         Validates the server command.
 
         Parameters:
-        - value: Value to validate.
+        - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, or if the value is too long.
         """
         self._validate_length(
             value=' '.join(self.value),

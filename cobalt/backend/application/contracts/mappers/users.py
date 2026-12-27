@@ -25,7 +25,7 @@ from application.dtos import (
 
 class AbstractUsersServiceMapper(ABC):
     """
-    Abstract mapper for users service.
+    Converts the users between entities and DTOs. Implemented by :class:`UsersServiceMapper`.
     """
 
     @abstractmethod
@@ -34,13 +34,13 @@ class AbstractUsersServiceMapper(ABC):
         entity: UserEntity
     ) -> UserDto:
         """
-        Converts UserEntity object to UserDto object.
+        Converts :class:`UserEntity` to :class:`UserDto`.
 
         Parameters:
-        - entity: UserEntity object.
+        - entity: :class:`UserEntity`.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto` with the same data.
         """
         ...
 
@@ -50,13 +50,13 @@ class AbstractUsersServiceMapper(ABC):
         entity: UserEntity
     ) -> UserCredentialsDto:
         """
-        Converts UserEntity object to UserCredentialsDto object.
+        Converts :class:`UserEntity` to :class:`UserCredentialsDto`.
 
         Parameters:
-        - entity: UserEntity object.
+        - entity: :class:`UserEntity`.
 
         Returns:
-        - UserCredentialsDto: UserCredentialsDto object.
+        - UserCredentialsDto: :class:`UserCredentialsDto` with the same data.
         """
         ...
 
@@ -66,13 +66,13 @@ class AbstractUsersServiceMapper(ABC):
         entities: List[UserEntity]
     ) -> List[UserDto]:
         """
-        Converts UserEntity objects to UserDto objects.
+        Converts every :class:`UserEntity` to :class:`UserDto`.
 
         Parameters:
-        - entities: List of UserEntity objects.
+        - entities: :class:`UserEntity` objects.
 
         Returns:
-        - List: List of UserDto objects.
+        - List: :class:`UserDto` objects.
         """
         ...
 
@@ -82,13 +82,13 @@ class AbstractUsersServiceMapper(ABC):
         entity: UsersPageEntity
     ) -> UsersPageDto:
         """
-        Converts UsersPageEntity object to UsersPageDto object.
+        Converts :class:`UsersPageEntity` to :class:`UsersPageDto`.
 
         Parameters:
-        - entity: UsersPageEntity object.
+        - entity: :class:`UsersPageEntity`.
 
         Returns:
-        - UsersPageDto: UsersPageDto object.
+        - UsersPageDto: :class:`UsersPageDto` with the same data.
         """
         ...
 
@@ -98,13 +98,16 @@ class AbstractUsersServiceMapper(ABC):
         dto: UsersGetPageDto
     ) -> UsersGetPageEntity:
         """
-        Converts UsersGetPageDto object to UsersGetPageEntity object.
+        Converts :class:`UsersGetPageDto` to :class:`UsersGetPageEntity`.
 
         Parameters:
-        - dto: UsersGetPageDto object.
+        - dto: :class:`UsersGetPageDto` with the page, search and sorting.
 
         Returns:
-        - UsersGetPageEntity: UsersGetPageEntity object.
+        - UsersGetPageEntity: :class:`UsersGetPageEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...
 
@@ -117,16 +120,19 @@ class AbstractUsersServiceMapper(ABC):
         sessions_version: str
     ) -> UserCreateEntity:
         """
-        Converts UserCreateDto object to UserCreateEntity object.
+        Converts :class:`UserCreateDto` to :class:`UserCreateEntity`.
 
         Parameters:
-        - dto: UserCreateDto object.
+        - dto: :class:`UserCreateDto` with the values of the new user.
         - hashed_password: Hashed password.
         - salt: User salt.
         - sessions_version: Version of the user's sessions.
 
         Returns:
-        - UserCreateEntity: UserCreateEntity object.
+        - UserCreateEntity: :class:`UserCreateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...
 
@@ -140,16 +146,19 @@ class AbstractUsersServiceMapper(ABC):
         sessions_version: Optional[str] = None
     ) -> UserUpdateEntity:
         """
-        Converts UserUpdateDto object to UserUpdateEntity object.
+        Converts :class:`UserUpdateDto` to :class:`UserUpdateEntity`.
 
         Parameters:
-        - user_id: User ID.
-        - dto: UserUpdateDto object.
+        - user_id: ID of the user.
+        - dto: :class:`UserUpdateDto` with the changed values.
         - hashed_password: Hashed password.
         - salt: Password hashing salt.
         - sessions_version: New version of the user's sessions (None keeps it).
 
         Returns:
-        - UserUpdateEntity: UserUpdateEntity object.
+        - UserUpdateEntity: :class:`UserUpdateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...

@@ -11,14 +11,14 @@ from application.clients.metrics.shared import MetricPoint
 
 class AbstractMetricsClient(ABC):
     """
-    Abstract metrics client.
+    Client that reads the load of the host and the containers. Implemented by :class:`PrometheusClient`.
     """
 
     @abstractmethod
     async def initialize(self) -> None:
         """
-        Prepare the client for use and open the underlying connection to the metrics server. Should be called
-        on application startup if the client isn't used as an async context manager.
+        Prepare the client for use and open the underlying connection to the metrics server. Should be called on
+        application startup if the client isn't used as an async context manager.
 
         Parameters:
         - None.
@@ -31,8 +31,8 @@ class AbstractMetricsClient(ABC):
     @abstractmethod
     async def close(self) -> None:
         """
-        Close the underlying connection to the metrics server and free all resources. Should be called on
-        application shutdown if the client wasn't used as an async context manager.
+        Close the underlying connection to the metrics server and free all resources. Should be called on application
+        shutdown if the client wasn't used as an async context manager.
 
         Parameters:
         - None.
@@ -45,52 +45,52 @@ class AbstractMetricsClient(ABC):
     @abstractmethod
     async def host_last_cpu(self) -> Optional[MetricPoint]:
         """
-        Gets last host CPU metric value.
+        Gets the latest CPU load of the host.
 
         Parameters:
         - None.
 
         Returns:
-        - MetricPoint: MetricPoint object.
+        - MetricPoint: :class:`MetricPoint` with the latest value, or None if it does not exist.
         """
         ...
 
     @abstractmethod
     async def host_last_ram(self) -> Optional[MetricPoint]:
         """
-        Gets last host RAM metric value.
+        Gets the latest memory usage of the host.
 
         Parameters:
         - None.
 
         Returns:
-        - MetricPoint: MetricPoint object.
+        - MetricPoint: :class:`MetricPoint` with the latest value, or None if it does not exist.
         """
         ...
 
     @abstractmethod
     async def host_all_cpu(self) -> List[MetricPoint]:
         """
-        Gets list of host CPU metrics.
+        Gets the history of the CPU load of the host for the chart.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of MetricPoint objects.
+        - List: :class:`MetricPoint` objects, from old to new.
         """
         ...
 
     @abstractmethod
     async def host_all_ram(self) -> List[MetricPoint]:
         """
-        Gets list of host RAM metrics.
+        Gets the history of the memory usage of the host for the chart.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of MetricPoint objects.
+        - List: :class:`MetricPoint` objects, from old to new.
         """
         ...
 
@@ -100,13 +100,13 @@ class AbstractMetricsClient(ABC):
         container: str
     ) -> Optional[MetricPoint]:
         """
-        Gets last container CPU metric value.
+        Gets the latest CPU load of a container.
 
         Parameters:
-        - container: Container name.
+        - container: Name of the container.
 
         Returns:
-        - MetricPoint: MetricPoint object.
+        - MetricPoint: :class:`MetricPoint` with the latest value, or None if it does not exist.
         """
         ...
 
@@ -116,13 +116,13 @@ class AbstractMetricsClient(ABC):
         container: str
     ) -> Optional[MetricPoint]:
         """
-        Gets last container RAM metric value.
+        Gets the latest memory usage of a container.
 
         Parameters:
-        - container: Container name.
+        - container: Name of the container.
 
         Returns:
-        - MetricPoint: MetricPoint object.
+        - MetricPoint: :class:`MetricPoint` with the latest value, or None if it does not exist.
         """
         ...
 
@@ -132,13 +132,13 @@ class AbstractMetricsClient(ABC):
         container: str
     ) -> List[MetricPoint]:
         """
-        Gets list of container CPU metrics.
+        Gets the history of the CPU load of a container for the chart.
 
         Parameters:
-        - container: Container name.
+        - container: Name of the container.
 
         Returns:
-        - List: List of MetricPoint objects.
+        - List: :class:`MetricPoint` objects, from old to new.
         """
         ...
 
@@ -148,13 +148,13 @@ class AbstractMetricsClient(ABC):
         container: str
     ) -> List[MetricPoint]:
         """
-        Gets list of container RAM metrics.
+        Gets the history of the memory usage of a container for the chart.
 
         Parameters:
-        - container: Container name.
+        - container: Name of the container.
 
         Returns:
-        - List: List of MetricPoint objects.
+        - List: :class:`MetricPoint` objects, from old to new.
         """
         ...
 
@@ -164,13 +164,13 @@ class AbstractMetricsClient(ABC):
         containers: List[str]
     ) -> Dict[str, MetricPoint]:
         """
-        Gets last CPU metrics for multiple containers.
+        Gets the latest CPU load of several containers with one query.
 
         Parameters:
         - containers: List of container names.
 
         Returns:
-        - Dict: Dictionary mapping container name to MetricPoint.
+        - Dict: Dictionary mapping container name to :class:`MetricPoint`.
         """
         ...
 
@@ -180,12 +180,12 @@ class AbstractMetricsClient(ABC):
         containers: List[str]
     ) -> Dict[str, MetricPoint]:
         """
-        Gets last RAM metrics for multiple containers.
+        Gets the latest memory usage of several containers with one query.
 
         Parameters:
         - containers: List of container names.
 
         Returns:
-        - Dict: Dictionary mapping container name to MetricPoint.
+        - Dict: Dictionary mapping container name to :class:`MetricPoint`.
         """
         ...

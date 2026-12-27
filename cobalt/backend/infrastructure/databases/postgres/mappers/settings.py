@@ -10,7 +10,7 @@ from infrastructure.databases.postgres.models import SettingsModel
 
 class SettingsRepositoryMapper(AbstractSettingsRepositoryMapper):
     """
-    Settings repository mapper.
+    Converts the settings between database models and entities.
     """
 
     def model_to_entity(
@@ -18,13 +18,13 @@ class SettingsRepositoryMapper(AbstractSettingsRepositoryMapper):
         model: SettingsModel
     ) -> SettingsEntity:
         """
-        Converts SettingsModel object to SettingsEntity object.
+        Converts :class:`SettingsModel` to :class:`SettingsEntity`.
 
         Parameters:
-        - model: SettingsModel object.
+        - model: :class:`SettingsModel`.
 
         Returns:
-        - SettingsEntity: SettingsEntity object.
+        - SettingsEntity: :class:`SettingsEntity` with the same data.
         """
         return SettingsEntity(
             id=model.id,
@@ -42,14 +42,14 @@ class SettingsRepositoryMapper(AbstractSettingsRepositoryMapper):
         entity: SettingsUpdateEntity
     ) -> SettingsModel:
         """
-        Updates SettingsModel object with data from SettingsUpdateEntity object.
+        Writes the changed values of :class:`SettingsUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: SettingsModel object.
-        - entity: SettingsUpdateEntity object.
+        - model: :class:`SettingsModel`.
+        - entity: :class:`SettingsUpdateEntity` with the changed values.
 
         Returns:
-        - SettingsModel: SettingsModel object.
+        - SettingsModel: The same row with the new values.
         """
         if entity.language is not None:
             model.language = entity.language

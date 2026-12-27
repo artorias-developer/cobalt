@@ -8,11 +8,12 @@ from starlette.websockets import WebSocket
 
 from application.contracts.services import AbstractAuthService
 from presentation.shared import CookieConstants
+from presentation.ws.shared import WebSocketStatusCodesEnum
 
 
 class WsAuthMiddleware:
     """
-    Middleware for authenticating user via session cookie for WebSocket connections.
+    Finds the user of the session cookie of a WebSocket connection.
     """
     app: ASGIApp
     auth_service: AbstractAuthService
@@ -34,10 +35,13 @@ class WsAuthMiddleware:
         """
         Authenticates user via session cookie and stores it in websocket state.
 
+        If the session cannot be checked (Redis or the database is down), the handshake is rejected without the "invalid
+        session" code, so the client keeps trying instead of logging out.
+
         Parameters:
-        - scope: ASGI scope.
-        - receive: ASGI receive channel.
-        - send: ASGI send channel.
+        - scope: Description of the connection from the ASGI server.
+        - receive: Function that reads the next ASGI message.
+        - send: Function that sends an ASGI message.
 
         Returns:
         - None.
@@ -58,7 +62,10 @@ class WsAuthMiddleware:
                 session_id=session_id
             )
         except Exception:
-            user = None
+            await websocket.close(
+                code=WebSocketStatusCodesEnum.WS_1011_INTERNAL_SERVER_ERROR
+            )
+            return
 
         if user:
             scope["state"]["user"] = user

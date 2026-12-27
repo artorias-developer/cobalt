@@ -16,7 +16,7 @@ from application.dtos import (
 
 class AbstractGamesService(ABC):
     """
-    Abstract games service.
+    Games the dashboard can install. Implemented by :class:`GamesService`.
     """
 
     @abstractmethod
@@ -25,13 +25,17 @@ class AbstractGamesService(ABC):
         dto: GamesGetPageDto
     ) -> GamesPageDto:
         """
-        Gets a paginated list of games.
+        Gets one page of games.
 
         Parameters:
-        - dto: GamesGetPageDto object.
+        - dto: :class:`GamesGetPageDto` with the page, search and sorting.
 
         Returns:
-        - GamesPageDto: GamesPageDto object.
+        - GamesPageDto: :class:`GamesPageDto` with the rows and the total count.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If no game is found.
         """
         ...
 
@@ -41,13 +45,16 @@ class AbstractGamesService(ABC):
         game_id: int
     ) -> GameDto:
         """
-        Gets an existing game by ID.
+        Gets a game by the ID.
 
         Parameters:
-        - game_id: Game ID.
+        - game_id: ID of the game.
 
         Returns:
-        - GameDto: GameDto object.
+        - GameDto: :class:`GameDto` that was found.
+
+        Raises:
+        - NotFoundError: If the game does not exist.
         """
         ...
 
@@ -57,13 +64,16 @@ class AbstractGamesService(ABC):
         name: str
     ) -> GameDto:
         """
-        Gets an existing game by name.
+        Gets a game by the name.
 
         Parameters:
         - name: Game name.
 
         Returns:
-        - GameDto: GameDto object.
+        - GameDto: :class:`GameDto` that was found.
+
+        Raises:
+        - NotFoundError: If the game does not exist or its module is not enabled.
         """
         ...
 
@@ -73,13 +83,18 @@ class AbstractGamesService(ABC):
         dto: GameCreateDto
     ) -> GameDto:
         """
-        Creates a new game.
+        Adds a game.
 
         Parameters:
-        - dto: GameCreateDto object.
+        - dto: :class:`GameCreateDto` with the values of the new game.
 
         Returns:
-        - GameDto: GameDto object.
+        - GameDto: :class:`GameDto` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If a game with this name exists.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -90,14 +105,20 @@ class AbstractGamesService(ABC):
         dto: GameUpdateDto
     ) -> GameDto:
         """
-        Updates an existing game.
+        Changes a game.
 
         Parameters:
-        - game_id: Game ID.
-        - dto: GameUpdateDto object.
+        - game_id: ID of the game.
+        - dto: :class:`GameUpdateDto` with the changed values.
 
         Returns:
-        - GameDto: GameDto object.
+        - GameDto: :class:`GameDto` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If a game with this name exists.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the game does not exist.
         """
         ...
 
@@ -107,12 +128,15 @@ class AbstractGamesService(ABC):
         game_id: int
     ) -> None:
         """
-        Deletes an existing game.
+        Deletes a game.
 
         Parameters:
-        - game_id: Game ID.
+        - game_id: ID of the game.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the game does not exist.
         """
         ...

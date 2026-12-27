@@ -14,7 +14,7 @@ from application.dtos import (
 
 class AbstractMetricsRouterMapper(ABC):
     """
-    Abstract mapper for metrics router.
+    Converts the metrics between DTOs and schemas of the API. Implemented by :class:`MetricsRouterMapper`.
     """
 
     @abstractmethod
@@ -23,13 +23,13 @@ class AbstractMetricsRouterMapper(ABC):
         dto: MetricDto
     ) -> Any:
         """
-        Converts MetricDto object to schema object.
+        Converts :class:`MetricDto` to a schema of the response.
 
         Parameters:
-        - dto: MetricDto object.
+        - dto: :class:`MetricDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -39,13 +39,13 @@ class AbstractMetricsRouterMapper(ABC):
         dto: MetricDiskDto
     ) -> Any:
         """
-        Converts MetricDiskDto object to schema object.
+        Converts :class:`MetricDiskDto` to a schema of the response.
 
         Parameters:
-        - dto: MetricDiskDto object.
+        - dto: :class:`MetricDiskDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -55,12 +55,12 @@ class AbstractMetricsRouterMapper(ABC):
         dtos: List[MetricDto]
     ) -> List[Any]:
         """
-        Converts MetricDto objects to schema objects.
+        Converts several :class:`MetricDto` to schemas of the response.
 
         Parameters:
-        - dtos: List of MetricDto objects.
+        - dtos: :class:`MetricDto` objects.
 
         Returns:
-        - List: List of any schema objects.
+        - List: Schemas of the response.
         """
         ...

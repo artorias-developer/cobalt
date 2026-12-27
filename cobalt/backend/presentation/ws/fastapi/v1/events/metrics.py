@@ -22,7 +22,8 @@ from presentation.ws.fastapi.v1.routers import BaseWsRouter
 
 class WsMetricsEvents(AbstractWsMetricsEvents, BaseWsRouter):
     """
-    Handles WebSockets events for metrics operations.
+    WebSocket events of the metrics. A subscription puts the connection into a room, the data is sent to the room by the
+    services and the jobs.
     """
     router: APIRouter
     events_manager: AbstractEventsManager
@@ -43,7 +44,7 @@ class WsMetricsEvents(AbstractWsMetricsEvents, BaseWsRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -152,10 +153,10 @@ class WsMetricsEvents(AbstractWsMetricsEvents, BaseWsRouter):
         connection_id: int
     ) -> None:
         """
-        Subscribes to host CPU live metrics.
+        Starts sending the CPU load of the host to a connection. See :meth:`AbstractMetricsService.subscribe_host_cpu`.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -169,10 +170,10 @@ class WsMetricsEvents(AbstractWsMetricsEvents, BaseWsRouter):
         connection_id: int
     ) -> None:
         """
-        Unsubscribes from host CPU live metrics.
+        Stops sending the CPU load of the host to a connection. See :meth:`AbstractMetricsService.unsubscribe_host_cpu`.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -186,10 +187,11 @@ class WsMetricsEvents(AbstractWsMetricsEvents, BaseWsRouter):
         connection_id: int
     ) -> None:
         """
-        Subscribes to host RAM live metrics.
+        Starts sending the memory usage of the host to a connection. See
+        :meth:`AbstractMetricsService.subscribe_host_ram`.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -203,10 +205,11 @@ class WsMetricsEvents(AbstractWsMetricsEvents, BaseWsRouter):
         connection_id: int
     ) -> None:
         """
-        Unsubscribes from host RAM live metrics.
+        Stops sending the memory usage of the host to a connection. See
+        :meth:`AbstractMetricsService.unsubscribe_host_ram`.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -221,11 +224,12 @@ class WsMetricsEvents(AbstractWsMetricsEvents, BaseWsRouter):
         dto: MetricsSubscribeServerDto
     ) -> None:
         """
-        Subscribes to server CPU live metrics.
+        Starts sending the CPU load of a server to a connection. See
+        :meth:`AbstractMetricsService.subscribe_server_cpu`.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: MetricsServerSubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`MetricsSubscribeServerDto`.
 
         Returns:
         - None.
@@ -241,11 +245,12 @@ class WsMetricsEvents(AbstractWsMetricsEvents, BaseWsRouter):
         dto: MetricsUnsubscribeServerDto
     ) -> None:
         """
-        Unsubscribes from server CPU live metrics.
+        Stops sending the CPU load of a server to a connection. See
+        :meth:`AbstractMetricsService.unsubscribe_server_cpu`.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: MetricsServerUnsubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`MetricsUnsubscribeServerDto`.
 
         Returns:
         - None.
@@ -261,11 +266,12 @@ class WsMetricsEvents(AbstractWsMetricsEvents, BaseWsRouter):
         dto: MetricsSubscribeServerDto
     ) -> None:
         """
-        Subscribes to server RAM live metrics.
+        Starts sending the memory usage of a server to a connection. See
+        :meth:`AbstractMetricsService.subscribe_server_ram`.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: MetricsServerSubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`MetricsSubscribeServerDto`.
 
         Returns:
         - None.
@@ -281,11 +287,12 @@ class WsMetricsEvents(AbstractWsMetricsEvents, BaseWsRouter):
         dto: MetricsUnsubscribeServerDto
     ) -> None:
         """
-        Unsubscribes from server RAM live metrics.
+        Stops sending the memory usage of a server to a connection. See
+        :meth:`AbstractMetricsService.unsubscribe_server_ram`.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: MetricsServerUnsubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`MetricsUnsubscribeServerDto`.
 
         Returns:
         - None.

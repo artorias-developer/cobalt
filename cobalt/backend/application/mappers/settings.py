@@ -16,7 +16,7 @@ from application.dtos import (
 
 class SettingsServiceMapper(AbstractSettingsServiceMapper):
     """
-    Mapper for settings service.
+    Converts the settings between entities and DTOs.
     """
 
     def entity_to_dto(
@@ -24,13 +24,13 @@ class SettingsServiceMapper(AbstractSettingsServiceMapper):
         entity: SettingsEntity
     ) -> SettingsDto:
         """
-        Converts SettingsEntity object to SettingsDto object.
+        Converts :class:`SettingsEntity` to :class:`SettingsDto`.
 
         Parameters:
-        - entity: SettingsEntity object.
+        - entity: :class:`SettingsEntity`.
 
         Returns:
-        - SettingsDto: SettingsDto object.
+        - SettingsDto: :class:`SettingsDto` with the same data.
         """
         return SettingsDto(
             id=entity.id,
@@ -47,13 +47,13 @@ class SettingsServiceMapper(AbstractSettingsServiceMapper):
         dto: SettingsUpdateDto
     ) -> SettingsUpdateEntity:
         """
-        Converts SettingsUpdateDto object to SettingsUpdateEntity object.
+        Converts :class:`SettingsUpdateDto` to :class:`SettingsUpdateEntity`.
 
         Parameters:
-        - dto: SettingsUpdateDto object.
+        - dto: :class:`SettingsUpdateDto` with the changed values.
 
         Returns:
-        - SettingsUpdateEntity: SettingsUpdateEntity object.
+        - SettingsUpdateEntity: :class:`SettingsUpdateEntity` with the same data.
         """
         return SettingsUpdateEntity(
             language=dto.language,

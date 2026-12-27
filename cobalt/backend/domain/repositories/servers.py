@@ -20,7 +20,7 @@ from domain.entities import (
 
 class AbstractServersRepository(ABC):
     """
-    Abstract servers repository.
+    Storage of the servers. The services depend on it and not on a database. Implemented by :class:`ServersRepository`.
     """
 
     @abstractmethod
@@ -30,14 +30,14 @@ class AbstractServersRepository(ABC):
         session: Optional[Any] = None
     ) -> ServersPageEntity:
         """
-        Gets a paginated list of servers.
+        Gets one page of servers.
 
         Parameters:
-        - entity: ServersGetPageEntity object.
-        - session: Session object.
+        - entity: :class:`ServersGetPageEntity` with the page, search and sorting.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - ServersPageEntity: ServersPageEntity object.
+        - ServersPageEntity: :class:`ServersPageEntity` with the rows and the total count.
         """
         ...
 
@@ -48,14 +48,14 @@ class AbstractServersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[ServerEntity]:
         """
-        Gets an existing server by ID.
+        Gets a server by the ID.
 
         Parameters:
-        - server_id: Server ID.
-        - session: Session object.
+        - server_id: ID of the server.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - ServerEntity: ServerEntity object.
+        - ServerEntity: :class:`ServerEntity` that was found, or None if it does not exist.
         """
         ...
 
@@ -69,11 +69,11 @@ class AbstractServersRepository(ABC):
         Gets multiple existing servers by IDs.
 
         Parameters:
-        - server_ids: Batch of server IDs.
-        - session: Session object.
+        - server_ids: IDs of the servers.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of ServerEntity objects.
+        - List: :class:`ServerEntity` objects.
         """
         ...
 
@@ -84,14 +84,19 @@ class AbstractServersRepository(ABC):
         session: Optional[Any] = None
     ) -> ServerEntity:
         """
-        Creates a new server.
+        Creates a server.
 
         Parameters:
-        - entity: ServerCreateEntity object.
-        - session: Session object.
+        - entity: :class:`ServerCreateEntity` with the values of the new server.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - ServerEntity: ServerEntity object.
+        - ServerEntity: :class:`ServerEntity` that was created.
+
+        Raises:
+        - ConflictError: If the name is taken by another server.
+        - NotFoundError: If the game or the loader does not exist.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -102,14 +107,36 @@ class AbstractServersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[ServerEntity]:
         """
-        Updates an existing server.
+        Changes a server.
 
         Parameters:
-        - entity: ServerUpdateEntity object.
-        - session: Session object.
+        - entity: :class:`ServerUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - ServerEntity: ServerEntity object.
+        - ServerEntity: :class:`ServerEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If the name is taken by another server.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        """
+        ...
+
+    @abstractmethod
+    async def get_many_by_state(
+        self,
+        state: ServerStateEnum,
+        session: Optional[Any] = None
+    ) -> List[ServerEntity]:
+        """
+        Gets every existing server in the state.
+
+        Parameters:
+        - state: Server state.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
+
+        Returns:
+        - List: :class:`ServerEntity` objects.
         """
         ...
 
@@ -119,6 +146,7 @@ class AbstractServersRepository(ABC):
         from_states: List[ServerStateEnum],
         to_state: ServerStateEnum,
         updated_before: Optional[datetime] = None,
+        server_ids: Optional[Batch[int]] = None,
         session: Optional[Any] = None
     ) -> List[int]:
         """
@@ -128,7 +156,8 @@ class AbstractServersRepository(ABC):
         - from_states: States of the servers to update.
         - to_state: New state.
         - updated_before: Only servers last updated before this moment (all when None).
-        - session: Session object.
+        - server_ids: Only these servers (all when None).
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
         - List: IDs of the updated servers.
@@ -142,31 +171,13 @@ class AbstractServersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[ServerEntity]:
         """
-        Deletes an existing server.
+        Deletes a server.
 
         Parameters:
-        - server_id: Server ID.
-        - session: Session object.
+        - server_id: ID of the server.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - ServerEntity: ServerEntity object.
-        """
-        ...
-
-    @abstractmethod
-    async def delete_many(
-        self,
-        server_ids: Batch[int],
-        session: Optional[Any] = None
-    ) -> List[ServerEntity]:
-        """
-        Deletes multiple existing servers.
-
-        Parameters:
-        - server_ids: Batch of server IDs.
-        - session: Session object.
-
-        Returns:
-        - List: List of ServerEntity objects.
+        - ServerEntity: :class:`ServerEntity` that was deleted, or None if it does not exist.
         """
         ...

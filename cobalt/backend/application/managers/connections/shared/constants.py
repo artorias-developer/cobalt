@@ -5,7 +5,7 @@
 
 class RoomsConstants:
     """
-    Rooms-related constants.
+    Names of the WebSocket rooms.
     """
     HOST_CPU_METRICS_KEY: str = "metrics:host:cpu"
     HOST_RAM_METRICS_KEY: str = "metrics:host:ram"
@@ -20,7 +20,7 @@ class RoomsConstants:
 
 class ConnectionConstants:
     """
-    Connection-related constants.
+    Close codes of the WebSocket connections.
     """
     RECONNECT_CLOSE_CODE: int = 4000
     RECONNECT_CLOSE_REASON: str = "reconnect"

@@ -19,7 +19,7 @@ from infrastructure.contracts.schedulers import (
 
 class ApschedulerScheduler(AbstractScheduler):
     """
-    Apscheduler scheduler.
+    Scheduler built on Apscheduler.
     """
     scheduler: AsyncIOScheduler
     logger: AbstractLogger
@@ -43,6 +43,9 @@ class ApschedulerScheduler(AbstractScheduler):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the scheduler cannot be started.
         """
         try:
             if not self.scheduler.running:
@@ -63,6 +66,9 @@ class ApschedulerScheduler(AbstractScheduler):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the scheduler cannot be stopped.
         """
         try:
             if self.scheduler.running:
@@ -83,7 +89,7 @@ class ApschedulerScheduler(AbstractScheduler):
 
         Parameters:
         - name: Name of the cron job.
-        - cron: AbstractJob object.
+        - job: :class:`AbstractJob`.
         - trigger: Apscheduler trigger object.
         - safe: Whether to run with concurrency protection.
 

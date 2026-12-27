@@ -16,7 +16,7 @@ from presentation.http.fastapi.v1.schemas import (
 
 class SettingsRouterMapper(AbstractSettingsRouterMapper):
     """
-    Mapper for settings router.
+    Converts the settings between DTOs and schemas of the API.
     """
 
     def dto_to_schema(
@@ -24,13 +24,13 @@ class SettingsRouterMapper(AbstractSettingsRouterMapper):
         dto: SettingsDto
     ) -> SettingsSchema:
         """
-        Converts SettingsDto object to SettingsSchema object.
+        Converts :class:`SettingsDto` to :class:`SettingsSchema`.
 
         Parameters:
-        - dto: SettingsDto object.
+        - dto: :class:`SettingsDto`.
 
         Returns:
-        - SettingsSchema: SettingsSchema object.
+        - SettingsSchema: :class:`SettingsSchema` with the same data.
         """
         return SettingsSchema(
             id=dto.id,
@@ -47,13 +47,13 @@ class SettingsRouterMapper(AbstractSettingsRouterMapper):
         schema: SettingsUpdateSchema
     ) -> SettingsUpdateDto:
         """
-        Converts SettingsUpdateSchema object to SettingsUpdateDto object.
+        Converts :class:`SettingsUpdateSchema` to :class:`SettingsUpdateDto`.
 
         Parameters:
-        - schema: SettingsUpdateSchema object.
+        - schema: :class:`SettingsUpdateSchema` with the changed values.
 
         Returns:
-        - SettingsUpdateDto: SettingsUpdateDto object.
+        - SettingsUpdateDto: :class:`SettingsUpdateDto` with the same data.
         """
         return SettingsUpdateDto(
             language=schema.language,

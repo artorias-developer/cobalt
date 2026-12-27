@@ -4,23 +4,25 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from asyncio import Task, Queue, Semaphore, create_task, sleep, wait
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Set
 
 from application.contracts.queues import AbstractQueue
 from application.contracts.loggers import AbstractLogger
 from application.queues.shared import QueueItem
+from application.shared import gather_in_batches
 
 
 class AsyncioQueue(AbstractQueue):
     """
-    Async in-process queue using asyncio.Queue with a semaphore-limited worker pool.
-    Tasks enqueued with a key can be canceled while waiting or running.
+    Async in-process queue using asyncio.Queue with a semaphore-limited worker pool. Tasks enqueued with a key can be
+    canceled while waiting or running.
     """
     _queue: Queue
     _semaphore: Semaphore
     _workers: list[Task]
     _waiting: Dict[str, QueueItem]
     _running: Dict[str, Task]
+    _tasks: Set[Task]
 
     logger: AbstractLogger
     max_workers: int
@@ -34,6 +36,7 @@ class AsyncioQueue(AbstractQueue):
         self.max_workers = max_workers
         self._waiting = {}
         self._running = {}
+        self._tasks = set()
 
     async def initialize(self) -> None:
         """
@@ -67,6 +70,7 @@ class AsyncioQueue(AbstractQueue):
         while True:
             item: QueueItem = await self._queue.get()
 
+            # A newer task can have the same key, then the entry belongs to it.
             if item.task_key is not None and self._waiting.get(item.task_key) is item:
                 del self._waiting[item.task_key]
 
@@ -85,7 +89,7 @@ class AsyncioQueue(AbstractQueue):
         Runs a queue item as a separate task, registered under its key while it runs.
 
         Parameters:
-        - item: QueueItem object.
+        - item: :class:`QueueItem`.
 
         Returns:
         - None.
@@ -98,10 +102,15 @@ class AsyncioQueue(AbstractQueue):
             )
         )
 
+        # The event loop keeps only a weak reference to a task.
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
         if item.task_key is not None:
             self._running[item.task_key] = task
 
         try:
+            # Unlike `await task`, this does not raise when the task is canceled, so the worker goes on.
             await wait({task})
         finally:
             if item.task_key is not None and self._running.get(item.task_key) is task:
@@ -137,8 +146,8 @@ class AsyncioQueue(AbstractQueue):
         **kwargs: Any
     ) -> None:
         """
-        Adds a task to the queue for asynchronous execution.
-        Queue size is unlimited. Tasks are processed concurrently up to max_workers.
+        Adds a task to the queue for asynchronous execution. Queue size is unlimited. Tasks are processed concurrently
+        up to max_workers.
 
         Parameters:
         - function: Async function to execute.
@@ -171,8 +180,8 @@ class AsyncioQueue(AbstractQueue):
         """
         Cancels the task enqueued with the key.
 
-        A waiting task is dropped; a running task is canceled and the call returns after it has
-        finished its cleanup (its `finally` blocks). Does nothing when there is no such task.
+        A waiting task is dropped; a running task is canceled and the call returns after it has finished its cleanup
+        (its `finally` blocks). Does nothing when there is no such task.
 
         Parameters:
         - task_key: Task key.
@@ -192,3 +201,34 @@ class AsyncioQueue(AbstractQueue):
 
         task.cancel()
         await wait({task})
+
+    async def close(self) -> None:
+        """
+        Stops the workers and cancels the running tasks. Returns after the tasks have finished their cleanup (their
+        `finally` blocks); waiting tasks are dropped.
+
+        Parameters:
+        - None.
+
+        Returns:
+        - None.
+        """
+        if not hasattr(self, "_queue"):
+            return
+
+        # Workers first, so they do not take the next waiting task.
+        for worker in self._workers:
+            worker.cancel()
+
+        await gather_in_batches(
+            awaitables=self._workers,
+            return_exceptions=True
+        )
+
+        tasks = set(self._tasks)
+
+        for task in tasks:
+            task.cancel()
+
+        if tasks:
+            await wait(tasks)

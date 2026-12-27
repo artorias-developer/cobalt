@@ -12,13 +12,13 @@ def create_asyncio_queue(
     logger: AbstractLogger
 ) -> AbstractQueue:
     """
-    Creates the Asyncio queue.
+    Creates the Asyncio queue. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - logger: AbstractLogger object.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractQueue: AbstractQueue object.
+    - AbstractQueue: :class:`AsyncioQueue` that is ready to use.
     """
     return AsyncioQueue(
         max_workers=1,

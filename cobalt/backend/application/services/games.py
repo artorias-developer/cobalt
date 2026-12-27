@@ -22,7 +22,7 @@ from application.dtos import (
 
 class GamesService(AbstractGamesService):
     """
-    Games service.
+    Games with a cache in front of the database, see :class:`AbstractGamesService`.
     """
     cache_client: AbstractCacheClient
     games_repository: AbstractGamesRepository
@@ -46,7 +46,7 @@ class GamesService(AbstractGamesService):
         Returns the cache tags of a game (all keys of the game).
 
         Parameters:
-        - game: GameDto object.
+        - game: :class:`GameDto`.
 
         Returns:
         - List[str]: Tag keys.
@@ -66,7 +66,7 @@ class GamesService(AbstractGamesService):
         Drops the cached game, all games pages and the cached servers of the game (with all servers pages).
 
         Parameters:
-        - game_id: Game ID.
+        - game_id: ID of the game.
 
         Returns:
         - None.
@@ -93,15 +93,16 @@ class GamesService(AbstractGamesService):
         dto: GamesGetPageDto
     ) -> GamesPageDto:
         """
-        Gets a page of games.
+        Gets one page of games, from the cache if it is there.
 
         Parameters:
-        - dto: GamesGetPageDto object.
+        - dto: :class:`GamesGetPageDto` with the page, search and sorting.
 
         Returns:
-        - GamesPageDto: GamesPageDto object.
+        - GamesPageDto: :class:`GamesPageDto` with the rows and the total count.
 
         Raises:
+        - ValidationError: If a value is not valid.
         - NotFoundError: If the page is empty.
         """
         cache_entry = await self.cache_client.get_page(
@@ -148,13 +149,13 @@ class GamesService(AbstractGamesService):
         game_id: int
     ) -> GameDto:
         """
-        Gets an existing game by ID.
+        Gets a game by the ID.
 
         Parameters:
-        - game_id: Game ID.
+        - game_id: ID of the game.
 
         Returns:
-        - GameDto: GameDto object.
+        - GameDto: :class:`GameDto` that was found.
 
         Raises:
         - NotFoundError: If the game does not exist.
@@ -198,13 +199,13 @@ class GamesService(AbstractGamesService):
         name: str
     ) -> GameDto:
         """
-        Gets an existing game by name.
+        Gets a game by the name.
 
         Parameters:
         - name: Game name.
 
         Returns:
-        - GameDto: GameDto object.
+        - GameDto: :class:`GameDto` that was found.
 
         Raises:
         - NotFoundError: If the game does not exist.
@@ -248,13 +249,18 @@ class GamesService(AbstractGamesService):
         dto: GameCreateDto
     ) -> GameDto:
         """
-        Creates a new game.
+        Adds a game.
 
         Parameters:
-        - dto: GameCreateDto object.
+        - dto: :class:`GameCreateDto` with the values of the new game.
 
         Returns:
-        - GameDto: GameDto object.
+        - GameDto: :class:`GameDto` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If a game with this name exists.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         mapped_entity = self.games_mapper.create_dto_to_entity(
             dto=dto
@@ -280,14 +286,20 @@ class GamesService(AbstractGamesService):
         dto: GameUpdateDto
     ) -> GameDto:
         """
-        Updates an existing game.
+        Changes a game.
 
         Parameters:
-        - game_id: Game ID.
-        - dto: GameUpdateDto object.
+        - game_id: ID of the game.
+        - dto: :class:`GameUpdateDto` with the changed values.
 
         Returns:
-        - GameDto: GameDto object.
+        - GameDto: :class:`GameDto` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If a game with this name exists.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the game does not exist.
         """
         mapped_entity = self.games_mapper.update_dto_to_entity(
             game_id=game_id,
@@ -314,13 +326,16 @@ class GamesService(AbstractGamesService):
         game_id: int
     ) -> None:
         """
-        Deletes an existing game.
+        Deletes a game.
 
         Parameters:
-        - game_id: Game ID.
+        - game_id: ID of the game.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the game does not exist.
         """
         deleted_entity = await self.games_repository.delete_one(
             game_id=game_id

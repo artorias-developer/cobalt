@@ -8,7 +8,7 @@ from enum import IntEnum
 
 class WebSocketStatusCodesEnum(IntEnum):
     """
-    WebSockets error codes enum.
+    Codes of the WebSocket errors, the last three digits are the HTTP status.
     """
     WS_1011_INTERNAL_SERVER_ERROR = 1011
     WS_4400_BAD_REQUEST = 4400

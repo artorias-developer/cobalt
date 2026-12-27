@@ -11,7 +11,7 @@ from application.managers.connections.shared import Room
 
 class AbstractConnectionsManager(ABC):
     """
-    Abstract class for connections manager.
+    WebSocket connections and the rooms they are in. Implemented by :class:`ConnectionsManager`.
     """
     _connections: Dict[int, Any]
     _rooms: Dict[str, Room]
@@ -23,11 +23,11 @@ class AbstractConnectionsManager(ABC):
         connection: Any
     ) -> None:
         """
-        Registers a new connection.
+        Adds an accepted connection.
 
         Parameters:
         - connection_id: Unique connection ID.
-        - connection: Connection object.
+        - connection: Accepted WebSocket connection.
 
         Returns:
         - None.
@@ -43,7 +43,7 @@ class AbstractConnectionsManager(ABC):
         Unregisters a connection and removes it from all rooms.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -56,10 +56,10 @@ class AbstractConnectionsManager(ABC):
         connection_id: int
     ) -> None:
         """
-        Closes and unregisters a connection.
+        Closes a connection and removes it from all rooms.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -72,11 +72,26 @@ class AbstractConnectionsManager(ABC):
         connection_id: int
     ) -> None:
         """
-        Closes and unregisters a connection with a close code
-        that tells the client to reconnect immediately.
+        Closes and unregisters a connection with a close code that tells the client to reconnect immediately.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+
+        Returns:
+        - None.
+        """
+        ...
+
+    @abstractmethod
+    async def reconnect_user(
+        self,
+        user_id: int
+    ) -> None:
+        """
+        Tells every connection of the user to reconnect, so each one is authenticated again with its session.
+
+        Parameters:
+        - user_id: ID of the user.
 
         Returns:
         - None.
@@ -86,7 +101,7 @@ class AbstractConnectionsManager(ABC):
     @abstractmethod
     async def get_connections(self) -> Dict[int, Any]:
         """
-        Gets all connections.
+        Gets the open connections.
 
         Parameters:
         - None.
@@ -107,7 +122,7 @@ class AbstractConnectionsManager(ABC):
         Cheap enough to be called on hot paths (every streamed batch or job tick).
 
         Parameters:
-        - room_name: Name of the room.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
 
         Returns:
         - bool: True if the room has connections, False otherwise.
@@ -120,7 +135,7 @@ class AbstractConnectionsManager(ABC):
         **filters: Any
     ) -> List[Tuple[str, Room]]:
         """
-        Finds rooms by matching metadata filters.
+        Finds rooms by their metadata, for example all rooms with the metrics of a server.
 
         Parameters:
         - **filters: Key-value pairs to match against room metadata.
@@ -138,11 +153,11 @@ class AbstractConnectionsManager(ABC):
         metadata: Optional[Dict[str, Any]] = None
     ) -> None:
         """
-        Adds connection to a room.
+        Puts a connection into a room. The room is created if it does not exist.
 
         Parameters:
-        - connection_id: Connection ID.
-        - room_name: Name of the room to join.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
         - metadata: Metadata for the room.
 
         Returns:
@@ -157,11 +172,11 @@ class AbstractConnectionsManager(ABC):
         room_name: str
     ) -> None:
         """
-        Removes connection from a room.
+        Takes a connection out of a room. An empty room is deleted.
 
         Parameters:
-        - connection_id: Connection ID.
-        - room_name: Name of the room to leave.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
 
         Returns:
         - None.
@@ -175,10 +190,10 @@ class AbstractConnectionsManager(ABC):
         data: Dict
     ) -> None:
         """
-        Sends data to all connections in a room.
+        Sends data to every connection of a room.
 
         Parameters:
-        - room_name: Name of the room.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
         - data: Data to send.
 
         Returns:
@@ -193,10 +208,10 @@ class AbstractConnectionsManager(ABC):
         data: Dict
     ) -> None:
         """
-        Sends data to specific connection.
+        Sends data to one connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
         - data: Data to send.
 
         Returns:

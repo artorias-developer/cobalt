@@ -63,12 +63,12 @@ def setup_fastapi_http_auth_router(
     auth_mapper: AbstractAuthRouterMapper
 ) -> None:
     """
-    Setups the HTTP auth router.
+    Creates the HTTP auth router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - auth_service: AbstractAuthService object.
-    - auth_mapper: AbstractAuthRouterMapper object.
+    - router: Router the endpoints are added to.
+    - auth_service: :class:`AbstractAuthService`.
+    - auth_mapper: :class:`AbstractAuthRouterMapper` for the conversions.
 
     Returns:
     - None.
@@ -89,13 +89,13 @@ def setup_fastapi_http_attributes_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the HTTP attributes router.
+    Creates the HTTP attributes router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - attributes_service: AbstractAttributesService object.
-    - attributes_mapper: AbstractAttributesRouterMapper object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - attributes_service: :class:`AbstractAttributesService`.
+    - attributes_mapper: :class:`AbstractAttributesRouterMapper` for the conversions.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -117,13 +117,13 @@ def setup_fastapi_http_roles_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the HTTP roles router.
+    Creates the HTTP roles router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - roles_service: AbstractRolesService object.
-    - roles_mapper: AbstractRolesRouterMapper object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - roles_service: :class:`AbstractRolesService`.
+    - roles_mapper: :class:`AbstractRolesRouterMapper` for the conversions.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -145,13 +145,13 @@ def setup_fastapi_http_settings_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the HTTP settings router.
+    Creates the HTTP settings router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - settings_service: AbstractSettingsService object.
-    - settings_mapper: AbstractSettingsRouterMapper object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - settings_service: :class:`AbstractSettingsService`.
+    - settings_mapper: :class:`AbstractSettingsRouterMapper` for the conversions.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -173,13 +173,13 @@ def setup_fastapi_http_users_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the HTTP users router.
+    Creates the HTTP users router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - users_service: AbstractUsersService object.
-    - users_mapper: AbstractUsersRouterMapper object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - users_service: :class:`AbstractUsersService`.
+    - users_mapper: :class:`AbstractUsersRouterMapper` for the conversions.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -201,13 +201,13 @@ def setup_fastapi_http_logs_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the HTTP logs router.
+    Creates the HTTP logs router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - logs_service: AbstractLogsService object.
-    - logs_mapper: AbstractLogsRouterMapper object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - logs_service: :class:`AbstractLogsService`.
+    - logs_mapper: :class:`AbstractLogsRouterMapper` for the conversions.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -229,13 +229,13 @@ def setup_fastapi_http_metrics_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the HTTP metrics router.
+    Creates the HTTP metrics router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - metrics_service: AbstractMetricsService object.
-    - metrics_mapper: AbstractMetricsRouterMapper object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - metrics_service: :class:`AbstractMetricsService`.
+    - metrics_mapper: :class:`AbstractMetricsRouterMapper` for the conversions.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -257,13 +257,13 @@ def setup_fastapi_http_servers_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the HTTP servers router.
+    Creates the HTTP servers router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - servers_service: AbstractServersService object.
-    - servers_mapper: AbstractServersRouterMapper object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - servers_service: :class:`AbstractServersService`.
+    - servers_mapper: :class:`AbstractServersRouterMapper` for the conversions.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -285,13 +285,13 @@ def setup_fastapi_http_games_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the HTTP games router.
+    Creates the HTTP games router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - games_service: AbstractGamesService object.
-    - games_mapper: AbstractGamesRouterMapper object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - games_service: :class:`AbstractGamesService`.
+    - games_mapper: :class:`AbstractGamesRouterMapper` for the conversions.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -313,13 +313,13 @@ def setup_fastapi_http_files_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the HTTP files router.
+    Creates the HTTP files router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - files_service: AbstractFilesService object.
-    - files_mapper: AbstractFilesRouterMapper object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - files_service: :class:`AbstractFilesService`.
+    - files_mapper: :class:`AbstractFilesRouterMapper` for the conversions.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -340,12 +340,12 @@ def setup_fastapi_ws_events_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the WebSocket events router.
+    Creates the WebSocket events router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - events_manager: AbstractEventsManager object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - events_manager: :class:`AbstractEventsManager`.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -366,13 +366,13 @@ def setup_fastapi_ws_logs_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the WebSocket logs router.
+    Creates the WebSocket logs router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - events_manager: AbstractEventsManager object.
-    - logs_service: AbstractLogsService object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - events_manager: :class:`AbstractEventsManager`.
+    - logs_service: :class:`AbstractLogsService`.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -394,13 +394,13 @@ def setup_fastapi_ws_metrics_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the WebSocket metrics router.
+    Creates the WebSocket metrics router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - events_manager: AbstractEventsManager object.
-    - metrics_service: AbstractMetricsService object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - events_manager: :class:`AbstractEventsManager`.
+    - metrics_service: :class:`AbstractMetricsService`.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -422,13 +422,13 @@ def setup_fastapi_ws_servers_router(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the WebSocket servers router.
+    Creates the WebSocket servers router and adds its routes to the application.
 
     Parameters:
-    - router: APIRouter object.
-    - events_manager: AbstractEventsManager object.
-    - servers_service: AbstractServersService object.
-    - auth_service: AbstractAuthService object.
+    - router: Router the endpoints are added to.
+    - events_manager: :class:`AbstractEventsManager`.
+    - servers_service: :class:`AbstractServersService`.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -450,16 +450,16 @@ def setup_fastapi_routers(
     services: ServicesContainer
 ) -> APIRouter:
     """
-    Setups the application routers.
+    Adds all routers.
 
     Parameters:
-    - router: APIRouter object.
-    - managers: ManagersContainer object.
-    - mappers: MappersContainer object.
-    - services: ServicesContainer object.
+    - router: Router the endpoints are added to.
+    - managers: Managers of the application.
+    - mappers: Mappers of the application.
+    - services: Services of the application.
 
     Returns:
-    - APIRouter: APIRouter object.
+    - APIRouter: APIRouter that is ready to use.
     """
     setup_fastapi_http_auth_router(
         router=router,

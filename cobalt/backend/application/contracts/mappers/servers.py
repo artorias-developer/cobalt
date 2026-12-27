@@ -20,14 +20,13 @@ from application.dtos import (
     ServersGetPageDto,
     ServerCreateDto,
     ServerUpdateDto,
-    ServerUpgradeDto,
     ServerStatusDto
 )
 
 
 class AbstractServersServiceMapper(ABC):
     """
-    Abstract mapper for servers service.
+    Converts the servers between entities and DTOs. Implemented by :class:`ServersServiceMapper`.
     """
 
     @abstractmethod
@@ -36,13 +35,13 @@ class AbstractServersServiceMapper(ABC):
         entity: ServerEntity
     ) -> ServerDto:
         """
-        Converts ServerEntity object to ServerDto object.
+        Converts :class:`ServerEntity` to :class:`ServerDto`.
 
         Parameters:
-        - entity: ServerEntity object.
+        - entity: :class:`ServerEntity`.
 
         Returns:
-        - ServerDto: ServerDto object.
+        - ServerDto: :class:`ServerDto` with the same data.
         """
         ...
 
@@ -52,13 +51,13 @@ class AbstractServersServiceMapper(ABC):
         entities: List[ServerEntity]
     ) -> List[ServerDto]:
         """
-        Converts ServerEntity objects to ServerDto objects.
+        Converts every :class:`ServerEntity` to :class:`ServerDto`.
 
         Parameters:
-        - entities: List of ServerEntity objects.
+        - entities: :class:`ServerEntity` objects.
 
         Returns:
-        - List: List of ServerDto objects.
+        - List: :class:`ServerDto` objects.
         """
         ...
 
@@ -68,13 +67,13 @@ class AbstractServersServiceMapper(ABC):
         entity: ServersPageEntity
     ) -> ServersPageDto:
         """
-        Converts ServersPageEntity object to ServersPageDto object.
+        Converts :class:`ServersPageEntity` to :class:`ServersPageDto`.
 
         Parameters:
-        - entity: ServersPageEntity object.
+        - entity: :class:`ServersPageEntity`.
 
         Returns:
-        - ServersPageDto: ServersPageDto object.
+        - ServersPageDto: :class:`ServersPageDto` with the same data.
         """
         ...
 
@@ -84,13 +83,13 @@ class AbstractServersServiceMapper(ABC):
         dataclass: ContainerStatus
     ) -> ServerStatusDto:
         """
-        Converts ContainerStatus object to ServerStatusDto object.
+        Converts :class:`ContainerStatus` to :class:`ServerStatusDto`.
 
         Parameters:
-        - dataclass: ContainerStatus object.
+        - dataclass: :class:`ContainerStatus`.
 
         Returns:
-        - ServerStatusDto: ServerStatusDto object.
+        - ServerStatusDto: :class:`ServerStatusDto` with the same data.
         """
         ...
 
@@ -100,13 +99,16 @@ class AbstractServersServiceMapper(ABC):
         dto: ServersGetPageDto
     ) -> ServersGetPageEntity:
         """
-        Converts ServersGetPageDto object to ServersGetPageEntity object.
+        Converts :class:`ServersGetPageDto` to :class:`ServersGetPageEntity`.
 
         Parameters:
-        - dto: ServersGetPageDto object.
+        - dto: :class:`ServersGetPageDto` with the page, search and sorting.
 
         Returns:
-        - ServersGetPageEntity: ServersGetPageEntity object.
+        - ServersGetPageEntity: :class:`ServersGetPageEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...
 
@@ -116,13 +118,16 @@ class AbstractServersServiceMapper(ABC):
         dto: ServerCreateDto
     ) -> ServerCreateEntity:
         """
-        Converts ServerCreateDto object to ServerCreateEntity object.
+        Converts :class:`ServerCreateDto` to :class:`ServerCreateEntity`.
 
         Parameters:
-        - dto: ServerCreateDto object.
+        - dto: :class:`ServerCreateDto` with the values of the new server.
 
         Returns:
-        - ServerCreateEntity: ServerCreateEntity object.
+        - ServerCreateEntity: :class:`ServerCreateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...
 
@@ -133,31 +138,16 @@ class AbstractServersServiceMapper(ABC):
         dto: ServerUpdateDto
     ) -> ServerUpdateEntity:
         """
-        Converts ServerUpdateDto object to ServerUpdateEntity object.
+        Converts :class:`ServerUpdateDto` to :class:`ServerUpdateEntity`.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: ServerUpdateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`ServerUpdateDto` with the changed values.
 
         Returns:
-        - ServerUpdateEntity: ServerUpdateEntity object.
-        """
-        ...
+        - ServerUpdateEntity: :class:`ServerUpdateEntity` with the same data.
 
-    @abstractmethod
-    def upgrade_dto_to_update_entity(
-        self,
-        server_id: int,
-        dto: ServerUpgradeDto
-    ) -> ServerUpdateEntity:
-        """
-        Converts ServerUpgradeDto object to ServerUpdateEntity object.
-
-        Parameters:
-        - server_id: Server ID.
-        - dto: ServerUpdateDto object.
-
-        Returns:
-        - ServerUpdateEntity: ServerUpdateEntity object.
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...

@@ -12,7 +12,7 @@ from application.dtos import LogDto
 
 class AbstractLogsServiceMapper(ABC):
     """
-    Abstract mapper for logs service.
+    Converts the logs between entities and DTOs. Implemented by :class:`LogsServiceMapper`.
     """
 
     @abstractmethod
@@ -21,13 +21,13 @@ class AbstractLogsServiceMapper(ABC):
         dataclass: ContainerLog
     ) -> LogDto:
         """
-        Converts ContainerLog object to LogDto object.
+        Converts :class:`ContainerLog` to :class:`LogDto`.
 
         Parameters:
-        - dataclass: ContainerLog object.
+        - dataclass: :class:`ContainerLog`.
 
         Returns:
-        - LogDto: LogDto object.
+        - LogDto: :class:`LogDto` with the same data.
         """
         ...
 
@@ -37,12 +37,12 @@ class AbstractLogsServiceMapper(ABC):
         dataclasses: List[ContainerLog]
     ) -> List[LogDto]:
         """
-        Converts ContainerLog objects to LogDto objects.
+        Converts every :class:`ContainerLog` to :class:`LogDto`.
 
         Parameters:
-        - dataclasses: List of ContainerLog objects.
+        - dataclasses: :class:`ContainerLog` objects.
 
         Returns:
-        - List: List of LogDto objects.
+        - List: :class:`LogDto` objects.
         """
         ...

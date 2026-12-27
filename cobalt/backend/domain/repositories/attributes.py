@@ -18,7 +18,8 @@ from domain.entities import (
 
 class AbstractAttributesRepository(ABC):
     """
-    Abstract attributes repository.
+    Storage of the attributes. The services depend on it and not on a database. Implemented by
+    :class:`AttributesRepository`.
     """
 
     @abstractmethod
@@ -29,15 +30,15 @@ class AbstractAttributesRepository(ABC):
         session: Optional[Any] = None
     ) -> AttributesPageEntity:
         """
-        Gets a paginated list of attributes.
+        Gets one page of attributes.
 
         Parameters:
-        - server_id: Server ID.
-        - entity: AttributesGetPageEntity object.
-        - session: Session object.
+        - server_id: ID of the server.
+        - entity: :class:`AttributesGetPageEntity` with the page, search and sorting.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - AttributesPageEntity: AttributesPageEntity object.
+        - AttributesPageEntity: :class:`AttributesPageEntity` with the rows and the total count.
         """
         ...
 
@@ -49,15 +50,15 @@ class AbstractAttributesRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[AttributeEntity]:
         """
-        Gets an existing attribute by ID.
+        Gets an attribute by the ID.
 
         Parameters:
-        - attribute_id: Attribute ID.
+        - attribute_id: ID of the attribute.
         - server_id: Server Attribute ID.
-        - session: Session object.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - AttributeEntity: AttributeEntity object.
+        - AttributeEntity: :class:`AttributeEntity` that was found, or None if it does not exist.
         """
         ...
 
@@ -69,15 +70,20 @@ class AbstractAttributesRepository(ABC):
         session: Optional[Any] = None
     ) -> AttributeEntity:
         """
-        Creates the new attributes.
+        Creates several attributes at once: all of them, or none.
 
         Parameters:
-        - server_id: Server ID.
-        - entity: AttributeCreateEntity object.
-        - session: Session object.
+        - server_id: ID of the server.
+        - entity: :class:`AttributeCreateEntity` with the values of the new attribute.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - AttributeEntity: AttributeEntity object.
+        - AttributeEntity: :class:`AttributeEntity` that was created.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -89,15 +95,20 @@ class AbstractAttributesRepository(ABC):
         session: Optional[Any] = None
     ) -> List[AttributeEntity]:
         """
-        Creates the new attributes.
+        Creates several attributes at once: all of them, or none.
 
         Parameters:
-        - server_id: Server ID.
-        - entities: Batch of AttributeCreateEntity objects.
-        - session: Session object.
+        - server_id: ID of the server.
+        - entities: :class:`AttributeCreateEntity` objects.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of AttributeEntity objects.
+        - List: :class:`AttributeEntity` objects.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -112,12 +123,16 @@ class AbstractAttributesRepository(ABC):
         Updates an existing entity.
 
         Parameters:
-        - server_id: Server ID.
-        - entity: AttributeUpdateEntity object.
-        - session: Session object.
+        - server_id: ID of the server.
+        - entity: :class:`AttributeUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - AttributeEntity: AttributeEntity object.
+        - AttributeEntity: :class:`AttributeEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -129,15 +144,19 @@ class AbstractAttributesRepository(ABC):
         session: Optional[Any] = None
     ) -> List[AttributeEntity]:
         """
-        Updates an existing attributes.
+        Changes several attributes in one transaction.
 
         Parameters:
-        - server_id: Server ID.
-        - entities: Batch of AttributeUpdateEntity objects.
-        - session: Session object.
+        - server_id: ID of the server.
+        - entities: :class:`AttributeUpdateEntity` objects.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of AttributeEntity objects.
+        - List: :class:`AttributeEntity` objects.
+
+        Raises:
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -149,15 +168,15 @@ class AbstractAttributesRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[AttributeEntity]:
         """
-        Deletes an existing attributes.
+        Deletes an attribute.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_id: Attribute ID.
-        - session: Session object.
+        - server_id: ID of the server.
+        - attribute_id: ID of the attribute.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - AttributeEntity: AttributeEntity object.
+        - AttributeEntity: :class:`AttributeEntity` that was deleted, or None if it does not exist.
         """
         ...
 
@@ -169,14 +188,14 @@ class AbstractAttributesRepository(ABC):
         session: Optional[Any] = None
     ) -> List[AttributeEntity]:
         """
-        Deletes an existing attributes.
+        Deletes several attributes in one transaction.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_ids: Batch of attribute IDs.
-        - session: Session object.
+        - server_id: ID of the server.
+        - attribute_ids: IDs of the attributes.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of AttributeEntity objects.
+        - List: :class:`AttributeEntity` objects.
         """
         ...

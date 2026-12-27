@@ -23,7 +23,8 @@ if TYPE_CHECKING:
 
 class AbstractGameModule(ABC):
     """
-    Abstract game module.
+    Game of the dashboard with its loaders. A new game is added by a class like this one, the rest of the application
+    finds it by the name.
     """
     UPDATE_THRESHOLD_HOURS: int = 12
     loaders: Dict[str, AbstractLoader]
@@ -53,13 +54,13 @@ class AbstractGameModule(ABC):
 
     async def _create_game(self) -> GameDto:
         """
-        Creates a new game.
+        Adds a game.
 
         Parameters:
         - None.
 
         Returns:
-        - GamesCreateDto: GamesCreateDto object.
+        - GameDto: :class:`GameDto`.
         """
         create_dto = GameCreateDto(
             name=self.name
@@ -79,7 +80,7 @@ class AbstractGameModule(ABC):
         Checks if loader should be updated based on last update time.
 
         Parameters:
-        - existing_loader: LoaderDto object.
+        - existing_loader: :class:`LoaderDto`.
 
         Returns:
         - bool: True if loader should be updated, False otherwise.
@@ -97,13 +98,13 @@ class AbstractGameModule(ABC):
         loader: AbstractLoader
     ) -> LoaderDto:
         """
-        Creates a new loader.
+        Creates a loader.
 
         Parameters:
-        - loader: Loader instance.
+        - loader: :class:`AbstractLoader` of the game module.
 
         Returns:
-        - LoaderDto: LoaderDto object.
+        - LoaderDto: :class:`LoaderDto`.
         """
         versions = await loader.get_versions()
 
@@ -125,11 +126,12 @@ class AbstractGameModule(ABC):
         existing_loader: LoaderDto
     ) -> None:
         """
-        Updates an existing loader if update threshold is met.
+        Updates an existing loader if update threshold is met. New versions are added before the known ones, which stay
+        available even if the source no longer lists them or could not be reached. Unsupported versions are removed.
 
         Parameters:
-        - loader: Loader instance.
-        - existing_loader: LoaderDto object.
+        - loader: :class:`AbstractLoader` of the game module.
+        - existing_loader: :class:`LoaderDto`.
 
         Returns:
         - None.
@@ -139,8 +141,14 @@ class AbstractGameModule(ABC):
 
         versions = await loader.get_versions()
 
-        if len(existing_loader.versions) > len(versions):
-            versions = existing_loader.versions
+        kept_versions = [
+            version
+            for version in existing_loader.versions
+            if version not in loader.get_unsupported_versions()
+        ]
+
+        if not set(kept_versions) <= set(versions):
+            versions = [version for version in versions if version not in kept_versions] + kept_versions
 
         request_dto = LoaderUpdateDto(
             id=existing_loader.id,
@@ -178,7 +186,7 @@ class AbstractGameModule(ABC):
 
     async def setup_game(self) -> None:
         """
-        Setups game module game.
+        Finds the game in the database, or adds it on the first start.
 
         Parameters:
         - None.
@@ -197,7 +205,8 @@ class AbstractGameModule(ABC):
 
     async def setup_loaders(self) -> None:
         """
-        Setups game module loaders.
+        Sets up game module loaders. A loader that already exists is registered with its stored versions even if
+        updating them fails, so its servers stay manageable.
 
         Parameters:
         - None.
@@ -213,11 +222,6 @@ class AbstractGameModule(ABC):
                     game_id=self.game_id,
                     name=loader.name
                 )
-
-                await self._update_loader(
-                    loader=loader,
-                    existing_loader=game_loader
-                )
             except NotFoundError:
                 game_loader = await self._create_loader(
                     loader=loader
@@ -226,31 +230,28 @@ class AbstractGameModule(ABC):
                 self.container.logger.exception(f'Error while setup loader "{loader.name}" for "{self.name}":')
 
                 continue
+            else:
+                try:
+                    await self._update_loader(
+                        loader=loader,
+                        existing_loader=game_loader
+                    )
+                except Exception:
+                    self.container.logger.exception(
+                        f'Error while updating loader "{loader.name}" for "{self.name}":'
+                    )
 
             self.loaders[game_loader.name] = loader
-
-    async def setup(self) -> None:
-        """
-        Setups game module.
-
-        Parameters:
-        - None.
-
-        Returns:
-        - None.
-        """
-        await self.setup_game()
-        await self.setup_loaders()
 
     @abstractmethod
     def get_loaders(self) -> List:
         """
-        Gets list of loaders for the game module.
+        Creates the loaders of the game. :meth:`AbstractGameModule.setup_loaders` registers them.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of loader instances.
+        - List: Loaders of the game.
         """
         ...

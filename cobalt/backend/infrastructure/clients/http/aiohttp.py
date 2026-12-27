@@ -13,7 +13,7 @@ from application.contracts.loggers import AbstractLogger
 
 class AiohttpClient(AbstractHttpClient):
     """
-    Aiohttp HTTP client.
+    HTTP client built on aiohttp.
     """
     _session: Optional[ClientSession]
 
@@ -32,8 +32,8 @@ class AiohttpClient(AbstractHttpClient):
 
     def _get_session(self) -> ClientSession:
         """
-        Lazily create and return the underlying aiohttp session. ClientSession must be created inside
-        a running event loop, so it is instantiated on first use rather than in __init__.
+        Lazily create and return the underlying aiohttp session. ClientSession must be created inside a running event
+        loop, so it is instantiated on first use rather than in __init__.
 
         Parameters:
         - None.
@@ -48,8 +48,8 @@ class AiohttpClient(AbstractHttpClient):
 
     async def initialize(self) -> None:
         """
-        Open the underlying session and prepare the client for use. Should be called on application startup
-        if the client isn't used as an async context manager.
+        Open the underlying session and prepare the client for use. Should be called on application startup if the
+        client isn't used as an async context manager.
 
         Parameters:
         - None.
@@ -61,8 +61,8 @@ class AiohttpClient(AbstractHttpClient):
 
     async def close(self) -> None:
         """
-        Close the underlying session and free its connections. Should be called on application shutdown
-        if the client wasn't used as an async context manager.
+        Close the underlying session and free its connections. Should be called on application shutdown if the client
+        wasn't used as an async context manager.
 
         Parameters:
         - None.
@@ -88,8 +88,8 @@ class AiohttpClient(AbstractHttpClient):
 
     async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
         """
-        Exit the async context manager. Closes the underlying session regardless of whether an
-        exception occurred inside the `with` block.
+        Exit the async context manager. Closes the underlying session regardless of whether an exception occurred inside
+        the `with` block.
 
         Parameters:
         - exc_type: Exception type, if any.
@@ -113,7 +113,7 @@ class AiohttpClient(AbstractHttpClient):
         timeout: Optional[float] = None
     ) -> Optional[Union[Dict, str]]:
         """
-        Universal HTTP request.
+        Performs a request of any method. All other calls of the client are built on it.
 
         Parameters:
         - url: Request URL.

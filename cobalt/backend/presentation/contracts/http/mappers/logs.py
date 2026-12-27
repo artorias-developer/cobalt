@@ -11,7 +11,7 @@ from application.dtos import LogDto
 
 class AbstractLogsRouterMapper(ABC):
     """
-    Abstract mapper for logs router.
+    Converts the logs between DTOs and schemas of the API. Implemented by :class:`LogsRouterMapper`.
     """
 
     @abstractmethod
@@ -20,13 +20,13 @@ class AbstractLogsRouterMapper(ABC):
         dto: LogDto
     ) -> Any:
         """
-        Converts LogDto object to schema object.
+        Converts :class:`LogDto` to a schema of the response.
 
         Parameters:
-        - dto: LogDto object.
+        - dto: :class:`LogDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -36,12 +36,12 @@ class AbstractLogsRouterMapper(ABC):
         dtos: List[LogDto]
     ) -> List[Any]:
         """
-        Converts LogDto objects to schema objects.
+        Converts several :class:`LogDto` to schemas of the response.
 
         Parameters:
-        - dtos: List of LogDto objects.
+        - dtos: :class:`LogDto` objects.
 
         Returns:
-        - List: List of any schema objects.
+        - List: Schemas of the response.
         """
         ...

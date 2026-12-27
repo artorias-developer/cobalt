@@ -4,7 +4,7 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from datetime import datetime
-from typing import Dict, Tuple, List, Optional
+from typing import Any, ClassVar, Dict, List, Optional, Tuple
 
 from domain.entities import ServerEntity
 from domain.enums import ServerStateEnum
@@ -14,7 +14,6 @@ from domain.exceptions import (
     ValidationError
 )
 from domain.repositories import AbstractServersRepository
-from application.contracts.loggers import AbstractLogger
 from application.contracts.queues import AbstractQueue
 from application.contracts.clients import AbstractCacheClient
 from application.contracts.managers import AbstractConnectionsManager
@@ -32,6 +31,7 @@ from application.contracts.games import (
 from application.clients.caches.shared import CacheConstants
 from application.clients.containers.shared import ContainerConstants
 from application.managers.connections.shared import RoomsConstants
+from application.managers.events.shared import ServerEventEnum
 from application.queues.shared import QueueConstants
 from application.dtos import (
     ServerDto,
@@ -48,8 +48,22 @@ from domain.value_objects import ServerCommand, Batch
 
 class ServersService(AbstractServersService):
     """
-    Servers service.
+    Game servers with their containers, see :class:`AbstractServersService`.
     """
+    _DELETABLE_STATES: ClassVar[Tuple[ServerStateEnum, ...]] = (
+        ServerStateEnum.INSTALLED,
+        ServerStateEnum.INSTALL_FAILED,
+        ServerStateEnum.INSTALL_CANCELED,
+        ServerStateEnum.UPGRADE_FAILED,
+        ServerStateEnum.UPGRADE_CANCELED,
+        ServerStateEnum.DELETE_FAILED
+    )
+    _CONTROLLABLE_STATES: ClassVar[Tuple[ServerStateEnum, ...]] = (
+        ServerStateEnum.INSTALLED,
+        ServerStateEnum.UPGRADE_FAILED,
+        ServerStateEnum.UPGRADE_CANCELED
+    )
+
     cache_client: AbstractCacheClient
     connections_manager: AbstractConnectionsManager
     servers_repository: AbstractServersRepository
@@ -58,7 +72,7 @@ class ServersService(AbstractServersService):
     loaders_service: AbstractLoadersService
     transactions_manager: AbstractTransactionsManager
     queue: AbstractQueue
-    logger: AbstractLogger
+    deletion_queue: AbstractQueue
     game_modules: Dict[str, AbstractGameModule]
 
     def __init__(
@@ -71,7 +85,7 @@ class ServersService(AbstractServersService):
         loaders_service: AbstractLoadersService,
         transactions_manager: AbstractTransactionsManager,
         queue: AbstractQueue,
-        logger: AbstractLogger,
+        deletion_queue: AbstractQueue,
         game_modules: Dict[str, AbstractGameModule]
     ):
         self.cache_client = cache_client
@@ -82,7 +96,7 @@ class ServersService(AbstractServersService):
         self.loaders_service = loaders_service
         self.transactions_manager = transactions_manager
         self.queue = queue
-        self.logger = logger
+        self.deletion_queue = deletion_queue
         self.game_modules = game_modules
 
     def _get_server_data(
@@ -93,10 +107,10 @@ class ServersService(AbstractServersService):
         Gets a server game module and loader.
 
         Parameters:
-        - server: ServerEntity object.
+        - server: Server with its game and loader.
 
         Returns:
-        - Tuple: AbstractGameModule and AbstractLoader objects.
+        - Tuple: :class:`AbstractGameModule` and :class:`AbstractLoader` objects.
 
         Raises:
         - NotFoundError: If the game module or the loader is not enabled.
@@ -119,7 +133,7 @@ class ServersService(AbstractServersService):
         - loader_name: Loader name.
 
         Returns:
-        - Tuple: AbstractGameModule and AbstractLoader objects.
+        - Tuple: :class:`AbstractGameModule` and :class:`AbstractLoader` objects.
 
         Raises:
         - NotFoundError: If the game module or the loader is not enabled.
@@ -144,15 +158,18 @@ class ServersService(AbstractServersService):
         """
         Gets the download link of a loader version.
 
-        Called before any database transaction is opened: it is a network request and must not
-        hold a pooled connection while it waits.
+        Called before any database transaction is opened: it is a network request and must not hold a pooled connection
+        while it waits.
 
         Parameters:
-        - loader: AbstractLoader object.
+        - loader: :class:`AbstractLoader`.
         - version: Loader version.
 
         Returns:
         - Optional[str]: Download link, or None if the loader does not provide one.
+
+        Raises:
+        - UnexpectedError: If the source of the game files cannot be reached.
         """
         try:
             return await loader.get_download_link(
@@ -169,10 +186,13 @@ class ServersService(AbstractServersService):
         Gets a server game module.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - AbstractGameModule: AbstractGameModule object.
+        - AbstractGameModule: :class:`AbstractGameModule`.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
         """
         server = await self.get_one_by_id(
             server_id=server_id
@@ -188,6 +208,43 @@ class ServersService(AbstractServersService):
 
         return game_module
 
+    async def _get_controllable_server_module(
+        self,
+        server_id: int
+    ) -> AbstractGameModule:
+        """
+        Gets a server game module if the server may be started, stopped and receive commands now.
+
+        Parameters:
+        - server_id: ID of the server.
+
+        Returns:
+        - AbstractGameModule: :class:`AbstractGameModule`.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is not installed or is being installed, upgraded or deleted.
+        """
+        server = await self.get_one_by_id(
+            server_id=server_id
+        )
+
+        if server.state in (ServerStateEnum.PENDING, ServerStateEnum.INSTALLATION):
+            raise ConflictError("Server {server_id} is still being installed", server_id=server_id)
+
+        if server.state == ServerStateEnum.UPGRADING:
+            raise ConflictError("Server {server_id} is still being upgraded", server_id=server_id)
+
+        if server.state in (ServerStateEnum.DELETING, ServerStateEnum.DELETE_FAILED):
+            raise ConflictError("Server {server_id} is being deleted", server_id=server_id)
+
+        if server.state not in self._CONTROLLABLE_STATES:
+            raise ConflictError("Server {server_id} is not installed", server_id=server_id)
+
+        return await self._get_server_module(
+            server_id=server_id
+        )
+
     def _get_server_tags(
         self,
         server: ServerDto
@@ -196,7 +253,7 @@ class ServersService(AbstractServersService):
         Returns the cache tags of a server: its game's (the server embeds its game and loader).
 
         Parameters:
-        - server: ServerDto object.
+        - server: :class:`ServerDto`.
 
         Returns:
         - List[str]: Tag keys.
@@ -218,7 +275,7 @@ class ServersService(AbstractServersService):
         attributes page of these servers (when the servers are deleted).
 
         Parameters:
-        - server_ids: Server IDs.
+        - server_ids: IDs of the servers.
         - with_attributes: Whether to drop the servers' attributes too.
 
         Returns:
@@ -260,15 +317,16 @@ class ServersService(AbstractServersService):
         dto: ServersGetPageDto
     ) -> ServersPageDto:
         """
-        Gets a page of servers.
+        Gets one page of servers, from the cache if it is there.
 
         Parameters:
-        - dto: ServersGetPageDto object.
+        - dto: :class:`ServersGetPageDto` with the page, search and sorting.
 
         Returns:
-        - ServersPageDto: ServersPageDto object.
+        - ServersPageDto: :class:`ServersPageDto` with the rows and the total count.
 
         Raises:
+        - ValidationError: If a value is not valid.
         - NotFoundError: If the page is empty.
         """
         cache_entry = await self.cache_client.get_page(
@@ -315,13 +373,13 @@ class ServersService(AbstractServersService):
         server_id: int
     ) -> ServerDto:
         """
-        Gets an existing server by ID.
+        Gets a server by the ID.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - ServerDto: ServerDto object.
+        - ServerDto: :class:`ServerDto` that was found.
 
         Raises:
         - NotFoundError: If the server does not exist.
@@ -365,13 +423,21 @@ class ServersService(AbstractServersService):
         dto: ServerCreateDto
     ) -> ServerDto:
         """
-        Creates a new server.
+        Creates a server and puts its installation into the queue.
 
         Parameters:
-        - dto: ServerCreateDto object.
+        - dto: :class:`ServerCreateDto` with the values of the new server.
 
         Returns:
-        - ServerDto: ServerDto object.
+        - ServerDto: :class:`ServerDto` that was created.
+
+        Raises:
+        - NotFoundError: If the game does not have this loader, if the loader does not have this version, or if the game
+          or the loader does not exist or is not enabled.
+        - UnexpectedError: If the source of the game files cannot be reached, or if the database rejects the data for an
+          unknown reason.
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another server.
         """
         received_entity = await self.loaders_service.get_one_by_id(
             game_id=dto.game_id,
@@ -433,12 +499,25 @@ class ServersService(AbstractServersService):
         """
         Upgrades an existing server.
 
+        Only the state is changed here: the new version is written by the upgrade task after it succeeds, so a failed or
+        canceled upgrade keeps the old one.
+
         Parameters:
-        - server_id: Server ID.
-        - dto: ServerUpgradeDto object.
+        - server_id: ID of the server.
+        - dto: :class:`ServerUpgradeDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, if the game or the loader does not exist or is not enabled, or if
+          the loader does not have this version.
+        - ConflictError: If the server is still being installed, if the server is already being upgraded, if the server
+          is being deleted, if the game does not support upgrades, if the server already has this version, or if the
+          version is not newer than the installed one.
+        - UnexpectedError: If the source of the game files cannot be reached, or if the database rejects the data for an
+          unknown reason.
+        - ValidationError: If a value is not valid.
         """
         received_entity = await self.get_one_by_id(
             server_id=server_id
@@ -449,6 +528,17 @@ class ServersService(AbstractServersService):
 
         if received_entity.state == ServerStateEnum.UPGRADING:
             raise ConflictError("Server {server_id} is already being upgraded", server_id=server_id)
+
+        if received_entity.state in (ServerStateEnum.DELETING, ServerStateEnum.DELETE_FAILED):
+            raise ConflictError("Server {server_id} is being deleted", server_id=server_id)
+
+        game_module, loader = self._get_game_loader(
+            game_name=received_entity.game.name,
+            loader_name=received_entity.loader.name
+        )
+
+        if not loader.servers_service.is_upgrade_supported:
+            raise ConflictError('Upgrade is not supported for "{name}" servers', name=received_entity.loader.name)
 
         available_versions = received_entity.loader.versions
 
@@ -476,19 +566,16 @@ class ServersService(AbstractServersService):
                     current_version=received_entity.version
                 )
 
-        game_module, loader = self._get_game_loader(
-            game_name=received_entity.game.name,
-            loader_name=received_entity.loader.name
-        )
-
         download_link = await self._get_download_link(
             loader=loader,
             version=dto.version
         )
 
-        mapped_entity = self.servers_mapper.upgrade_dto_to_update_entity(
+        mapped_entity = self.servers_mapper.update_dto_to_entity(
             server_id=server_id,
-            dto=dto
+            dto=ServerUpdateDto(
+                state=ServerStateEnum.UPGRADING
+            )
         )
 
         async with self.transactions_manager as transaction:
@@ -496,6 +583,9 @@ class ServersService(AbstractServersService):
                 entity=mapped_entity,
                 session=transaction.session
             )
+
+        if not updated_entity:
+            raise NotFoundError("Server {server_id} not found", server_id=server_id)
 
         await self._invalidate_servers(
             server_ids=[server_id]
@@ -507,7 +597,7 @@ class ServersService(AbstractServersService):
                 server_id=updated_entity.id
             ),
             server_id=updated_entity.id,
-            version=updated_entity.version.value,
+            version=dto.version,
             download_link=download_link
         )
 
@@ -517,14 +607,20 @@ class ServersService(AbstractServersService):
         dto: ServerUpdateDto
     ) -> ServerDto:
         """
-        Updates an existing server.
+        Changes a server.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: ServerUpdateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`ServerUpdateDto` with the changed values.
 
         Returns:
-        - ServerDto: ServerDto object.
+        - ServerDto: :class:`ServerDto` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another server.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server does not exist.
         """
         mapped_entity = self.servers_mapper.update_dto_to_entity(
             server_id=server_id,
@@ -553,8 +649,8 @@ class ServersService(AbstractServersService):
         """
         Marks servers stuck in installation or upgrade as failed.
 
-        Installation states become INSTALL_FAILED and UPGRADING becomes UPGRADE_FAILED, each with one
-        statement; only the changed servers are dropped from the cache.
+        Installation states become INSTALL_FAILED and UPGRADING becomes UPGRADE_FAILED, each with one statement; only
+        the changed servers are dropped from the cache.
 
         Parameters:
         - updated_before: Only servers last updated before this moment (all when None).
@@ -591,18 +687,185 @@ class ServersService(AbstractServersService):
 
         return server_ids
 
+    async def _send_server_state(
+        self,
+        server_id: int,
+        data: Dict[str, Any]
+    ) -> None:
+        """
+        Sends a change of the server to all subscribers of the servers states.
+
+        Parameters:
+        - server_id: ID of the server.
+        - data: Changed fields.
+
+        Returns:
+        - None.
+        """
+        await self.connections_manager.send_to_room(
+            room_name=RoomsConstants.SERVERS_STATES_KEY,
+            data={
+                "type": "message",
+                "event": ServerEventEnum.SERVER_STATE,
+                "data": {
+                    "server_id": server_id,
+                    **data
+                }
+            }
+        )
+
+    async def _start_deletion(
+        self,
+        servers: List[ServerEntity]
+    ) -> None:
+        """
+        Marks the servers as being deleted and enqueues their cleanup.
+
+        The rows stay in the database until the containers and files are removed, so a deletion interrupted by a restart
+        is continued by :meth:`resume_deletions`.
+
+        Parameters:
+        - servers: :class:`ServerEntity` objects.
+
+        Returns:
+        - None.
+
+        Raises:
+        - NotFoundError: If the game module or the loader of a server is not enabled.
+        - ConflictError: If the state of a server has changed in the meantime.
+        """
+        for server in servers:
+            self._get_server_data(
+                server=server
+            )
+
+        server_ids = [server.id for server in servers]
+
+        async with self.transactions_manager as transaction:
+            updated_ids = await self.servers_repository.update_many_states(
+                from_states=list(self._DELETABLE_STATES),
+                to_state=ServerStateEnum.DELETING,
+                server_ids=Batch(server_ids),
+                session=transaction.session
+            )
+
+            if len(updated_ids) != len(server_ids):
+                raise ConflictError("The server state has changed, try again")
+
+        await self._invalidate_servers(
+            server_ids=server_ids
+        )
+
+        for server in servers:
+            await self._send_server_state(
+                server_id=server.id,
+                data={
+                    "state": ServerStateEnum.DELETING
+                }
+            )
+
+            await self.deletion_queue.enqueue(
+                self._delete_server,
+                server=server
+            )
+
+    async def _delete_server(
+        self,
+        server: ServerEntity
+    ) -> None:
+        """
+        Removes the containers and files of a server, then its database row. If something could not be removed, the
+        server is kept as DELETE_FAILED and can be deleted again.
+
+        Parameters:
+        - server: Server with its game and loader.
+
+        Returns:
+        - None.
+
+        Raises:
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server does not exist, or if the game or the loader does not exist or is not enabled.
+        """
+        try:
+            _, loader = self._get_server_data(
+                server=server
+            )
+
+            await loader.servers_service.delete(
+                server_id=server.id
+            )
+        except Exception:
+            await self.update_one(
+                server_id=server.id,
+                dto=ServerUpdateDto(
+                    state=ServerStateEnum.DELETE_FAILED
+                )
+            )
+
+            await self._send_server_state(
+                server_id=server.id,
+                data={
+                    "state": ServerStateEnum.DELETE_FAILED
+                }
+            )
+
+            raise
+
+        await self.servers_repository.delete_one(
+            server_id=server.id
+        )
+
+        await self._invalidate_servers(
+            server_ids=[server.id],
+            with_attributes=True
+        )
+
+        await self._send_server_state(
+            server_id=server.id,
+            data={
+                "deleted": True
+            }
+        )
+
+    async def resume_deletions(self) -> None:
+        """
+        Continues the deletions interrupted by a restart: the in-process queue lost their tasks.
+
+        Parameters:
+        - None.
+
+        Returns:
+        - None.
+        """
+        servers = await self.servers_repository.get_many_by_state(
+            state=ServerStateEnum.DELETING
+        )
+
+        for server in servers:
+            await self.deletion_queue.enqueue(
+                self._delete_server,
+                server=server
+            )
+
     async def delete_one(
         self,
         server_id: int
     ) -> None:
         """
-        Deletes an existing server.
+        Starts the deletion of an existing server: it is marked as DELETING and disappears after its container and files
+        are removed.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - None
+        - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game or the loader does not exist or is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, or if the state of a server has changed
+          in the meantime.
         """
         received_entity = await self.servers_repository.get_one_by_id(
             server_id=server_id
@@ -617,22 +880,11 @@ class ServersService(AbstractServersService):
         if received_entity.state == ServerStateEnum.UPGRADING:
             raise ConflictError("Server {server_id} is still being upgraded", server_id=server_id)
 
-        await self.servers_repository.delete_one(
-            server_id=server_id
-        )
+        if received_entity.state == ServerStateEnum.DELETING:
+            raise ConflictError("Server {server_id} is being deleted", server_id=server_id)
 
-        await self._invalidate_servers(
-            server_ids=[server_id],
-            with_attributes=True
-        )
-
-        game_module, loader = self._get_server_data(
-            server=received_entity
-        )
-
-        await self.queue.enqueue(
-            loader.servers_service.delete,
-            server_id=received_entity.id
+        await self._start_deletion(
+            servers=[received_entity]
         )
 
     async def delete_many(
@@ -640,67 +892,41 @@ class ServersService(AbstractServersService):
         server_ids: List[int]
     ) -> None:
         """
-        Deletes multiple existing servers.
+        Starts the deletion of multiple existing servers: all of them, or none if one cannot be deleted.
 
         Parameters:
-        - server_ids: List of server IDs.
+        - server_ids: IDs of the servers.
 
         Returns:
         - None.
-        """
-        server_ids_batch = Batch(server_ids)
 
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If a server does not exist, or if the game or the loader does not exist or is not enabled.
+        - ConflictError: If a server is being installed, upgraded or deleted, or if the state of a server has changed in
+          the meantime.
+        """
         received_entities = await self.servers_repository.get_many_by_ids(
-            server_ids=server_ids_batch
+            server_ids=Batch(server_ids)
         )
 
         if not received_entities:
             raise NotFoundError("Servers not found")
 
-        installing = [
-            server for server in received_entities
-            if server.state in (ServerStateEnum.PENDING, ServerStateEnum.INSTALLATION)
-        ]
+        states = {server.state for server in received_entities}
 
-        if installing:
+        if states & {ServerStateEnum.PENDING, ServerStateEnum.INSTALLATION}:
             raise ConflictError("Some servers are still being installed")
 
-        upgrading = [
-            server for server in received_entities
-            if server.state == ServerStateEnum.UPGRADING
-        ]
-
-        if upgrading:
+        if ServerStateEnum.UPGRADING in states:
             raise ConflictError("Some servers are still being upgraded")
 
-        await self.servers_repository.delete_many(
-            server_ids=server_ids_batch
+        if ServerStateEnum.DELETING in states:
+            raise ConflictError("Some servers are already being deleted")
+
+        await self._start_deletion(
+            servers=received_entities
         )
-
-        await self._invalidate_servers(
-            server_ids=[entity.id for entity in received_entities],
-            with_attributes=True
-        )
-
-        for entity in received_entities:
-            game_name = entity.game.name.value
-            game_module = self.game_modules.get(game_name)
-
-            if not game_module:
-                self.logger.warning(f'Game "{game_name}" not found')
-                continue
-
-            loader_name = entity.loader.name.value
-            loader = game_module.loaders.get(loader_name)
-
-            if not loader:
-                self.logger.warning(f'Loader "{loader_name}" not found')
-                continue
-
-            await self.queue.enqueue(
-                loader.servers_service.delete,
-                server_id=entity.id
-            )
 
     async def cancel_one(
         self,
@@ -709,14 +935,18 @@ class ServersService(AbstractServersService):
         """
         Cancels a running installation or upgrade of an existing server.
 
-        The queued install/upgrade task is stopped first (a running "docker build" or installer
-        included), then the game module cleans up what it left.
+        The queued install/upgrade task is stopped first (a running "docker build" or installer included), then the game
+        module cleans up what it left.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game or the loader does not exist or is not enabled.
+        - ConflictError: If no installation or upgrade is running.
         """
         received_entity = await self.servers_repository.get_one_by_id(
             server_id=server_id
@@ -752,15 +982,19 @@ class ServersService(AbstractServersService):
         server_id: int
     ) -> None:
         """
-        Starts an existing server.
+        Starts the container of a server.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted.
         """
-        game_module = await self._get_server_module(
+        game_module = await self._get_controllable_server_module(
             server_id=server_id
         )
 
@@ -777,15 +1011,19 @@ class ServersService(AbstractServersService):
         server_id: int
     ) -> None:
         """
-        Stops an existing server.
+        Stops the container of a server and waits until the game has saved the world.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted.
         """
-        game_module = await self._get_server_module(
+        game_module = await self._get_controllable_server_module(
             server_id=server_id
         )
 
@@ -802,15 +1040,19 @@ class ServersService(AbstractServersService):
         server_id: int
     ) -> None:
         """
-        Restarts an existing server.
+        Stops the container of a server and starts it again.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted.
         """
-        game_module = await self._get_server_module(
+        game_module = await self._get_controllable_server_module(
             server_id=server_id
         )
 
@@ -828,22 +1070,24 @@ class ServersService(AbstractServersService):
         dto: ServerExecuteDto
     ) -> None:
         """
-        Executes a command inside the server container.
+        Sends a command to the console of the game. Its answer comes with the logs.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: ServerExecuteDto object.
+        - server_id: ID of the server.
+        - dto: :class:`ServerExecuteDto`.
 
         Returns:
         - None.
 
         Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
         - ValidationError: If the command contains control characters (e.g. newlines).
+        - ConflictError: If the server is not running or is being installed, upgraded or deleted.
         """
         if any(ord(char) < 32 or ord(char) == 127 for char in dto.command):
             raise ValidationError("Command contains invalid characters")
 
-        game_module = await self._get_server_module(
+        game_module = await self._get_controllable_server_module(
             server_id=server_id
         )
 
@@ -859,23 +1103,29 @@ class ServersService(AbstractServersService):
             dto.command
         ])
 
-        await game_module.container.clients.containers.container_execute(
-            container_name=container,
-            command=command.value
-        )
+        try:
+            await game_module.container.clients.containers.container_execute(
+                container_name=container,
+                command=command.value
+            )
+        except ConflictError as e:
+            raise ConflictError("Server {server_id} is not running", server_id=server_id) from e
 
     async def status(
         self,
         server_id: int
     ) -> ServerStatusDto:
         """
-        Gets the server container status.
+        Gets whether the container of a server runs and the port of the server.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - ServerStatusDto: ServerStatusDto object.
+        - ServerStatusDto: :class:`ServerStatusDto`.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
         """
         game_module = await self._get_server_module(
             server_id=server_id
@@ -898,10 +1148,10 @@ class ServersService(AbstractServersService):
         connection_id: int
     ) -> None:
         """
-        Subscribes to servers states.
+        Starts sending the state changes of all servers to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -916,10 +1166,10 @@ class ServersService(AbstractServersService):
         connection_id: int
     ) -> None:
         """
-        Unsubscribes from servers states.
+        Stops sending the state changes of the servers to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.

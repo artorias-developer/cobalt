@@ -13,6 +13,7 @@ from .loaders import (
 from .network import IpAddress
 from .pagination import (
     Search,
+    PageNumber,
     PageLimit,
     Batch
 )
@@ -37,6 +38,7 @@ __all__ = [
     "LoaderVersion",
     "IpAddress",
     "Search",
+    "PageNumber",
     "PageLimit",
     "Login",
     "Password",

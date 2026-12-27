@@ -7,6 +7,10 @@ from typing import Any
 
 
 class BaseError(Exception):
+    """
+    Base of the errors that are shown to the user. The message is a template and the key of its translation: the
+    middleware translates it first and fills in the values after it, see :meth:`HttpErrorsMiddleware.get_http_error`.
+    """
     error_message: str
     kwargs: Any
 

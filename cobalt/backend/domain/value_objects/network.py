@@ -14,7 +14,7 @@ from domain.value_objects import AbstractValueObject
 @dataclass(frozen=True, slots=True)
 class IpAddress(AbstractValueObject):
     """
-    IP address value object.
+    IPv4 or IPv6 address.
     """
     value: str
 
@@ -25,10 +25,13 @@ class IpAddress(AbstractValueObject):
         Validates the IP address.
 
         Parameters:
-        - value: Value to validate.
+        - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, if the value is too long, or if the value is not an IP address.
         """
         self._validate_length(
             value=self.value,
@@ -47,10 +50,13 @@ class IpAddress(AbstractValueObject):
         Validates that the value is a correct IPv4 or IPv6 address.
 
         Parameters:
-        - value: Value to validate.
+        - value: Value to check.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is not an IP address.
         """
         try:
             ip_address(value)

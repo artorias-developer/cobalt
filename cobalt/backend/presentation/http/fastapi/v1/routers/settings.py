@@ -23,7 +23,8 @@ from presentation.shared import CookieConstants
 
 class HttpSettingsRouter(AbstractHttpSettingsRouter, HttpBaseRouter):
     """
-    Handles HTTP routes for settings operations.
+    HTTP endpoints of the settings. The router checks the permissions and converts the data, the work is done by
+    :class:`AbstractSettingsService`.
     """
     router: APIRouter
     settings_service: AbstractSettingsService
@@ -44,7 +45,7 @@ class HttpSettingsRouter(AbstractHttpSettingsRouter, HttpBaseRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -104,14 +105,17 @@ class HttpSettingsRouter(AbstractHttpSettingsRouter, HttpBaseRouter):
         schema: SettingsUpdateSchema = Body(...)
     ) -> Response:
         """
-        Updates settings for the currently authenticated user.
+        Changes the settings of the signed-in user. See :meth:`AbstractSettingsService.update_one`.
 
         Parameters:
-        - request: Request object.
-        - schema: SettingsUpdateSchema object.
+        - request: Request of the client.
+        - schema: :class:`SettingsUpdateSchema` with the changed values.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - NotFoundError: If the user does not exist, or if the user has no settings.
         """
         request_dto = self.settings_mapper.update_schema_to_dto(
             schema=schema
@@ -144,13 +148,16 @@ class HttpSettingsRouter(AbstractHttpSettingsRouter, HttpBaseRouter):
 
     async def clear_cache(self) -> Response:
         """
-        Clears application cached data.
+        Clears the cache. The sessions stay valid. See :meth:`AbstractSettingsService.clear_cache`.
 
         Parameters:
         - None.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached.
         """
         await self.settings_service.clear_cache()
 
@@ -160,13 +167,18 @@ class HttpSettingsRouter(AbstractHttpSettingsRouter, HttpBaseRouter):
 
     async def clear_containers(self) -> Response:
         """
-        Clears unused containers data.
+        Removes the containers, images and directories that belong to no server. See
+        :meth:`AbstractSettingsService.clear_containers`.
 
         Parameters:
         - None.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If a server is being installed, or if a server is being upgraded.
         """
         await self.settings_service.clear_containers()
 

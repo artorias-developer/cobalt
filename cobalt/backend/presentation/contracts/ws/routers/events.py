@@ -10,6 +10,6 @@ from presentation.contracts.ws.routers import AbstractWsRouter
 
 class AbstractWsEventsRouter(AbstractWsRouter, ABC):
     """
-    Abstract WebSockets router for events-related operations.
+    Contract of the WebSocket endpoint.
     """
     ...

@@ -20,7 +20,7 @@ from domain.enums import (
     ServerStateEnum,
     EnvironmentEnum
 )
-from domain.exceptions import NotFoundError, ConflictError
+from domain.exceptions import NotFoundError, ConflictError, UnexpectedError
 from application.contracts.managers import AbstractConnectionsManager
 from application.contracts.clients import AbstractContainersClient
 from application.contracts.services import AbstractServersService as CoreServersService
@@ -33,11 +33,13 @@ from application.dtos import ServerUpdateDto
 
 class AbstractServersService(ABC):
     """
-    Abstract server service.
+    Containers of the servers of one loader: installs, upgrades, runs and deletes them. A loader only describes its
+    image, ports and variables in :meth:`create` and :meth:`upgrade`, the steps around them are the same for all games.
     """
     _CONTAINER_INSTALLER_FILE = "Container.installer"
     _CONTAINER_RUNTIME_FILE = "Container.runtime"
     _CONTAINER_UPGRADER_FILE = "Container.upgrader"
+    _UPGRADER_STOP_TIMEOUT_SECONDS: ClassVar[int] = 30
     _STEAM_BUILD_ID_PATTERN = re_compile(r'"buildid"\s+"(\d+)"')
     _SERVER_LABELS: ClassVar[Dict[str, str]] = {
         "cobalt_server": "true"
@@ -45,6 +47,9 @@ class AbstractServersService(ABC):
 
     _reserved_ports: ClassVar[Dict[int, Set[int]]] = {}
     _ports_lock: ClassVar[Lock] = Lock()
+
+    # A game that implements "upgrade" sets it to True; otherwise the upgrade request is rejected.
+    is_upgrade_supported: ClassVar[bool] = False
 
     build_dir: Path
     app_containers_dir: Path
@@ -78,15 +83,15 @@ class AbstractServersService(ABC):
     async def _remove_container(
         self,
         container_name: str
-    ) -> None:
+    ) -> bool:
         """
         Removes an existing server container.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
 
         Returns:
-        - None.
+        - bool: False if it is still there because of an error.
         """
         try:
             await self.containers_client.container_remove(
@@ -98,6 +103,10 @@ class AbstractServersService(ABC):
             pass
         except Exception:
             self.logger.exception(f'Error while removing container "{container_name}":')
+
+            return False
+
+        return True
 
     async def _remove_image(
         self,
@@ -143,6 +152,33 @@ class AbstractServersService(ABC):
             image_name=container_name
         )
 
+    async def _cleanup_upgrader_resources(
+        self,
+        container_name: str
+    ) -> None:
+        """
+        Stops the upgrader, so it puts the saved server files back, and removes its container and image.
+
+        Parameters:
+        - container_name: Upgrader container name (also used as image name).
+
+        Returns:
+        - None.
+        """
+        try:
+            await self.containers_client.container_stop(
+                container_name=container_name,
+                timeout=self._UPGRADER_STOP_TIMEOUT_SECONDS
+            )
+        except NotFoundError:
+            pass
+        except Exception:
+            self.logger.exception(f'Error while stopping container "{container_name}":')
+
+        await self._cleanup_container_resources(
+            container_name=container_name
+        )
+
     async def _update_server_state(
         self,
         server_id: int,
@@ -151,15 +187,17 @@ class AbstractServersService(ABC):
         with_container_status: bool = False
     ) -> None:
         """
-        Updates server and sends new data to all subscribers.
-        If the install/upgrade was canceled, only a canceled state can be written,
-        so a running job can never overwrite the cancel.
+        Updates server and sends new data to all subscribers. If the install/upgrade was canceled, only a canceled state
+        can be written, so a running job can never overwrite the cancel.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
         - state: Server state.
         - version: Server version.
         - with_container_status: Whether to include the container running status.
+
+        Returns:
+        - None.
 
         Raises:
         - ConflictError: If the install/upgrade was canceled.
@@ -223,7 +261,7 @@ class AbstractServersService(ABC):
         Checks whether the current install/upgrade of the server was canceled.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - bool: True if the server is in a canceled state.
@@ -250,12 +288,15 @@ class AbstractServersService(ABC):
         Sets a failed state unless the operation was canceled.
 
         Parameters:
-        - server_id: Server ID.
-        - state: ServerStateEnum value.
+        - server_id: ID of the server.
+        - state: :class:`ServerStateEnum` value.
         - with_container_status: Whether to send the runtime container status with the state.
 
         Returns:
         - bool: `False` if the operation was canceled (the state is left untouched), `True` otherwise.
+
+        Raises:
+        - ConflictError: If the operation was canceled by a user.
         """
         if await self._is_server_canceled(server_id=server_id):
             return False
@@ -276,8 +317,8 @@ class AbstractServersService(ABC):
         container_name: str
     ) -> None:
         """
-        Starts the runtime container again after an upgrade that stopped before the upgrader changed
-        any server files. Errors are logged, never raised: the upgrade error is the one to report.
+        Starts the runtime container again after an upgrade that stopped before the upgrader changed any server files.
+        Errors are logged, never raised: the upgrade error is the one to report.
 
         Parameters:
         - container_name: Runtime container name.
@@ -295,9 +336,9 @@ class AbstractServersService(ABC):
     @staticmethod
     def _get_host_ports() -> Set[int]:
         """
-        Gets ports bound by any TCP/UDP socket on the host machine (IPv4 and IPv6).
-        Reads the host network tables from "/proc" mounted into the backend container,
-        falls back to the local ones when the backend runs directly on the host.
+        Gets ports bound by any TCP/UDP socket on the host machine (IPv4 and IPv6). Reads the host network tables from
+        "/proc" mounted into the backend container, falls back to the local ones when the backend runs directly on the
+        host.
 
         Parameters:
         - None.
@@ -322,6 +363,7 @@ class AbstractServersService(ABC):
                 fields = line.split()
 
                 if len(fields) > 1:
+                    # The local address, "address:port" in hex.
                     ports.add(int(fields[1].rsplit(":", 1)[1], 16))
 
         return ports
@@ -356,7 +398,7 @@ class AbstractServersService(ABC):
         Creates a server container directory.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
 
         Returns:
         - None.
@@ -371,15 +413,15 @@ class AbstractServersService(ABC):
     async def _remove_container_dir(
         self,
         container_name: str
-    ) -> None:
+    ) -> bool:
         """
         Removes an existing server container directory.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
 
         Returns:
-        - None.
+        - bool: False if it is still there because of an error.
         """
         app_container_dir = path.join(self.app_containers_dir, container_name)
 
@@ -390,6 +432,10 @@ class AbstractServersService(ABC):
         except Exception:
             self.logger.exception(f'Error while removing files "{container_name}":')
 
+            return False
+
+        return True
+
     async def _verify_installation(
         self,
         container_name: str,
@@ -399,7 +445,7 @@ class AbstractServersService(ABC):
         Verifies that the installation was completed successfully.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - installation_marker: File or directory that indicates a successful installation.
 
         Returns:
@@ -419,12 +465,11 @@ class AbstractServersService(ABC):
         wait_result: Any
     ) -> None:
         """
-        Verifies that a finished container exited successfully.
-        Understands the Docker wait result ({"StatusCode": int}) or a plain int exit code.
-        If the result carries no exit code, nothing is checked.
+        Verifies that a finished container exited successfully. Understands the Docker wait result ({"StatusCode": int})
+        or a plain int exit code. If the result carries no exit code, nothing is checked.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - wait_result: Result returned by the container wait call.
 
         Returns:
@@ -452,7 +497,7 @@ class AbstractServersService(ABC):
         Reads the installed Steam build version from the app manifest file.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - app_id: Steam application ID.
 
         Returns:
@@ -497,7 +542,7 @@ class AbstractServersService(ABC):
         Creates an installer container that downloads all the necessary server files.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
         - installation_marker: File or directory that indicates a successful installation.
         - is_steam_server: Whether the server is installed via Steam.
         - steam_app_id: Steam app ID, required if is_steam_server is True.
@@ -512,6 +557,12 @@ class AbstractServersService(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - ValueError: If a Steam server has no `steam_app_id`.
+        - ConflictError: If the operation was canceled by a user.
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         if is_steam_server and steam_app_id is None:
             raise ValueError('The "steam_app_id" parameter is required if the value of "is_steam_server" is "True"')
@@ -568,7 +619,9 @@ class AbstractServersService(ABC):
             **(container_labels or {})
         }
 
+        # The container must run once: a restarted one would write to the server files again.
         prepared_container_kwargs = {
+            "restart_policy": "no",
             **({"security_opt": ["seccomp=unconfined"]} if is_steam_server else {}),
             **(container_kwargs or {})
         }
@@ -612,12 +665,17 @@ class AbstractServersService(ABC):
                 container_name=installer_name
             )
 
-            await self.containers_client.container_wait(
+            wait_result = await self.containers_client.container_wait(
                 container_name=installer_name
             )
 
             if await self._is_server_canceled(server_id=server_id):
                 raise ConflictError("Server {server_id} was canceled", server_id=server_id)
+
+            self._verify_exit_code(
+                container_name=installer_name,
+                wait_result=wait_result
+            )
 
             await self._verify_installation(
                 container_name=container_name,
@@ -669,14 +727,14 @@ class AbstractServersService(ABC):
         container_kwargs: Optional[Dict[str, Any]] = None
     ) -> None:
         """
-        Creates an upgrader container that upgrades existing server.
-        The server is started again after the upgrade only if it was running before it.
-        If the upgrade fails or is canceled before the upgrader container starts (server files are
-        untouched), a server that was running is started again; once the upgrader has started, a failed
-        or canceled upgrade leaves the server stopped, because its files may be partly upgraded.
+        Creates an upgrader container that upgrades existing server. The server is started again after the upgrade only
+        if it was running before it. If the upgrade fails or is canceled before the upgrader container starts (server
+        files are untouched), a server that was running is started again; once the upgrader has started, a failed or
+        canceled upgrade leaves the server stopped, because its files may be partly upgraded. The new version is written
+        only together with the INSTALLED state.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
         - version: Server version.
         - is_steam_server: Whether the server is installed via Steam.
         - steam_app_id: Steam app ID, required if is_steam_server is True.
@@ -691,6 +749,12 @@ class AbstractServersService(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - ValueError: If a Steam server has no `steam_app_id`.
+        - ConflictError: If the operation was canceled by a user.
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         if is_steam_server and steam_app_id is None:
             raise ValueError('The "steam_app_id" parameter is required if the value of "is_steam_server" is "True"')
@@ -747,7 +811,9 @@ class AbstractServersService(ABC):
             **(container_labels or {})
         }
 
+        # The container must run once: a restarted one would write to the server files again.
         prepared_container_kwargs = {
+            "restart_policy": "no",
             **({"security_opt": ["seccomp=unconfined"]} if is_steam_server else {}),
             **(container_kwargs or {})
         }
@@ -774,7 +840,6 @@ class AbstractServersService(ABC):
             await self._update_server_state(
                 server_id=server_id,
                 state=ServerStateEnum.UPGRADING,
-                version=version,
                 with_container_status=True
             )
 
@@ -799,6 +864,7 @@ class AbstractServersService(ABC):
                 **prepared_container_kwargs
             )
 
+            # Before the start: from here on the server files may be changed.
             upgrader_started = True
 
             await self.containers_client.container_start(
@@ -828,7 +894,7 @@ class AbstractServersService(ABC):
                     app_id=steam_app_id
                 )
             else:
-                installed_version = None
+                installed_version = version
 
             await self._update_server_state(
                 server_id=server_id,
@@ -837,6 +903,7 @@ class AbstractServersService(ABC):
                 with_container_status=True
             )
         except CancelledError:
+            # `except Exception` does not catch a cancel, and the server must not stay stopped after it.
             if was_running and not upgrader_started:
                 await self._restart_after_interrupted_upgrade(
                     container_name=container_name
@@ -860,9 +927,14 @@ class AbstractServersService(ABC):
 
             raise
         finally:
-            await self._cleanup_container_resources(
-                container_name=upgrader_name
-            )
+            if upgrader_started:
+                await self._cleanup_upgrader_resources(
+                    container_name=upgrader_name
+                )
+            else:
+                await self._cleanup_container_resources(
+                    container_name=upgrader_name
+                )
 
     async def _create_runtime_container(
         self,
@@ -882,7 +954,7 @@ class AbstractServersService(ABC):
         Creates a runtime container that starts the server.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
         - ports: Container ports.
         - is_steam_server: Whether the server is installed via Steam.
         - volumes: Additional volume mappings {host_path: {'bind': container_path, 'mode': 'rw'}}.
@@ -896,6 +968,11 @@ class AbstractServersService(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - ConflictError: If the operation was canceled by a user.
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         container_name = ContainerConstants.SERVER_RUNTIME_KEY.format(
             server_id=server_id
@@ -1006,14 +1083,17 @@ class AbstractServersService(ABC):
 
     async def _get_used_ports(self) -> Set[int]:
         """
-        Gets ports that can not be handed out: bound on the host, published by containers or already reserved.
-        Must be called under "_ports_lock".
+        Gets ports that can not be handed out: bound on the host, published by containers or already reserved. Must be
+        called under "_ports_lock".
 
         Parameters:
         - None.
 
         Returns:
         - Set: Used port numbers.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         published_ports = await self.containers_client.containers_get_used_ports(
             ports_label=ContainerConstants.PORTS_LABEL
@@ -1026,11 +1106,11 @@ class AbstractServersService(ABC):
         server_id: int
     ) -> None:
         """
-        Releases ports reserved for the server. Should be called by the game service once the runtime
-        container was created (its ports are then published by Docker) or the creation failed.
+        Releases ports reserved for the server. Should be called by the game service once the runtime container was
+        created (its ports are then published by Docker) or the creation failed.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - None.
@@ -1063,8 +1143,8 @@ class AbstractServersService(ABC):
         max_attempts: int = 1000
     ) -> Union[int, List[int]]:
         """
-        Reserves a contiguous range of available ports that are free on both TCP and UDP for the server.
-        The reservation must be released with "release_ports".
+        Reserves a contiguous range of available ports that are free on both TCP and UDP for the server. The reservation
+        must be released with "release_ports".
 
         Parameters:
         - server_id: Server ID the ports are reserved for.
@@ -1076,6 +1156,8 @@ class AbstractServersService(ABC):
         - List: Reserved port numbers in ascending order otherwise.
 
         Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - RuntimeError: If no free ports are found.
         - ValueError: If `count` is less than 1.
         """
         if count < 1:
@@ -1086,6 +1168,7 @@ class AbstractServersService(ABC):
 
             for _ in range(max_attempts):
                 with socket(AF_INET, SOCK_STREAM) as sock:
+                    # With port 0 the system picks a free one.
                     sock.bind(('', 0))
                     candidate = int(sock.getsockname()[1])
 
@@ -1124,12 +1207,14 @@ class AbstractServersService(ABC):
         download_link: Optional[str]
     ) -> None:
         """
-        Creates a new server container.
+        Installs a server and starts it. It runs in the queue, so an error is not raised but logged, and the server gets
+        the state :attr:`ServerStateEnum.INSTALL_FAILED`. The ports are reserved until the runtime container publishes
+        them.
 
         Parameters:
-        - server_id: Server ID.
-        - version: Game version.
-        - download_link: Download link.
+        - server_id: ID of the server.
+        - version: Version of the game, one of the versions of the loader.
+        - download_link: Address of the server files, see :meth:`AbstractLoader.get_download_link`.
 
         Returns:
         - None.
@@ -1144,31 +1229,32 @@ class AbstractServersService(ABC):
         download_link: Optional[str]
     ) -> None:
         """
-        Upgrades an existing server container.
+        Installs another version into an existing server. It runs in the queue, so an error is not raised but logged,
+        and the server gets the state :attr:`ServerStateEnum.UPGRADE_FAILED`.
 
         Parameters:
-        - server_id: Server ID.
-        - version: Game version.
-        - download_link: Download link.
+        - server_id: ID of the server.
+        - version: Version of the game, one of the versions of the loader.
+        - download_link: Address of the server files, see :meth:`AbstractLoader.get_download_link`.
 
         Returns:
         - None.
         """
         ...
 
-    async def delete(
+    async def _remove_server_resources(
         self,
         server_id: int
-    ) -> None:
+    ) -> bool:
         """
-        Deletes an existing server container together with its installer and upgrader
-        containers, images and files.
+        Removes a server container together with its installer and upgrader containers, images and files. The files are
+        kept while one of the containers is still there: it may be using them.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - None.
+        - bool: False if a container or the files could not be removed.
         """
         container_name = ContainerConstants.SERVER_RUNTIME_KEY.format(
             server_id=server_id
@@ -1182,18 +1268,46 @@ class AbstractServersService(ABC):
             server_id=server_id
         )
 
+        are_containers_removed = True
+
         for name in (
             installer_name,
             upgrader_name,
             container_name
         ):
-            await self._cleanup_container_resources(
-                container_name=name
+            if not await self._remove_container(container_name=name):
+                are_containers_removed = False
+                continue
+
+            await self._remove_image(
+                image_name=name
             )
 
-        await self._remove_container_dir(
+        if not are_containers_removed:
+            return False
+
+        return await self._remove_container_dir(
             container_name=container_name
         )
+
+    async def delete(
+        self,
+        server_id: int
+    ) -> None:
+        """
+        Deletes an existing server container together with its installer and upgrader containers, images and files.
+
+        Parameters:
+        - server_id: ID of the server.
+
+        Returns:
+        - None.
+
+        Raises:
+        - UnexpectedError: If a container or the files could not be removed.
+        """
+        if not await self._remove_server_resources(server_id=server_id):
+            raise UnexpectedError("Error while deleting server {server_id}", server_id=server_id)
 
     async def cancel(
         self,
@@ -1201,19 +1315,20 @@ class AbstractServersService(ABC):
         state: ServerStateEnum
     ) -> None:
         """
-        Cancels a running install or upgrade.
-        The canceled state is written first, so the running job sees it and
-        does not mark the server as failed.
-        Install: everything is removed (containers, images, files).
-        Upgrade: only the upgrader is removed and server files are kept; the canceled upgrade task has
-        already started the server again if it was running and the upgrader had not started yet.
+        Cancels a running install or upgrade. The canceled state is written first, so the running job sees it and does
+        not mark the server as failed. Install: everything is removed (containers, images, files). Upgrade: only the
+        upgrader is removed and server files are kept; the canceled upgrade task has already started the server again if
+        it was running and the upgrader had not started yet.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
         - state: INSTALL_CANCELED or UPGRADE_CANCELED.
 
         Returns:
         - None.
+
+        Raises:
+        - ValueError: If the state is not one of the canceled ones.
         """
         if state == ServerStateEnum.INSTALL_CANCELED:
             await self._update_server_state(
@@ -1221,7 +1336,7 @@ class AbstractServersService(ABC):
                 state=state
             )
 
-            await self.delete(
+            await self._remove_server_resources(
                 server_id=server_id
             )
         elif state == ServerStateEnum.UPGRADE_CANCELED:
@@ -1235,7 +1350,7 @@ class AbstractServersService(ABC):
                 server_id=server_id
             )
 
-            await self._cleanup_container_resources(
+            await self._cleanup_upgrader_resources(
                 container_name=upgrader_name
             )
         else:

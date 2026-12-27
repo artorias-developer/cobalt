@@ -10,6 +10,9 @@ from infrastructure.databases.postgres.models import BaseModel
 
 
 class GameModel(BaseModel):
+    """
+    Row of the 'games' table.
+    """
     __tablename__ = "games"
 
     id = Column(Integer, primary_key=True)

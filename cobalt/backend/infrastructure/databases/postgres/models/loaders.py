@@ -11,6 +11,9 @@ from infrastructure.databases.postgres.models import BaseModel
 
 
 class LoaderModel(BaseModel):
+    """
+    Row of the 'games_loaders' table.
+    """
     __tablename__ = "games_loaders"
     __table_args__ = (
         UniqueConstraint("game_id", "name", name="uq_game_id_name"),

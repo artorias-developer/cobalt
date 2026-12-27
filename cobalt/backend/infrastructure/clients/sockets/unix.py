@@ -1,6 +1,6 @@
-#  Copyright (C) 2026 ArtoriasCode
-#  Author: ArtoriasCode
-#  Repository: https://github.com/ArtoriasCode/cobalt
+#  Copyright (C) 2026 Artorias
+#  Author: Artorias
+#  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from typing import Optional, Dict, Any, Literal, AsyncGenerator
@@ -16,7 +16,7 @@ from application.clients.sockets.shared import (
 
 class UnixSocketClient(AbstractSocketClient):
     """
-    Aiohttp HTTP client over a unix domain socket.
+    HTTP client over a unix socket, built on aiohttp.
     """
     _session: Optional[ClientSession]
 
@@ -35,8 +35,8 @@ class UnixSocketClient(AbstractSocketClient):
 
     def _get_session(self) -> ClientSession:
         """
-        Lazily creates and returns the underlying aiohttp session. The session has no total timeout,
-        because builds, waits and followed logs can last for a long time. Timeouts are set per request.
+        Lazily creates and returns the underlying aiohttp session. The session has no total timeout, because builds,
+        waits and followed logs can last for a long time. Timeouts are set per request.
 
         Parameters:
         - None.
@@ -54,8 +54,8 @@ class UnixSocketClient(AbstractSocketClient):
 
     async def initialize(self) -> None:
         """
-        Opens the underlying session and prepares the client for use. Should be called on application startup
-        if the client isn't used as an async context manager. Safe to call multiple times.
+        Opens the underlying session and prepares the client for use. Should be called on application startup if the
+        client isn't used as an async context manager. Safe to call multiple times.
 
         Parameters:
         - None.

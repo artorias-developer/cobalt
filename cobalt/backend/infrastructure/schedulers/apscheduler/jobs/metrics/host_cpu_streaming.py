@@ -14,7 +14,7 @@ from infrastructure.schedulers.apscheduler.jobs import BaseApschedulerJob
 
 class HostCpuMetricsStreamingJob(BaseApschedulerJob):
     """
-    Job for streaming host CPU live metrics.
+    Sends the current CPU load of the host to the subscribed connections.
     """
     metrics_service: AbstractMetricsService
     connections_manager: AbstractConnectionsManager

@@ -11,13 +11,13 @@ from presentation.contracts.ws.routers import AbstractWsRouter
 
 class AbstractWsMetricsEvents(AbstractWsRouter, ABC):
     """
-    Abstract WebSockets events for metrics-related operations.
+    WebSocket events of the metrics. Implemented by :class:`WsMetricsEvents`.
     """
 
     @abstractmethod
     async def subscribe_host_cpu(self, *args: Any, **kwargs: Any) -> None:
         """
-        Subscribes to host CPU live metrics.
+        Starts sending the CPU load of the host to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -31,7 +31,7 @@ class AbstractWsMetricsEvents(AbstractWsRouter, ABC):
     @abstractmethod
     async def unsubscribe_host_cpu(self, *args: Any, **kwargs: Any) -> None:
         """
-        Unsubscribes from host CPU live metrics.
+        Stops sending the CPU load of the host to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -45,7 +45,7 @@ class AbstractWsMetricsEvents(AbstractWsRouter, ABC):
     @abstractmethod
     async def subscribe_host_ram(self, *args: Any, **kwargs: Any) -> None:
         """
-        Subscribes to host RAM live metrics.
+        Starts sending the memory usage of the host to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -59,7 +59,7 @@ class AbstractWsMetricsEvents(AbstractWsRouter, ABC):
     @abstractmethod
     async def unsubscribe_host_ram(self, *args: Any, **kwargs: Any) -> None:
         """
-        Unsubscribes from host RAM live metrics.
+        Stops sending the memory usage of the host to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -73,7 +73,7 @@ class AbstractWsMetricsEvents(AbstractWsRouter, ABC):
     @abstractmethod
     async def subscribe_server_cpu(self, *args: Any, **kwargs: Any) -> None:
         """
-        Subscribes to server CPU live metrics.
+        Starts sending the CPU load of a server to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -87,7 +87,7 @@ class AbstractWsMetricsEvents(AbstractWsRouter, ABC):
     @abstractmethod
     async def unsubscribe_server_cpu(self, *args: Any, **kwargs: Any) -> None:
         """
-        Unsubscribes from server CPU live metrics.
+        Stops sending the CPU load of a server to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -101,7 +101,7 @@ class AbstractWsMetricsEvents(AbstractWsRouter, ABC):
     @abstractmethod
     async def subscribe_server_ram(self, *args: Any, **kwargs: Any) -> None:
         """
-        Subscribes to server RAM live metrics.
+        Starts sending the memory usage of a server to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -115,7 +115,7 @@ class AbstractWsMetricsEvents(AbstractWsRouter, ABC):
     @abstractmethod
     async def unsubscribe_server_ram(self, *args: Any, **kwargs: Any) -> None:
         """
-        Unsubscribes from server RAM live metrics.
+        Stops sending the memory usage of a server to a connection.
 
         Parameters:
         - *args: Positional arguments.

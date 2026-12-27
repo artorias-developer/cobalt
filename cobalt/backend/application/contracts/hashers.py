@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 
 class AbstractHasher(ABC):
     """
-    Abstract hasher.
+    Hasher of the passwords. Implemented by :class:`BcryptHasher`.
     """
 
     @abstractmethod
@@ -17,7 +17,7 @@ class AbstractHasher(ABC):
         length: int = 32
     ) -> str:
         """
-        Generates a random hex salt of given length in bytes.
+        Generates a random salt.
 
         Parameters:
         - length: Length in bytes.
@@ -37,8 +37,8 @@ class AbstractHasher(ABC):
         Hashes a plain text. CPU-heavy: implementations must not block the event loop.
 
         Parameters:
-        - plain: Plain text to hash.
-        - salt: Secret salt.
+        - plain: Password as it was typed.
+        - salt: Salt of the user.
 
         Returns:
         - str: Hashed text.
@@ -56,9 +56,9 @@ class AbstractHasher(ABC):
         Verifies a plain text against the hash. CPU-heavy: implementations must not block the event loop.
 
         Parameters:
-        - plain: Plain text to verify.
-        - hashed: Hashed version of the plain text.
-        - salt: Secret salt.
+        - plain: Password as it was typed.
+        - hashed: Stored hash.
+        - salt: Salt of the user.
 
         Returns:
         - bool: True if plain text matches hash.

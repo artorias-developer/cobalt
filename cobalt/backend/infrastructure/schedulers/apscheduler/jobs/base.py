@@ -11,7 +11,7 @@ from infrastructure.contracts.schedulers import AbstractJob
 
 class BaseApschedulerJob(AbstractJob):
     """
-    Base job for Apscheduler.
+    Base of the Apscheduler jobs. An error in a job is logged and does not stop the next runs.
     """
     logger: AbstractLogger
 
@@ -23,7 +23,7 @@ class BaseApschedulerJob(AbstractJob):
 
     async def run(self) -> None:
         """
-        Runs the cron job manually (immediately, once).
+        Runs the job once right now, without waiting for its time.
 
         Parameters:
         - None.
@@ -39,7 +39,7 @@ class BaseApschedulerJob(AbstractJob):
     @abstractmethod
     async def execute(self) -> None:
         """
-        Executes the cron job logic.
+        Does the work of the job.
 
         Parameters:
         - None.

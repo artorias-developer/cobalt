@@ -15,6 +15,7 @@ from domain.value_objects import (
     Login,
     HashedPassword,
     Salt,
+    PageNumber,
     PageLimit,
     Search
 )
@@ -24,6 +25,9 @@ from domain.entities.settings import SettingsEntity
 
 @dataclass(slots=True)
 class UserEntity:
+    """
+    User with the role, the settings and the password hash.
+    """
     id: int
     login: Login
     hashed_password: HashedPassword
@@ -36,6 +40,9 @@ class UserEntity:
 
 @dataclass(slots=True)
 class UsersPageEntity:
+    """
+    One page of users with the total count.
+    """
     users: List[UserEntity]
     total: int
     page: int
@@ -43,7 +50,10 @@ class UsersPageEntity:
 
 @dataclass(slots=True)
 class UsersGetPageEntity:
-    page: int = 1
+    """
+    Page, search and sorting of a page of users.
+    """
+    page: PageNumber = PageNumber(1)
     search: Optional[Search] = None
     sort_field: UserSortFieldEnum = UserSortFieldEnum.ID
     sort_direction: SortDirectionEnum = SortDirectionEnum.DESC
@@ -51,6 +61,9 @@ class UsersGetPageEntity:
 
 @dataclass(slots=True)
 class UserCreateEntity:
+    """
+    Values of a new user.
+    """
     login: Login
     hashed_password: HashedPassword
     salt: Salt
@@ -59,6 +72,9 @@ class UserCreateEntity:
 
 @dataclass(slots=True)
 class UserUpdateEntity:
+    """
+    Changed values of a user. A value that is None does not change.
+    """
     id: int
     login: Optional[Login] = None
     hashed_password: Optional[HashedPassword] = None

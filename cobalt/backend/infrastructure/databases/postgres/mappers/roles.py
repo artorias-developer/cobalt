@@ -17,7 +17,7 @@ from infrastructure.databases.postgres.models import RoleModel
 
 class RolesRepositoryMapper(AbstractRolesRepositoryMapper):
     """
-    Roles repository mapper.
+    Converts the roles between database models and entities.
     """
 
     def model_to_entity(
@@ -25,13 +25,13 @@ class RolesRepositoryMapper(AbstractRolesRepositoryMapper):
         model: RoleModel
     ) -> RoleEntity:
         """
-        Converts RoleModel object to RoleEntity object.
+        Converts :class:`RoleModel` to :class:`RoleEntity`.
 
         Parameters:
-        - model: RoleModel object.
+        - model: :class:`RoleModel`.
 
         Returns:
-        - RoleEntity: RoleEntity object.
+        - RoleEntity: :class:`RoleEntity` with the same data.
         """
         return RoleEntity(
             id=model.id,
@@ -46,13 +46,13 @@ class RolesRepositoryMapper(AbstractRolesRepositoryMapper):
         models: List[RoleModel]
     ) -> List[RoleEntity]:
         """
-        Converts RoleModel objects to RoleEntity objects.
+        Converts every :class:`RoleModel` to :class:`RoleEntity`.
 
         Parameters:
-        - models: List of RoleModel objects.
+        - models: :class:`RoleModel` objects.
 
         Returns:
-        - List: List of RoleEntity objects.
+        - List: :class:`RoleEntity` objects.
         """
         return [
             self.model_to_entity(model)
@@ -64,13 +64,13 @@ class RolesRepositoryMapper(AbstractRolesRepositoryMapper):
         entity: RoleCreateEntity
     ) -> RoleModel:
         """
-        Converts RoleCreateEntity object to RoleModel object.
+        Converts :class:`RoleCreateEntity` to :class:`RoleModel`.
 
         Parameters:
-        - entity: RoleCreateEntity object.
+        - entity: :class:`RoleCreateEntity` with the values of the new role.
 
         Returns:
-        - RoleModel: RoleModel object.
+        - RoleModel: :class:`RoleModel` with the same data.
         """
         return RoleModel(
             name=entity.name.value,
@@ -83,14 +83,14 @@ class RolesRepositoryMapper(AbstractRolesRepositoryMapper):
         entity: RoleUpdateEntity
     ) -> RoleModel:
         """
-        Updates RoleModel object with data from RoleUpdateEntity object.
+        Writes the changed values of :class:`RoleUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: RoleModel object.
-        - entity: RoleUpdateEntity object.
+        - model: :class:`RoleModel`.
+        - entity: :class:`RoleUpdateEntity` with the changed values.
 
         Returns:
-        - RoleModel: RoleModel object.
+        - RoleModel: The same row with the new values.
         """
         if entity.name is not None:
             model.name = entity.name.value

@@ -13,7 +13,7 @@ from domain.value_objects import AbstractValueObject
 @dataclass(frozen=True, slots=True)
 class Login(AbstractValueObject):
     """
-    Login value object.
+    Login of a user.
     """
     value: str
 
@@ -26,10 +26,14 @@ class Login(AbstractValueObject):
         Validates the user login.
 
         Parameters:
-        - value: Value to validate.
+        - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, if the value is too long, or if the value has characters that are
+          not allowed.
         """
         self._validate_length(
             value=self.value,
@@ -45,7 +49,7 @@ class Login(AbstractValueObject):
 @dataclass(frozen=True, slots=True)
 class Password(AbstractValueObject):
     """
-    Password value object.
+    Password as it was typed.
     """
     value: str
 
@@ -58,10 +62,14 @@ class Password(AbstractValueObject):
         Validates the password.
 
         Parameters:
-        - value: Value to validate.
+        - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, if the value is too long, or if the value has characters that are
+          not allowed.
         """
         self._validate_length(
             value=self.value,
@@ -77,7 +85,7 @@ class Password(AbstractValueObject):
 @dataclass(frozen=True, slots=True)
 class HashedPassword(AbstractValueObject):
     """
-    Hashed password value object.
+    Hash of a password.
     """
     value: str
 
@@ -88,10 +96,13 @@ class HashedPassword(AbstractValueObject):
         Validates the hashed password.
 
         Parameters:
-        - value: Value to validate.
+        - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, or if the value is too long.
         """
         self._validate_length(
             value=self.value,
@@ -101,7 +112,7 @@ class HashedPassword(AbstractValueObject):
 @dataclass(frozen=True, slots=True)
 class Salt(AbstractValueObject):
     """
-    Salt value object.
+    Salt of a password hash.
     """
     value: str
 
@@ -112,10 +123,13 @@ class Salt(AbstractValueObject):
         Validates the salt.
 
         Parameters:
-        - value: Value to validate.
+        - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, or if the value is too long.
         """
         self._validate_length(
             value=self.value,

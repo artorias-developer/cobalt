@@ -12,7 +12,7 @@ from presentation.http.fastapi.v1.schemas import LogSchema
 
 class LogsRouterMapper(AbstractLogsRouterMapper):
     """
-    Mapper for logs router.
+    Converts the logs between DTOs and schemas of the API.
     """
 
     def dto_to_schema(
@@ -20,13 +20,13 @@ class LogsRouterMapper(AbstractLogsRouterMapper):
         dto: LogDto
     ) -> LogSchema:
         """
-        Converts LogDto object to LogSchema object.
+        Converts :class:`LogDto` to :class:`LogSchema`.
 
         Parameters:
-        - dto: LogDto object.
+        - dto: :class:`LogDto`.
 
         Returns:
-        - LogSchema: LogSchema object.
+        - LogSchema: :class:`LogSchema` with the same data.
         """
         return LogSchema(
             message=dto.message
@@ -37,13 +37,13 @@ class LogsRouterMapper(AbstractLogsRouterMapper):
         dtos: List[LogDto]
     ) -> List[LogSchema]:
         """
-        Converts LogDto objects to LogSchema objects.
+        Converts every :class:`LogDto` to :class:`LogSchema`.
 
         Parameters:
-        - dtos: List of LogDto objects.
+        - dtos: :class:`LogDto` objects.
 
         Returns:
-        - List: List of LogSchema objects.
+        - List: :class:`LogSchema` objects.
         """
         return [
             self.dto_to_schema(dto)

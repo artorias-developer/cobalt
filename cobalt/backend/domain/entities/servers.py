@@ -15,6 +15,7 @@ from domain.enums import (
 from domain.value_objects import (
     ServerName,
     LoaderVersion,
+    PageNumber,
     PageLimit,
     Search
 )
@@ -25,6 +26,9 @@ from domain.entities.attributes import AttributeEntity
 
 @dataclass(slots=True)
 class ServerEntity:
+    """
+    Game server with its game, loader and attributes.
+    """
     id: int
     name: ServerName
     version: LoaderVersion
@@ -37,6 +41,9 @@ class ServerEntity:
 
 @dataclass(slots=True)
 class ServersPageEntity:
+    """
+    One page of servers with the total count.
+    """
     servers: List[ServerEntity]
     total: int
     page: int
@@ -44,7 +51,10 @@ class ServersPageEntity:
 
 @dataclass(slots=True)
 class ServersGetPageEntity:
-    page: int = 1
+    """
+    Page, search and sorting of a page of servers.
+    """
+    page: PageNumber = PageNumber(1)
     search: Optional[Search] = None
     sort_field: ServerSortFieldEnum = ServerSortFieldEnum.ID
     sort_direction: SortDirectionEnum = SortDirectionEnum.DESC
@@ -52,6 +62,9 @@ class ServersGetPageEntity:
 
 @dataclass(slots=True)
 class ServerCreateEntity:
+    """
+    Values of a new game server.
+    """
     name: ServerName
     game_id: int
     loader_id: int
@@ -59,6 +72,9 @@ class ServerCreateEntity:
 
 @dataclass(slots=True)
 class ServerUpdateEntity:
+    """
+    Changed values of a game server. A value that is None does not change.
+    """
     id: int
     name: Optional[ServerName] = None
     version: Optional[LoaderVersion] = None

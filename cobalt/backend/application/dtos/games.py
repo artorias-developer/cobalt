@@ -15,6 +15,9 @@ from application.dtos.loaders import LoaderDto
 
 
 class GameDto(BaseDto):
+    """
+    Game.
+    """
     id: int
     name: str
     loaders: List[LoaderDto]
@@ -22,18 +25,27 @@ class GameDto(BaseDto):
     updated_at: datetime
 
 class GameShortDto(BaseDto):
+    """
+    Game without its loaders.
+    """
     id: int
     name: str
     created_at: datetime
     updated_at: datetime
 
 class GamesPageDto(BaseDto):
+    """
+    One page of games with the total count.
+    """
     games: List[GameDto]
     total: int
     page: int
     pages: int
 
 class GamesGetPageDto(BaseDto):
+    """
+    Page, search and sorting of a page of games.
+    """
     page: int
     search: Optional[str] = None
     sort_field: GameSortFieldEnum = GameSortFieldEnum.ID
@@ -41,7 +53,13 @@ class GamesGetPageDto(BaseDto):
     limit: int = 10
 
 class GameCreateDto(BaseDto):
+    """
+    Values of a new game.
+    """
     name: str
 
 class GameUpdateDto(BaseDto):
+    """
+    Changed values of a game. A value that is None does not change.
+    """
     name: str

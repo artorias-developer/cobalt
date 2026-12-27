@@ -26,10 +26,9 @@ class TransactionsManager(AbstractTransactionsManager):
     """
     Transactions manager for Postgres repositories.
 
-    A single instance is shared across the application, so the active
-    transaction is stored in a ContextVar: every task (request) and every
-    `async with` block gets its own session, and concurrent requests
-    do not overwrite each other's sessions.
+    A single instance is shared across the application, so the active transaction is stored in a ContextVar: every task
+    (request) and every `async with` block gets its own session, and concurrent requests do not overwrite each other's
+    sessions.
     """
     session_factory: async_sessionmaker
     logger: AbstractLogger
@@ -45,8 +44,8 @@ class TransactionsManager(AbstractTransactionsManager):
         Initializes the transaction manager.
 
         Parameters:
-        - session_factory: SQLAlchemy async session factory.
-        - logger: Application logger instance.
+        - session_factory: Factory of the database sessions.
+        - logger: Logger of the application.
 
         Returns:
         - None.

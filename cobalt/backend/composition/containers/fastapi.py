@@ -35,11 +35,11 @@ def setup_fastapi_ioc_container(
     Builds the application's dependency graph.
 
     Parameters:
-    - config: Application configuration.
-    - game_modules: Dictionary of initialized game modules.
+    - config: :class:`ApplicationConfig` of the application.
+    - game_modules: Enabled game modules by their names.
 
     Returns:
-    - ApplicationContainer: ApplicationContainer object.
+    - ApplicationContainer: :class:`ApplicationContainer` that is ready to use.
     """
     logger = create_structlog_logger(
         config=config
@@ -55,6 +55,11 @@ def setup_fastapi_ioc_container(
     )
 
     queue = create_asyncio_queue(
+        logger=logger
+    )
+
+    # Separate, so a deletion does not wait for a long installation.
+    deletion_queue = create_asyncio_queue(
         logger=logger
     )
 
@@ -85,6 +90,7 @@ def setup_fastapi_ioc_container(
         logger=logger,
         hasher=hasher,
         queue=queue,
+        deletion_queue=deletion_queue,
         game_modules=game_modules
     )
 
@@ -100,6 +106,7 @@ def setup_fastapi_ioc_container(
         hasher=hasher,
         scheduler=scheduler,
         queue=queue,
+        deletion_queue=deletion_queue,
         clients=clients_container,
         managers=managers_container,
         mappers=mappers_container,
@@ -119,10 +126,10 @@ def setup_fastapi_app(
     Wires the FastAPI app and router using an already-built dependency container.
 
     Parameters:
-    - app: FastAPI application instance.
-    - router: FastAPI router instance.
-    - config: Application configuration.
-    - container: Already assembled ApplicationContainer.
+    - app: FastAPI application.
+    - router: Router the endpoints are added to.
+    - config: :class:`ApplicationConfig` of the application.
+    - container: Already assembled :class:`ApplicationContainer`.
 
     Returns:
     - None.

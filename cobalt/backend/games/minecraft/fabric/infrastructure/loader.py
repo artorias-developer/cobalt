@@ -17,7 +17,7 @@ from application.contracts.loggers import AbstractLogger
 
 class FabricLoader(AbstractLoader):
     """
-    Minecraft Fabric loader.
+    Minecraft Fabric loader: its versions and download links.
     """
     FABRIC_META_API: str = "https://meta.fabricmc.net/v2"
     DOWNLOAD_LINK: str = "https://meta.fabricmc.net/v2/versions/loader/{game_version}/{loader_version}/{installer_version}/server/jar"
@@ -148,13 +148,14 @@ class FabricLoader(AbstractLoader):
 
     async def get_versions(self) -> List[str]:
         """
-        Gets all available versions.
+        Gets the versions that can be installed, the newest first. Unsupported ones are left out, see
+        :meth:`get_unsupported_versions`.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of available versions.
+        - List: Versions, the newest first.
         """
         try:
             response = await self.http_client.request(
@@ -187,13 +188,16 @@ class FabricLoader(AbstractLoader):
         version: str
     ) -> str:
         """
-        Gets a link for download.
+        Gets the address the installer downloads the game files from.
 
         Parameters:
-        - version: Game version.
+        - version: Version of the game, one of the versions of the loader.
 
         Returns:
-        - str: Download URL.
+        - str: Address of the file.
+
+        Raises:
+        - UnexpectedError: If the source of the game files cannot be reached.
         """
         if not await self._ensure_meta_versions():
             self.logger.error(f'Failed to resolve loader/installer versions for "{self.name}"')
@@ -207,25 +211,25 @@ class FabricLoader(AbstractLoader):
 
     def get_unsupported_versions(self) -> List[str]:
         """
-        Returns the list of unsupported versions.
+        Lists the versions the source offers but that do not work with the images of the dashboard.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of unsupported versions.
+        - List: Versions to leave out.
         """
         return []
 
     def get_default_versions(self) -> List[str]:
         """
-        Gets the default versions.
+        Gets the versions used while the source cannot be reached, for example on the first start without internet.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of available versions.
+        - List: Versions, the newest first.
         """
         return [
             "26.2",

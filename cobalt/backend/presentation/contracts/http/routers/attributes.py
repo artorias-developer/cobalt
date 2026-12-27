@@ -11,117 +11,155 @@ from presentation.contracts.http.routers import AbstractHttpRouter
 
 class AbstractHttpAttributesRouter(AbstractHttpRouter, ABC):
     """
-    Abstract HTTP router for attributes-related operations.
+    HTTP endpoints of the attributes. Implemented by :class:`HttpAttributesRouter`.
     """
 
     @abstractmethod
     async def get_page(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets a paginated list of attributes.
+        Gets one page of attributes.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         ...
 
     @abstractmethod
     async def get_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets an existing attribute.
+        Gets an attribute by the ID.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If the server or the attribute does not exist.
         """
         ...
 
     @abstractmethod
     async def create_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Creates a new attribute.
+        Creates an attribute.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
     @abstractmethod
     async def create_many(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Creates the new attributes.
+        Creates several attributes at once: all of them, or none.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If the list is empty or too long, or if a value is not valid.
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
     @abstractmethod
     async def update_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Updates an existing attribute.
+        Changes an attribute.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If neither a key nor a value is given, or if a value is not valid.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server or the attribute does not exist.
         """
         ...
 
     @abstractmethod
     async def update_many(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Updates an existing attributes.
+        Changes several attributes in one transaction.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If the list is empty or too long, or if a value is not valid.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server or an attribute does not exist.
         """
         ...
 
     @abstractmethod
     async def delete_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Deletes an existing attribute.
+        Deletes an attribute.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If the server or the attribute does not exist.
         """
         ...
 
     @abstractmethod
     async def delete_many(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Deletes an existing attributes.
+        Deletes several attributes in one transaction.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If the server or an attribute does not exist.
         """
         ...

@@ -15,7 +15,7 @@ from application.contracts.loggers import AbstractLogger
 
 class TModLoaderLoader(AbstractLoader):
     """
-    Terraria TModLoader loader.
+    Terraria TModLoader loader: its versions and download links.
     """
     GITHUB_REPOSITORY = "tModLoader/tModLoader"
     DOWNLOAD_LINK = "https://github.com/tModLoader/tModLoader/releases/download/{version}/tModLoader.zip"
@@ -43,13 +43,14 @@ class TModLoaderLoader(AbstractLoader):
 
     async def get_versions(self) -> List[str]:
         """
-        Gets all available versions.
+        Gets the versions that can be installed, the newest first. Unsupported ones are left out, see
+        :meth:`get_unsupported_versions`.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of available versions.
+        - List: Versions, the newest first.
         """
         unsupported_versions = self.get_unsupported_versions()
         default_versions = self.get_default_versions()
@@ -75,13 +76,13 @@ class TModLoaderLoader(AbstractLoader):
         version: str
     ) -> str:
         """
-        Gets a link for download.
+        Gets the address the installer downloads the game files from.
 
         Parameters:
-        - version: Game version.
+        - version: Version of the game, one of the versions of the loader.
 
         Returns:
-        - str: Download URL.
+        - str: Address of the file.
         """
         return self.DOWNLOAD_LINK.format(
             version=version
@@ -89,13 +90,13 @@ class TModLoaderLoader(AbstractLoader):
 
     def get_unsupported_versions(self) -> List[str]:
         """
-        Returns the list of unsupported versions.
+        Lists the versions the source offers but that do not work with the images of the dashboard.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of unsupported versions.
+        - List: Versions to leave out.
         """
         return [
             "v2022.09.47.40",
@@ -136,13 +137,13 @@ class TModLoaderLoader(AbstractLoader):
 
     def get_default_versions(self) -> List[str]:
         """
-        Gets the default versions.
+        Gets the versions used while the source cannot be reached, for example on the first start without internet.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of available versions.
+        - List: Versions, the newest first.
         """
         return [
             "v2026.07.3.0",

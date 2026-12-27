@@ -20,7 +20,7 @@ from application.dtos import (
 
 class LoadersService(AbstractLoadersService):
     """
-    Loaders service.
+    Loaders with a cache in front of the database, see :class:`AbstractLoadersService`.
     """
     cache_client: AbstractCacheClient
     loaders_repository: AbstractLoadersRepository
@@ -44,7 +44,7 @@ class LoadersService(AbstractLoadersService):
         Returns the cache tags of a loader (all keys of the loader).
 
         Parameters:
-        - loader: LoaderDto object.
+        - loader: :class:`LoaderDto`.
 
         Returns:
         - List[str]: Tag keys.
@@ -62,12 +62,12 @@ class LoadersService(AbstractLoadersService):
         loader_id: int
     ) -> None:
         """
-        Drops the cached loader, the cached game that embeds its loaders (with all games pages) and the cached
-        servers of that game (with all servers pages).
+        Drops the cached loader, the cached game that embeds its loaders (with all games pages) and the cached servers
+        of that game (with all servers pages).
 
         Parameters:
-        - game_id: Game ID.
-        - loader_id: Loader ID.
+        - game_id: ID of the game.
+        - loader_id: ID of the loader.
 
         Returns:
         - None.
@@ -100,14 +100,14 @@ class LoadersService(AbstractLoadersService):
         loader_id: int
     ) -> LoaderDto:
         """
-        Gets an existing loader by ID.
+        Gets a loader by the ID.
 
         Parameters:
-        - game_id: Game ID.
-        - loader_id: Loader ID.
+        - game_id: ID of the game.
+        - loader_id: ID of the loader.
 
         Returns:
-        - LoaderDto: LoaderDto object.
+        - LoaderDto: :class:`LoaderDto` that was found.
 
         Raises:
         - NotFoundError: If the loader does not exist.
@@ -158,14 +158,14 @@ class LoadersService(AbstractLoadersService):
         name: str
     ) -> LoaderDto:
         """
-        Gets an existing loader by name.
+        Gets a loader by the name.
 
         Parameters:
-        - game_id: Game ID.
+        - game_id: ID of the game.
         - name: Loader name.
 
         Returns:
-        - LoaderDto: LoaderDto object.
+        - LoaderDto: :class:`LoaderDto` that was found.
 
         Raises:
         - NotFoundError: If the loader does not exist.
@@ -216,14 +216,19 @@ class LoadersService(AbstractLoadersService):
         dto: LoaderCreateDto
     ) -> LoaderDto:
         """
-        Creates a new loader.
+        Creates a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - dto: LoaderCreateDto object.
+        - game_id: ID of the game.
+        - dto: :class:`LoaderCreateDto` with the values of the new loader.
 
         Returns:
-        - LoaderDto: LoaderDto object.
+        - LoaderDto: :class:`LoaderDto` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the game already has a loader with this name.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         mapped_entity = self.loaders_mapper.create_dto_to_entity(
             dto=dto
@@ -261,14 +266,20 @@ class LoadersService(AbstractLoadersService):
         dto: LoaderUpdateDto
     ) -> LoaderDto:
         """
-        Updates an existing loader.
+        Changes a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - dto: LoaderUpdateDto object.
+        - game_id: ID of the game.
+        - dto: :class:`LoaderUpdateDto` with the changed values.
 
         Returns:
-        - LoaderDto: LoaderDto object.
+        - LoaderDto: :class:`LoaderDto` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the game already has a loader with this name.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the loader does not exist.
         """
         mapped_entity = self.loaders_mapper.update_dto_to_entity(
             dto=dto
@@ -297,14 +308,17 @@ class LoadersService(AbstractLoadersService):
         loader_id: int
     ) -> None:
         """
-        Deletes an existing loader.
+        Deletes a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - loader_id: Loader ID.
+        - game_id: ID of the game.
+        - loader_id: ID of the loader.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the loader does not exist.
         """
         deleted_entity = await self.loaders_repository.delete_one(
             game_id=game_id,

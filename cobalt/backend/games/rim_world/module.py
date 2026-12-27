@@ -15,7 +15,7 @@ from games.rim_world.together.infrastructure import TogetherLoader
 
 class RimWorldGameModule(AbstractGameModule):
     """
-    RimWorld game module.
+    RimWorld with its loaders.
     """
     app_environment: EnvironmentEnum
     game_module_root_dir: Path
@@ -40,13 +40,13 @@ class RimWorldGameModule(AbstractGameModule):
 
     def get_loaders(self) -> List:
         """
-        Gets list of loaders for the game module.
+        Creates the loaders of the game. :meth:`AbstractGameModule.setup_loaders` registers them.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of loader instances.
+        - List: Loaders of the game.
         """
         together_build_dir = self.game_module_root_dir / "together" / "build"
 
