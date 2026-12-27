@@ -17,6 +17,9 @@ from presentation.http.fastapi.v1.schemas.settings import SettingsSchema
 
 
 class UserSchema(BaseModel):
+    """
+    User in a response.
+    """
     id: int = Field(
         ...,
         title="User id",
@@ -71,6 +74,9 @@ class UserSchema(BaseModel):
     )
 
 class UserMeSchema(BaseModel):
+    """
+    Signed-in user with the settings in a response.
+    """
     id: int = Field(
         ...,
         title="User id",
@@ -135,6 +141,9 @@ class UserMeSchema(BaseModel):
     )
 
 class UsersPageSchema(BaseModel):
+    """
+    One page of users with the total count in a response.
+    """
     users: List[UserSchema] = Field(
         ...,
         title="Users",
@@ -190,6 +199,9 @@ class UsersPageSchema(BaseModel):
     )
 
 class UsersGetPageSchema(BaseModel):
+    """
+    Query of a page of users with the page, search and sorting.
+    """
     page: int = Field(
         1,
         title="Page",
@@ -234,6 +246,9 @@ class UsersGetPageSchema(BaseModel):
     )
 
 class UserCreateSchema(BaseModel):
+    """
+    Request body with the values of a new user.
+    """
     login: str = Field(
         ...,
         title="Login",
@@ -264,6 +279,9 @@ class UserCreateSchema(BaseModel):
     )
 
 class UserUpdateSchema(BaseModel):
+    """
+    Request body with the changed values of a user. A value that is left out does not change.
+    """
     login: Optional[str] = Field(
         None,
         title="Login",
@@ -294,6 +312,9 @@ class UserUpdateSchema(BaseModel):
     )
 
 class UsersDeleteSchema(RootModel):
+    """
+    Request body with the IDs of the users to delete.
+    """
     root: List[int] = Field(
         ...,
         title="User ids",

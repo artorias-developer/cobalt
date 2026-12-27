@@ -14,14 +14,14 @@ def create_redis_client(
     logger: AbstractLogger
 ) -> AbstractCacheClient:
     """
-    Creates a Redis client.
+    Creates the Redis client. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
-    - logger: AbstractLogger object.
+    - config: :class:`ApplicationConfig` of the application.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractCacheClient: AbstractCacheClient object.
+    - AbstractCacheClient: :class:`RedisClient` that is ready to use.
     """
     return RedisClient(
         redis_url=config.redis.url,

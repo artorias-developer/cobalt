@@ -31,7 +31,7 @@ from infrastructure.databases.shared import (
 
 class LoadersRepository(AbstractLoadersRepository, BaseRepository):
     """
-    Repository for working with the 'games_loaders' table.
+    Repository of the 'games_loaders' table, see :class:`AbstractLoadersRepository`.
     """
     loaders_mapper: AbstractLoadersRepositoryMapper
     logger: AbstractLogger
@@ -53,14 +53,19 @@ class LoadersRepository(AbstractLoadersRepository, BaseRepository):
         operation: RepositoryOperationsEnum
     ) -> None:
         """
-        Handles IntegrityError exceptions for loader operations.
+        Turns an integrity error of Postgres into an error for the user. An unknown one is logged and hidden from the
+        user.
 
         Parameters:
-        - e: The IntegrityError exception.
-        - operation: The operation that caused the error.
+        - e: Error of the database.
+        - operation: Operation that failed.
 
         Returns:
         - None.
+
+        Raises:
+        - ConflictError: If the game already has a loader with this name.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         sqlstate = getattr(e.orig, "sqlstate", None)
         details = self.parse_asyncpg_detail_to_dict(e)
@@ -84,15 +89,15 @@ class LoadersRepository(AbstractLoadersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[LoaderEntity]:
         """
-        Gets an existing loader by ID.
+        Gets a loader by the ID.
 
         Parameters:
-        - loader_id: Loader ID.
-        - game_id: Game ID.
-        - session: AsyncSession object.
+        - loader_id: ID of the loader.
+        - game_id: ID of the game.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` that was found, or None if it does not exist.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -119,15 +124,15 @@ class LoadersRepository(AbstractLoadersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[LoaderEntity]:
         """
-        Gets an existing loader by name.
+        Gets a loader by the name.
 
         Parameters:
         - name: Name of the loader.
         - game_id: Game Loader ID.
-        - session: AsyncSession object.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` that was found, or None if it does not exist.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -154,15 +159,19 @@ class LoadersRepository(AbstractLoadersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> LoaderEntity:
         """
-        Creates a new loader.
+        Creates a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - entity: LoaderCreateEntity object.
-        - session: AsyncSession object.
+        - game_id: ID of the game.
+        - entity: :class:`LoaderCreateEntity` with the values of the new loader.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` that was created.
+
+        Raises:
+        - ConflictError: If the game already has a loader with this name.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -200,15 +209,19 @@ class LoadersRepository(AbstractLoadersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[LoaderEntity]:
         """
-        Updates an existing loader.
+        Changes a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - entity: LoaderUpdateEntity object.
-        - session: AsyncSession object.
+        - game_id: ID of the game.
+        - entity: :class:`LoaderUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If the game already has a loader with this name.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -257,15 +270,15 @@ class LoadersRepository(AbstractLoadersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[LoaderEntity]:
         """
-        Deletes an existing loader.
+        Deletes a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - loader_id: Loader ID.
-        - session: AsyncSession object.
+        - game_id: ID of the game.
+        - loader_id: ID of the loader.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` that was deleted, or None if it does not exist.
         """
         session_provided = session is not None
 

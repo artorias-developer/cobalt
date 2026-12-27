@@ -62,6 +62,7 @@ import { useNotification } from "@kyvg/vue3-notification"
 import { useUserStore } from "@/stores"
 import { HTTP_AUTH_API_SERVICE_KEY, HTTP_USERS_API_SERVICE_KEY } from "@/constants"
 import { RouteEnum } from "@/types"
+import { getErrorMessage, getErrorStatus } from "@/helpers"
 
 import Block from "@/components/ui/Block.vue"
 import FormInput from "@/components/ui/forms/FormInput.vue"
@@ -69,6 +70,11 @@ import ButtonSolid from "@/components/ui/buttons/ButtonSolid.vue"
 import Form from "@/components/ui/forms/Form.vue"
 
 import logoIcon from "@/assets/images/svg/logo-full.svg"
+
+/**
+ * HTTP status of a sign-in attempt rejected by the rate limit.
+ */
+const TOO_MANY_REQUESTS_STATUS = 429
 
 const httpAuthApiService = inject(HTTP_AUTH_API_SERVICE_KEY)!
 const httpUsersApiService = inject(HTTP_USERS_API_SERVICE_KEY)!
@@ -83,14 +89,8 @@ const password = ref<string>("")
 const isLogin = ref<boolean>(false)
 
 /**
- * Handles the login form submission.
- * On success fetches the current user and redirects to the dashboard.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Signs the user in, loads the user with the settings and opens the dashboard. Too many attempts are stopped
+ * by nginx (429), they get an own message because nginx sends no translated text.
  */
 async function handleLogin(): Promise<void> {
   if (isLogin.value) return
@@ -109,10 +109,15 @@ async function handleLogin(): Promise<void> {
     await router.push({
       name: RouteEnum.DASHBOARD
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
+    // The limit is answered by nginx, without a translated message.
+    const fallbackText = getErrorStatus(error) === TOO_MANY_REQUESTS_STATUS
+      ? t("login.signIn.tooManyAttempts")
+      : t("login.signIn.error")
+
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("login.signIn.error")
+      text: getErrorMessage(error, fallbackText)
     })
   } finally {
     isLogin.value = false

@@ -8,7 +8,7 @@
 import { PermissionEnum } from "@/types"
 
 /**
- * Represents a role object.
+ * Role with its {@link PermissionEnum} list. Every user has exactly one.
  */
 export interface RoleEntity {
   id: number
@@ -19,7 +19,7 @@ export interface RoleEntity {
 }
 
 /**
- * Represents a paginated roles page object.
+ * One page of {@link RoleEntity} with the total count.
  */
 export interface RolesPageEntity {
   roles: RoleEntity[]

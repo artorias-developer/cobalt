@@ -15,19 +15,23 @@ from application.dtos import (
 
 class AbstractLogsService(ABC):
     """
-    Abstract logs service.
+    Logs of the dashboard and of the game servers: the history and the live lines. Implemented by :class:`LogsService`.
     """
 
     @abstractmethod
     async def host_all(self) -> List[LogDto]:
         """
-        Gets a list of all host logs.
+        Gets the latest log lines of the dashboard.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of LogDto objects.
+        - List: :class:`LogDto` objects, from old to new.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist, or if the dashboard has not written any logs.
         """
         ...
 
@@ -37,13 +41,18 @@ class AbstractLogsService(ABC):
         server_id: int
     ) -> List[LogDto]:
         """
-        Gets a list of all server logs.
+        Gets the latest console lines of a server.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - List: List of LogDto objects.
+        - List: :class:`LogDto` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If the server does not exist, if the container does not exist, or if the server has not written
+          any logs.
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         ...
 
@@ -53,10 +62,10 @@ class AbstractLogsService(ABC):
         connection_id: int
     ) -> None:
         """
-        Subscribes to host live logs.
+        Starts sending the new log lines of the host to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -70,14 +79,17 @@ class AbstractLogsService(ABC):
         dto: LogsSubscribeServerDto
     ) -> None:
         """
-        Subscribes to server live logs.
+        Starts sending the new log lines of a server to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: LogsServerSubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`LogsSubscribeServerDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
         """
         ...
 
@@ -87,10 +99,10 @@ class AbstractLogsService(ABC):
         connection_id: int
     ) -> None:
         """
-        Unsubscribes from host live logs.
+        Stops sending the new log lines of the host to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -104,11 +116,11 @@ class AbstractLogsService(ABC):
         dto: LogsUnsubscribeServerDto
     ) -> None:
         """
-        Unsubscribes from server live logs.
+        Stops sending the new log lines of a server to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: LogsServerUnsubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`LogsUnsubscribeServerDto`.
 
         Returns:
         - None.

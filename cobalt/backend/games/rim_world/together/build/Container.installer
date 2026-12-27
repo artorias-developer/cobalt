@@ -1,4 +1,4 @@
-FROM alpine:3.24.2 AS downloader
+FROM alpine:3.25.1 AS downloader
 
 RUN apk add --no-cache \
         unzip
@@ -13,7 +13,7 @@ RUN unzip server.zip \
     && rm -f server.zip \
     && chmod +x GameServer
 
-FROM alpine:3.24.2
+FROM alpine:3.25.1
 
 RUN apk add --no-cache \
         bash \

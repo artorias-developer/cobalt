@@ -26,13 +26,10 @@ import NotFound from "@/components/widgets/NotFound.vue"
 const userStore = useUserStore()
 
 /**
- * Checks whether the current user has access to view roles.
+ * Checks the right to open this page. Without it the page shows a message instead of the content,
+ * the backend refuses the data as well.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.ROLES_VIEW}.
  */
 const hasRolesViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.ROLES_VIEW)

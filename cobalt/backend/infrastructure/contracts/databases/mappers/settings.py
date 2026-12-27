@@ -11,7 +11,7 @@ from domain.entities import SettingsEntity, SettingsUpdateEntity
 
 class AbstractSettingsRepositoryMapper(ABC):
     """
-    Abstract settings repository mapper.
+    Converts the settings between database models and entities. Implemented by :class:`SettingsRepositoryMapper`.
     """
 
     @abstractmethod
@@ -20,13 +20,13 @@ class AbstractSettingsRepositoryMapper(ABC):
         model: Any
     ) -> SettingsEntity:
         """
-        Converts ORM model to SettingsEntity object.
+        Converts a database row to :class:`SettingsEntity`.
 
         Parameters:
-        - model: ORM model.
+        - model: Row loaded from the database.
 
         Returns:
-        - SettingsEntity: SettingsEntity object.
+        - SettingsEntity: :class:`SettingsEntity` with the same data.
         """
         ...
 
@@ -37,13 +37,13 @@ class AbstractSettingsRepositoryMapper(ABC):
         entity: SettingsUpdateEntity
     ) -> Any:
         """
-        Updates ORM model with data from SettingsUpdateEntity object.
+        Writes the changed values of :class:`SettingsUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: ORM model.
-        - entity: SettingsUpdateEntity object.
+        - model: Row loaded from the database.
+        - entity: :class:`SettingsUpdateEntity` with the changed values.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...

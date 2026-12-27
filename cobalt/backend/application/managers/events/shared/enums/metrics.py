@@ -8,7 +8,7 @@ from enum import StrEnum
 
 class MetricEventEnum(StrEnum):
     """
-    WebSocket metrics events enum.
+    WebSocket events of the metrics. The frontend has the same list.
     """
     SUBSCRIBE_HOST_CPU = "metrics_subscribe_host_cpu"
     UNSUBSCRIBE_HOST_CPU = "metrics_unsubscribe_host_cpu"

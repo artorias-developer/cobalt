@@ -18,7 +18,7 @@ from domain.entities import (
 
 class AbstractUsersRepository(ABC):
     """
-    Abstract users repository.
+    Storage of the users. The services depend on it and not on a database. Implemented by :class:`UsersRepository`.
     """
 
     @abstractmethod
@@ -28,14 +28,14 @@ class AbstractUsersRepository(ABC):
         session: Optional[Any] = None
     ) -> UsersPageEntity:
         """
-        Gets a paginated list of users.
+        Gets one page of users.
 
         Parameters:
-        - entity: UsersGetPageEntity object.
-        - session: Session object.
+        - entity: :class:`UsersGetPageEntity` with the page, search and sorting.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UsersPageEntity: UsersPageEntity object.
+        - UsersPageEntity: :class:`UsersPageEntity` with the rows and the total count.
         """
         ...
 
@@ -46,14 +46,14 @@ class AbstractUsersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[UserEntity]:
         """
-        Gets an existing user by ID.
+        Gets a user by the ID.
 
         Parameters:
-        - user_id: User ID.
-        - session: Session object.
+        - user_id: ID of the user.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` that was found, or None if it does not exist.
         """
         ...
 
@@ -64,14 +64,14 @@ class AbstractUsersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[UserEntity]:
         """
-        Gets an existing user by login.
+        Gets a user by the login.
 
         Parameters:
         - login: Login of the user.
-        - session: Session object.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` that was found, or None if it does not exist.
         """
         ...
 
@@ -82,14 +82,19 @@ class AbstractUsersRepository(ABC):
         session: Optional[Any] = None
     ) -> UserEntity:
         """
-        Creates a new user.
+        Creates a user.
 
         Parameters:
-        - entity: UserCreateEntity object.
-        - session: Session object.
+        - entity: :class:`UserCreateEntity` with the values of the new user.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` that was created.
+
+        Raises:
+        - NotFoundError: If the role does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -100,14 +105,19 @@ class AbstractUsersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[UserEntity]:
         """
-        Updates an existing user.
+        Changes a user.
 
         Parameters:
-        - entity: UserUpdateEntity object.
-        - session: Session object.
+        - entity: :class:`UserUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - NotFoundError: If the role does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -118,14 +128,14 @@ class AbstractUsersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[UserEntity]:
         """
-        Deletes an existing user.
+        Deletes a user.
 
         Parameters:
-        - user_id: User ID.
-        - session: Session object.
+        - user_id: ID of the user.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` that was deleted, or None if it does not exist.
         """
         ...
 
@@ -136,13 +146,13 @@ class AbstractUsersRepository(ABC):
         session: Optional[Any] = None
     ) -> List[UserEntity]:
         """
-        Deletes multiple existing users.
+        Deletes several users with one statement. IDs that do not exist are skipped.
 
         Parameters:
-        - user_ids: Batch of user IDs.
-        - session: Session object.
+        - user_ids: IDs of the users.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of UserEntity objects.
+        - List: :class:`UserEntity` objects.
         """
         ...

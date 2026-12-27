@@ -1,0 +1,11 @@
+/*
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+/**
+ * WebSocket server URL.
+ */
+export const WS_URL = `wss://${window.location.host}/api/v1/ws`

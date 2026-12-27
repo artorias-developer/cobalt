@@ -15,7 +15,7 @@ from games.seven_days_to_die.vanilla.infrastructure import VanillaLoader
 
 class SevenDaysToDieGameModule(AbstractGameModule):
     """
-    7 Days to Die game module.
+    7 Days to Die with its loaders.
     """
     app_environment: EnvironmentEnum
     game_module_root_dir: Path
@@ -40,13 +40,13 @@ class SevenDaysToDieGameModule(AbstractGameModule):
 
     def get_loaders(self) -> List:
         """
-        Gets list of loaders for the game module.
+        Creates the loaders of the game. :meth:`AbstractGameModule.setup_loaders` registers them.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of loader instances.
+        - List: Loaders of the game.
         """
         vanilla_build_dir = self.game_module_root_dir / "vanilla" / "build"
 

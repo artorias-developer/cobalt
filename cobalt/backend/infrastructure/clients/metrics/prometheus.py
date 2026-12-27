@@ -16,7 +16,7 @@ from application.contracts.loggers import AbstractLogger
 
 class PrometheusClient(AbstractMetricsClient):
     """
-    Prometheus client.
+    Metrics client that asks Prometheus with PromQL queries.
     """
     _DEFAULT_INTERVAL: str = "1m"
     _DEFAULT_STEP: int = 3
@@ -38,8 +38,8 @@ class PrometheusClient(AbstractMetricsClient):
 
     async def initialize(self) -> None:
         """
-        Open the underlying HTTP client session and prepare the client for use. Should be called on
-        application startup if the client isn't used as an async context manager.
+        Open the underlying HTTP client session and prepare the client for use. Should be called on application startup
+        if the client isn't used as an async context manager.
 
         Parameters:
         - None.
@@ -51,8 +51,8 @@ class PrometheusClient(AbstractMetricsClient):
 
     async def close(self) -> None:
         """
-        Close the underlying HTTP client session and free its connections. Should be called on application
-        shutdown if the client wasn't used as an async context manager.
+        Close the underlying HTTP client session and free its connections. Should be called on application shutdown if
+        the client wasn't used as an async context manager.
 
         Parameters:
         - None.
@@ -98,12 +98,12 @@ class PrometheusClient(AbstractMetricsClient):
         container: str
     ) -> str:
         """
-        Builds PromQL query for container CPU metrics.
-        Returns 0 if container CPU usage metric is stale (not updated recently).
+        Builds PromQL query for container CPU metrics. Returns 0 if container CPU usage metric is stale (not updated
+        recently).
 
         Parameters:
         - interval: Query interval.
-        - container: Container name.
+        - container: Name of the container.
 
         Returns:
         - str: PromQL query.
@@ -121,12 +121,11 @@ class PrometheusClient(AbstractMetricsClient):
         container: str
     ) -> str:
         """
-        Builds PromQL query for container memory metrics.
-        Returns 0 if container memory metric is stale (not updated recently).
+        Builds PromQL query for container memory metrics. Returns 0 if container memory metric is stale (not updated
+        recently).
 
         Parameters:
-        - interval: Query interval.
-        - container: Container name.
+        - container: Name of the container.
 
         Returns:
         - str: PromQL query.
@@ -145,8 +144,7 @@ class PrometheusClient(AbstractMetricsClient):
         containers: List[str]
     ) -> str:
         """
-        Builds PromQL query for multiple containers CPU metrics.
-        Returns 0 for containers with stale metrics.
+        Builds PromQL query for multiple containers CPU metrics. Returns 0 for containers with stale metrics.
 
         Parameters:
         - interval: Query interval.
@@ -167,11 +165,9 @@ class PrometheusClient(AbstractMetricsClient):
         containers: List[str]
     ) -> str:
         """
-        Builds PromQL query for multiple containers memory metrics.
-        Returns 0 for containers with stale metrics.
+        Builds PromQL query for multiple containers memory metrics. Returns 0 for containers with stale metrics.
 
         Parameters:
-        - interval: Query interval.
         - containers: List of container names.
 
         Returns:
@@ -222,13 +218,13 @@ class PrometheusClient(AbstractMetricsClient):
         series: List[Tuple[datetime, float]]
     ) -> List[MetricPoint]:
         """
-        Converts a time series to a list of MetricPoint objects.
+        Converts a time series to a list of :class:`MetricPoint` objects.
 
         Parameters:
         - series: List of (datetime, float) tuples.
 
         Returns:
-        - List: List of MetricPoint objects.
+        - List: :class:`MetricPoint` objects.
         """
         return [
             MetricPoint(
@@ -246,7 +242,7 @@ class PrometheusClient(AbstractMetricsClient):
         Executes instant query and returns single value.
 
         Parameters:
-        - query: PromQL query string.
+        - query: PromQL query.
 
         Returns:
         - float: Metric value.
@@ -279,7 +275,7 @@ class PrometheusClient(AbstractMetricsClient):
         Executes instant query and returns multiple values grouped by name.
 
         Parameters:
-        - query: PromQL query string.
+        - query: PromQL query.
 
         Returns:
         - Dict: Dictionary mapping name to metric value.
@@ -323,7 +319,7 @@ class PrometheusClient(AbstractMetricsClient):
         Executes range query and returns time series.
 
         Parameters:
-        - query: PromQL query string.
+        - query: PromQL query.
         - start_time: Start time.
         - end_time: End time.
         - step: Step in seconds.
@@ -362,13 +358,13 @@ class PrometheusClient(AbstractMetricsClient):
 
     async def host_last_cpu(self) -> Optional[MetricPoint]:
         """
-        Gets last host CPU metric value.
+        Gets the latest CPU load of the host.
 
         Parameters:
         - None.
 
         Returns:
-        - MetricPoint: MetricPoint object.
+        - MetricPoint: :class:`MetricPoint` with the latest value, or None if it does not exist.
         """
         cpu_query = self._build_host_cpu_query(
             interval=self._DEFAULT_INTERVAL
@@ -388,13 +384,13 @@ class PrometheusClient(AbstractMetricsClient):
 
     async def host_last_ram(self) -> Optional[MetricPoint]:
         """
-        Gets last host RAM metric value.
+        Gets the latest memory usage of the host.
 
         Parameters:
         - None.
 
         Returns:
-        - MetricPoint: MetricPoint object.
+        - MetricPoint: :class:`MetricPoint` with the latest value, or None if it does not exist.
         """
         memory_query = self._build_host_memory_query(
             interval=self._DEFAULT_INTERVAL
@@ -414,13 +410,13 @@ class PrometheusClient(AbstractMetricsClient):
 
     async def host_all_cpu(self) -> List[MetricPoint]:
         """
-        Gets list of host CPU metrics.
+        Gets the history of the CPU load of the host for the chart.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of MetricPoint objects.
+        - List: :class:`MetricPoint` objects, from old to new.
         """
         start_time, end_time = self._get_time_range()
 
@@ -444,13 +440,13 @@ class PrometheusClient(AbstractMetricsClient):
 
     async def host_all_ram(self) -> List[MetricPoint]:
         """
-        Gets list of host RAM metrics.
+        Gets the history of the memory usage of the host for the chart.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of MetricPoint objects.
+        - List: :class:`MetricPoint` objects, from old to new.
         """
         start_time, end_time = self._get_time_range()
 
@@ -477,13 +473,13 @@ class PrometheusClient(AbstractMetricsClient):
         container: str
     ) -> Optional[MetricPoint]:
         """
-        Gets last container CPU metric value.
+        Gets the latest CPU load of a container.
 
         Parameters:
-        - container: Container name.
+        - container: Name of the container.
 
         Returns:
-        - MetricPoint: MetricPoint object.
+        - MetricPoint: :class:`MetricPoint` with the latest value, or None if it does not exist.
         """
         cpu_query = self._build_container_cpu_query(
             interval=self._DEFAULT_INTERVAL,
@@ -507,13 +503,13 @@ class PrometheusClient(AbstractMetricsClient):
         container: str
     ) -> Optional[MetricPoint]:
         """
-        Gets last container RAM metric value.
+        Gets the latest memory usage of a container.
 
         Parameters:
-        - container: Container name.
+        - container: Name of the container.
 
         Returns:
-        - MetricPoint: MetricPoint object.
+        - MetricPoint: :class:`MetricPoint` with the latest value, or None if it does not exist.
         """
         memory_query = self._build_container_memory_query(
             container=container
@@ -536,13 +532,13 @@ class PrometheusClient(AbstractMetricsClient):
         container: str
     ) -> List[MetricPoint]:
         """
-        Gets list of container CPU metrics.
+        Gets the history of the CPU load of a container for the chart.
 
         Parameters:
-        - container: Container name.
+        - container: Name of the container.
 
         Returns:
-        - List: List of MetricPoint objects.
+        - List: :class:`MetricPoint` objects, from old to new.
         """
         start_time, end_time = self._get_time_range()
 
@@ -570,13 +566,13 @@ class PrometheusClient(AbstractMetricsClient):
         container: str
     ) -> List[MetricPoint]:
         """
-        Gets list of container RAM metrics.
+        Gets the history of the memory usage of a container for the chart.
 
         Parameters:
-        - container: Container name.
+        - container: Name of the container.
 
         Returns:
-        - List: List of MetricPoint objects.
+        - List: :class:`MetricPoint` objects, from old to new.
         """
         start_time, end_time = self._get_time_range()
 
@@ -603,13 +599,13 @@ class PrometheusClient(AbstractMetricsClient):
         containers: List[str]
     ) -> Dict[str, MetricPoint]:
         """
-        Gets last CPU metrics for multiple containers.
+        Gets the latest CPU load of several containers with one query.
 
         Parameters:
         - containers: List of container names.
 
         Returns:
-        - Dict: Dictionary mapping container name to MetricPoint.
+        - Dict: Dictionary mapping container name to :class:`MetricPoint`.
         """
         if not containers:
             return {}
@@ -636,13 +632,13 @@ class PrometheusClient(AbstractMetricsClient):
         containers: List[str]
     ) -> Dict[str, MetricPoint]:
         """
-        Gets last RAM metrics for multiple containers.
+        Gets the latest memory usage of several containers with one query.
 
         Parameters:
         - containers: List of container names.
 
         Returns:
-        - Dict: Dictionary mapping container name to MetricPoint.
+        - Dict: Dictionary mapping container name to :class:`MetricPoint`.
         """
         if not containers:
             return {}

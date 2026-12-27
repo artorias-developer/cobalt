@@ -25,6 +25,8 @@ ARG INSTALLATION_DIR
 
 WORKDIR ${INSTALLATION_DIR}
 
+COPY data/ server_files/
+COPY --chmod=755 scripts/runtime.sh server_files/
 COPY --chmod=755 scripts/upgrader.sh ./
 
 CMD ["/bin/bash", "-c", "exec ./upgrader.sh"]

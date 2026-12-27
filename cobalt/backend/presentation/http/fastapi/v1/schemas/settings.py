@@ -16,6 +16,9 @@ from domain.enums import (
 
 
 class SettingsSchema(BaseModel):
+    """
+    Settings of a user in a response.
+    """
     id: int = Field(
         ...,
         title="Settings id",
@@ -74,6 +77,9 @@ class SettingsSchema(BaseModel):
     )
 
 class SettingsUpdateSchema(BaseModel):
+    """
+    Request body with the changed settings.
+    """
     language: Optional[LanguageEnum] = Field(
         None,
         title="Language",

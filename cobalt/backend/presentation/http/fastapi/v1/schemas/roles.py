@@ -16,6 +16,9 @@ from domain.enums import (
 
 
 class RoleSchema(BaseModel):
+    """
+    Role in a response.
+    """
     id: int = Field(
         ...,
         title="Role id",
@@ -64,6 +67,9 @@ class RoleSchema(BaseModel):
     )
 
 class RolesPageSchema(BaseModel):
+    """
+    One page of roles with the total count in a response.
+    """
     roles: List[RoleSchema] = Field(
         ...,
         title="Roles",
@@ -113,6 +119,9 @@ class RolesPageSchema(BaseModel):
     )
 
 class RolesGetPageSchema(BaseModel):
+    """
+    Query of a page of roles with the page, search and sorting.
+    """
     page: int = Field(
         1,
         title="Page",
@@ -157,6 +166,9 @@ class RolesGetPageSchema(BaseModel):
     )
 
 class RoleCreateSchema(BaseModel):
+    """
+    Request body with the values of a new role.
+    """
     name: str = Field(
         ...,
         title="Role name",
@@ -183,6 +195,9 @@ class RoleCreateSchema(BaseModel):
     )
 
 class RoleUpdateSchema(BaseModel):
+    """
+    Request body with the changed values of a role. A value that is left out does not change.
+    """
     name: Optional[str] = Field(
         None,
         title="Role name",
@@ -209,6 +224,9 @@ class RoleUpdateSchema(BaseModel):
     )
 
 class RolesDeleteSchema(RootModel):
+    """
+    Request body with the IDs of the roles to delete.
+    """
     root: List[int] = Field(
         ...,
         title="Role ids",

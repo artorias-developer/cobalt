@@ -12,7 +12,7 @@ from application.dtos import MetricDto
 
 class AbstractMetricsServiceMapper(ABC):
     """
-    Abstract mapper for metrics service.
+    Converts the metrics between entities and DTOs. Implemented by :class:`MetricsServiceMapper`.
     """
 
     @abstractmethod
@@ -21,13 +21,13 @@ class AbstractMetricsServiceMapper(ABC):
         dataclass: MetricPoint
     ) -> MetricDto:
         """
-        Converts MetricPoint object to MetricDto object.
+        Converts :class:`MetricPoint` to :class:`MetricDto`.
 
         Parameters:
-        - dataclass: MetricPoint object.
+        - dataclass: :class:`MetricPoint`.
 
         Returns:
-        - MetricDto: MetricDto object.
+        - MetricDto: :class:`MetricDto` with the same data.
         """
         ...
 
@@ -37,12 +37,12 @@ class AbstractMetricsServiceMapper(ABC):
         dataclasses: List[MetricPoint]
     ) -> List[MetricDto]:
         """
-        Converts MetricPoint objects to MetricDto objects.
+        Converts every :class:`MetricPoint` to :class:`MetricDto`.
 
         Parameters:
-        - dataclasses: List of MetricPoint objects.
+        - dataclasses: :class:`MetricPoint` objects.
 
         Returns:
-        - List: List of MetricDto objects.
+        - List: :class:`MetricDto` objects.
         """
         ...

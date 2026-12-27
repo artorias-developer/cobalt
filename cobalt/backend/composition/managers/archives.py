@@ -9,12 +9,12 @@ from infrastructure.managers import ArchivesManager
 
 def create_archives_manager() -> AbstractArchivesManager:
     """
-    Creates the archives manager.
+    Creates the archives manager. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractArchivesManager: AbstractArchivesManager object.
+    - AbstractArchivesManager: :class:`ArchivesManager` that is ready to use.
     """
     return ArchivesManager()

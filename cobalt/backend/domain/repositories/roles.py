@@ -18,7 +18,7 @@ from domain.entities import (
 
 class AbstractRolesRepository(ABC):
     """
-    Abstract roles repository.
+    Storage of the roles. The services depend on it and not on a database. Implemented by :class:`RolesRepository`.
     """
 
     @abstractmethod
@@ -28,14 +28,14 @@ class AbstractRolesRepository(ABC):
         session: Optional[Any] = None
     ) -> RolesPageEntity:
         """
-        Gets a paginated list of roles.
+        Gets one page of roles.
 
         Parameters:
-        - entity: RolesGetPageEntity object.
-        - session: Session object.
+        - entity: :class:`RolesGetPageEntity` with the page, search and sorting.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - RolesPageEntity: RolesPageEntity object.
+        - RolesPageEntity: :class:`RolesPageEntity` with the rows and the total count.
         """
         ...
 
@@ -46,14 +46,14 @@ class AbstractRolesRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[RoleEntity]:
         """
-        Gets an existing role by ID.
+        Gets a role by the ID.
 
         Parameters:
-        - role_id: Role ID.
-        - session: Session object.
+        - role_id: ID of the role.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - RoleEntity: RoleEntity object.
+        - RoleEntity: :class:`RoleEntity` that was found, or None if it does not exist.
         """
         ...
 
@@ -64,14 +64,18 @@ class AbstractRolesRepository(ABC):
         session: Optional[Any] = None
     ) -> RoleEntity:
         """
-        Creates a new role.
+        Creates a role.
 
         Parameters:
-        - entity: RoleCreateEntity object.
-        - session: Session object.
+        - entity: :class:`RoleCreateEntity` with the values of the new role.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - RoleEntity: RoleEntity object.
+        - RoleEntity: :class:`RoleEntity` that was created.
+
+        Raises:
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -82,14 +86,18 @@ class AbstractRolesRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[RoleEntity]:
         """
-        Updates an existing role.
+        Changes a role.
 
         Parameters:
-        - entity: RoleUpdateEntity object.
-        - session: Session object.
+        - entity: :class:`RoleUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - RoleEntity: RoleEntity object.
+        - RoleEntity: :class:`RoleEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -100,14 +108,18 @@ class AbstractRolesRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[RoleEntity]:
         """
-        Deletes an existing role.
+        Deletes a role.
 
         Parameters:
-        - role_id: Role ID.
-        - session: Session object.
+        - role_id: ID of the role.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - RoleEntity: RoleEntity object.
+        - RoleEntity: :class:`RoleEntity` that was deleted, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -118,13 +130,17 @@ class AbstractRolesRepository(ABC):
         session: Optional[Any] = None
     ) -> List[RoleEntity]:
         """
-        Deletes multiple existing roles.
+        Deletes several roles with one statement. IDs that do not exist are skipped.
 
         Parameters:
-        - role_ids: Batch of role IDs.
-        - session: Session object.
+        - role_ids: IDs of the roles.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of RoleEntity objects.
+        - List: :class:`RoleEntity` objects.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...

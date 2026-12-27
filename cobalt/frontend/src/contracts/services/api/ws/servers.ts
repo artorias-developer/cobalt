@@ -8,30 +8,21 @@
 import type { ServerStateEntity, WsMessageEntity } from "@/types"
 
 /**
- * Interface for logs WebSocket service operations.
- * Defines contract for managing live log subscriptions.
- * Implementation-agnostic - not tied to any specific WS client.
+ * Live states of the game servers: installation, upgrade and deletion progress, start and stop.
+ * Implemented by {@link WsServersApiService}.
  */
 export interface IWsServersApiService {
   /**
-   * Subscribes to servers states and registers a handler.
+   * Starts receiving the state changes of all servers.
    *
-   * Parameters:
-   * - handler: Callback function for incoming server states.
-   *
-   * Returns:
-   * - void.
+   * @param handler - Called with every change. A change carries only the fields that are different.
    */
   subscribeStates(handler: (states: WsMessageEntity<ServerStateEntity>) => void): void
 
   /**
-   * Unsubscribes from servers states and removes the handler.
+   * Stops what {@link IWsServersApiService.subscribeStates} started.
    *
-   * Parameters:
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
+   * @param handler - The same function that was passed on subscribe.
    */
   unsubscribeStates(handler: (states: WsMessageEntity<ServerStateEntity>) => void): void
 }

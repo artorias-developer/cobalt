@@ -1,3 +1,8 @@
+#  Copyright (C) 2026 Artorias
+#  Author: Artorias
+#  Repository: https://github.com/artorias-developer/cobalt
+#  SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Add users sessions version
 
 Revision ID: d7e2b5c8a1f4
@@ -19,7 +24,15 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    """Upgrade schema."""
+    """
+    Applies this migration.
+
+    Parameters:
+    - None.
+
+    Returns:
+    - None.
+    """
     # Every existing user gets its own random version; new users get one from the application.
     op.add_column(
         'users',
@@ -34,5 +47,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Downgrade schema."""
+    """
+    Reverts this migration.
+
+    Parameters:
+    - None.
+
+    Returns:
+    - None.
+    """
     op.drop_column('users', 'sessions_version')

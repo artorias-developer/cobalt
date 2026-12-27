@@ -5,6 +5,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+/**
+ * Permissions of a role, the same list as on the backend. Check them with {@link useUserStore.hasPermission}.
+ */
 export enum PermissionEnum {
   DASHBOARD_VIEW = "dashboard_view",
   DASHBOARD_CPU_VIEW = "dashboard_cpu_view",

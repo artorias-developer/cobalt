@@ -6,7 +6,7 @@
  */
 
 /**
- * Represents a settings object.
+ * Personal settings of a user, changed with {@link IHttpSettingsApiService.updateMe}.
  */
 export interface SettingsEntity {
   id: number

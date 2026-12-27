@@ -22,7 +22,8 @@ from presentation.http.fastapi.v1.schemas import (
 
 class HttpGamesRouter(AbstractHttpGamesRouter, HttpBaseRouter):
     """
-    Handles HTTP routes for games operations.
+    HTTP endpoints of the games. The router checks the permissions and converts the data, the work is done by
+    :class:`AbstractGamesService`.
     """
     router: APIRouter
     games_service: AbstractGamesService
@@ -43,7 +44,7 @@ class HttpGamesRouter(AbstractHttpGamesRouter, HttpBaseRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -95,13 +96,17 @@ class HttpGamesRouter(AbstractHttpGamesRouter, HttpBaseRouter):
         schema: GamesGetPageSchema = Depends()
     ) -> GamesPageSchema:
         """
-        Gets a paginated list of games.
+        Gets one page of games. See :meth:`AbstractGamesService.get_page`.
 
         Parameters:
-        - schema: GamesGetPageSchema object.
+        - schema: :class:`GamesGetPageSchema` with the page, search and sorting.
 
         Returns:
-        - GamesPageSchema: GamesPageSchema object.
+        - GamesPageSchema: :class:`GamesPageSchema` with the rows and the total count.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If no game is found.
         """
         request_dto = self.games_mapper.get_page_schema_to_dto(
             schema=schema
@@ -120,13 +125,16 @@ class HttpGamesRouter(AbstractHttpGamesRouter, HttpBaseRouter):
         game_id: int
     ) -> GameSchema:
         """
-        Gets an existing game by ID.
+        Gets a game by the ID. See :meth:`AbstractGamesService.get_one_by_id`.
 
         Parameters:
-        - game_id: Game ID.
+        - game_id: ID of the game.
 
         Returns:
-        - GameSchema: GameSchema object.
+        - GameSchema: :class:`GameSchema` that was found.
+
+        Raises:
+        - NotFoundError: If the game does not exist.
         """
         response_dto = await self.games_service.get_one_by_id(
             game_id=game_id

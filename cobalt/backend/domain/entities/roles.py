@@ -14,6 +14,7 @@ from domain.enums import (
 )
 from domain.value_objects import (
     RoleName,
+    PageNumber,
     PageLimit,
     Search
 )
@@ -21,6 +22,9 @@ from domain.value_objects import (
 
 @dataclass(slots=True)
 class RoleEntity:
+    """
+    Role.
+    """
     id: int
     name: RoleName
     permissions: List[PermissionEnum]
@@ -29,6 +33,9 @@ class RoleEntity:
 
 @dataclass(slots=True)
 class RolesPageEntity:
+    """
+    One page of roles with the total count.
+    """
     roles: List[RoleEntity]
     total: int
     page: int
@@ -36,7 +43,10 @@ class RolesPageEntity:
 
 @dataclass(slots=True)
 class RolesGetPageEntity:
-    page: int = 1
+    """
+    Page, search and sorting of a page of roles.
+    """
+    page: PageNumber = PageNumber(1)
     search: Optional[Search] = None
     sort_field: RoleSortFieldEnum = RoleSortFieldEnum.ID
     sort_direction: SortDirectionEnum = SortDirectionEnum.DESC
@@ -44,11 +54,17 @@ class RolesGetPageEntity:
 
 @dataclass(slots=True)
 class RoleCreateEntity:
+    """
+    Values of a new role.
+    """
     name: RoleName
     permissions: List[PermissionEnum]
 
 @dataclass(slots=True)
 class RoleUpdateEntity:
+    """
+    Changed values of a role. A value that is None does not change.
+    """
     id: int
     name: Optional[RoleName] = None
     permissions: Optional[List[PermissionEnum]] = None

@@ -13,6 +13,7 @@ from domain.value_objects import (
     Password,
     RoleName,
     Search,
+    PageNumber,
     PageLimit,
     Batch
 )
@@ -23,7 +24,7 @@ class TestLogin:
     def test_accepts_valid(self, value):
         assert Login(value).value == value
 
-    @pytest.mark.parametrize("value", ["", "x" * 33, "john@doe", "<script>", "tab\tname"])
+    @pytest.mark.parametrize("value", ["", "x" * 33, "john@doe", "<script>", "tab\tname", "john\n"])
     def test_rejects_invalid(self, value):
         with pytest.raises(ValidationError):
             Login(value)
@@ -40,7 +41,7 @@ class TestPassword:
     def test_accepts_valid(self, value):
         assert Password(value).value == value
 
-    @pytest.mark.parametrize("value", ["", "ab", " abc", "abc ", "x" * 65, "abc\x00def"])
+    @pytest.mark.parametrize("value", ["", "ab", " abc", "abc ", "x" * 65, "abc\x00def", "abc\n"])
     def test_rejects_invalid(self, value):
         with pytest.raises(ValidationError):
             Password(value)
@@ -58,6 +59,15 @@ class TestRoleName:
 
 
 class TestPagination:
+    @pytest.mark.parametrize("value", [1, 2, 1_000_000])
+    def test_page_number_accepts_range(self, value):
+        assert PageNumber(value).value == value
+
+    @pytest.mark.parametrize("value", [0, -1, 1_000_001, 10 ** 30])
+    def test_page_number_rejects_out_of_range(self, value):
+        with pytest.raises(ValidationError):
+            PageNumber(value)
+
     @pytest.mark.parametrize("value", [1, 50, 100])
     def test_page_limit_accepts_range(self, value):
         assert PageLimit(value).value == value

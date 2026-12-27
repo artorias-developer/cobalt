@@ -37,7 +37,7 @@
               :base-color="isErrorState(row.state) ? 'red' : 'yellow'"
               :filled="true"
             />
-            <span class="hint">{{ statusMessages[row.state as ServerStateEnum] }}</span>
+            <span class="hint">{{ statusMessages[row.state] }}</span>
           </div>
         </template>
         <ButtonGhost
@@ -93,6 +93,7 @@
           v-if="hasSelected && hasServersDeleteAccess"
           :text="$t('common.delete')"
           color="gray"
+          name="servers-delete-popup"
           @click="handleDeleteSelected"
         />
       </template>
@@ -134,6 +135,7 @@
             :required="true"
             :validationName="$t('servers.list.popups.create.step1.game.label')"
             name="server-game"
+            @update:model-value="createSelectedLoader = undefined; createSelectedVersion = undefined"
           />
         </Form>
         <div class="actions">
@@ -302,12 +304,14 @@ import type {
   Color,
   BlockHeaderSize,
   TableColumn,
+  ServerTableRow,
   ServersPageRequest,
   RadioOption,
   SelectOption,
   ServerStateEntity,
   WsMessageEntity
 } from "@/types"
+import { getErrorMessage, getErrorStatus } from "@/helpers"
 
 import Block from "@/components/ui/Block.vue"
 import Icon from "@/components/ui/Icon.vue"
@@ -391,10 +395,12 @@ const statusMessages: Record<ServerStateEnum, string> = {
   [ServerStateEnum.INSTALLED]: "",
   [ServerStateEnum.UPGRADING]: t("servers.list.state.upgrading.started"),
   [ServerStateEnum.UPGRADE_FAILED]: t("servers.list.state.upgrading.failed"),
-  [ServerStateEnum.UPGRADE_CANCELED]: t("servers.list.state.upgrading.canceled")
+  [ServerStateEnum.UPGRADE_CANCELED]: t("servers.list.state.upgrading.canceled"),
+  [ServerStateEnum.DELETING]: t("servers.list.state.deletion.started"),
+  [ServerStateEnum.DELETE_FAILED]: t("servers.list.state.deletion.failed")
 }
 
-const columns: TableColumn[] = [
+const columns: TableColumn<ServerTableRow>[] = [
   {
     field: "game",
     type: "icon-text",
@@ -475,13 +481,7 @@ const columns: TableColumn[] = [
 ]
 
 /**
- * Fetches paginated servers list from the API using current page and sort state from the store.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads a page of servers with the page, search and sorting of {@link useTableStore}.
  */
 async function fetchServers(): Promise<void> {
   const sort = tableStore.getSort(tableStoreId)
@@ -495,23 +495,23 @@ async function fetchServers(): Promise<void> {
       sort_field: sort?.field as ServersPageRequest["sort_field"],
       sort_direction: sort?.direction
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
+    // The last page disappears when all its rows are deleted.
+    if (getErrorStatus(error) === 404 && page > 1) {
+      tableStore.setPage(tableStoreId, page - 1)
+      return fetchServers()
+    }
+
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.list.fetch.error")
+      text: getErrorMessage(error, t("servers.list.fetch.error"))
     })
     pageData.value = null;
   }
 }
 
 /**
- * Fetches all games from the API.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads all games for the form, page by page.
  */
 async function fetchGames(): Promise<void> {
   try {
@@ -531,22 +531,18 @@ async function fetchGames(): Promise<void> {
     } while (currentPage <= totalPages)
 
     games.value = allGames
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.list.games.fetch.error")
+      text: getErrorMessage(error, t("servers.list.games.fetch.error"))
     })
   }
 }
 
 /**
- * Handles page change event from Pagination component.
+ * Opens another page of the table.
  *
- * Parameters:
- * - page: Target page number to navigate to.
- *
- * Returns:
- * - void.
+ * @param page - Page number, starts at 1.
  */
 function handlePageChange(page: number): void {
   tableStore.setPage(tableStoreId, page)
@@ -554,28 +550,14 @@ function handlePageChange(page: number): void {
 }
 
 /**
- * Handles sort change event from Table component.
- * Sort state is already updated in the store by the time this is called.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Loads the rows again. {@link Table} has already put the new sorting into the store.
  */
 function handleSortChange(): void {
   fetchServers()
 }
 
 /**
- * Handles search change event from Search component.
- * Resets page to 1 and re-fetches data with updated search query.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Loads the rows again from the first page, the current one may not exist in the found rows.
  */
 function handleSearchChange(): void {
   tableStore.setPage(tableStoreId, 1)
@@ -583,26 +565,18 @@ function handleSearchChange(): void {
 }
 
 /**
- * Opens the confirm popup before deleting a server.
+ * Asks before deleting a server.
  *
- * Parameters:
- * - serverId: ID of the server to delete.
- *
- * Returns:
- * - void.
+ * @param serverId - ID of the server.
  */
 function handleDeleteServer(serverId: number): void {
   deleteConfirmPopup.value?.open(async () => await deleteServer(serverId))
 }
 
 /**
- * Deletes a server by ID and refreshes the table.
+ * Deletes a server, see {@link IHttpServersApiService.deleteOne}.
  *
- * Parameters:
- * - serverId: ID of the server to delete.
- *
- * Returns:
- * - Promise<void>.
+ * @param serverId - ID of the server.
  */
 async function deleteServer(serverId: number): Promise<void> {
   try {
@@ -616,35 +590,23 @@ async function deleteServer(serverId: number): Promise<void> {
     serverConsoleStore.clear(serverId)
     tableStore.removeSelected(tableStoreId, [serverId])
     fetchServers()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.list.delete.error")
+      text: getErrorMessage(error, t("servers.list.delete.error"))
     })
   }
 }
 
 /**
- * Opens the confirm popup before deleting selected servers.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Asks before deleting the selected servers.
  */
 function handleDeleteSelected(): void {
   deleteConfirmPopup.value?.open(async () => await deleteSelected())
 }
 
 /**
- * Deletes all selected servers and refreshes the table.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Deletes the selected servers of all pages in one request.
  */
 async function deleteSelected(): Promise<void> {
   const selected = [...tableStore.getSelected(tableStoreId)] as number[]
@@ -661,36 +623,27 @@ async function deleteSelected(): Promise<void> {
 
     tableStore.clearSelected(tableStoreId)
     fetchServers()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.list.deleteSelected.error")
+      text: getErrorMessage(error, t("servers.list.deleteSelected.error"))
     })
   }
 }
 
 /**
- * Opens the confirm popup before canceling a running installation or upgrade.
+ * Asks before canceling an installation or an upgrade.
  *
- * Parameters:
- * - serverId: ID of the server to cancel.
- *
- * Returns:
- * - void.
+ * @param serverId - ID of the server.
  */
 function handleCancelServer(serverId: number): void {
   cancelConfirmPopup.value?.open(async () => await cancelServer(serverId))
 }
 
 /**
- * Cancels a running installation or upgrade of a server.
- * The final state is delivered via WebSocket, so the table is not refetched here.
+ * Cancels an installation or an upgrade. The table is not loaded again, the new state comes as a live event.
  *
- * Parameters:
- * - serverId: ID of the server to cancel.
- *
- * Returns:
- * - Promise<void>.
+ * @param serverId - ID of the server.
  */
 async function cancelServer(serverId: number): Promise<void> {
   try {
@@ -700,22 +653,16 @@ async function cancelServer(serverId: number): Promise<void> {
       type: "success",
       text: t("servers.list.cancel.success")
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.list.cancel.error")
+      text: getErrorMessage(error, t("servers.list.cancel.error"))
     })
   }
 }
 
 /**
- * Resets the create server popup form state to its initial values.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Empties the form after the creation. Closing the popup does not empty it, the typed values stay.
  */
 function resetCreateServerForm(): void {
   createServerStep.value = 1
@@ -726,13 +673,7 @@ function resetCreateServerForm(): void {
 }
 
 /**
- * Resets the edit server popup form state to its initial values.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Empties the form after saving.
  */
 function resetEditServerForm(): void {
   editServerId.value = null
@@ -740,14 +681,9 @@ function resetEditServerForm(): void {
 }
 
 /**
- * Creates a new server from the popup form data.
- * On success resets the form state, closes the popup, and refreshes the table.
+ * Creates a server from the form and loads the table again.
  *
- * Parameters:
- * - close: Popup close callback.
- *
- * Returns:
- * - Promise<void>.
+ * @param close - Closes the popup, called only on success.
  */
 async function handleCreateServer(close: () => void): Promise<void> {
   if (isServerCreating.value) return
@@ -770,10 +706,10 @@ async function handleCreateServer(close: () => void): Promise<void> {
     close()
     resetCreateServerForm()
     fetchServers()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.list.create.error")
+      text: getErrorMessage(error, t("servers.list.create.error"))
     })
   } finally {
     isServerCreating.value = false
@@ -781,14 +717,9 @@ async function handleCreateServer(close: () => void): Promise<void> {
 }
 
 /**
- * Updates an existing server from the edit popup form data.
- * On success resets the form state, closes the popup, and refreshes the table.
+ * Saves the changed server and loads the table again.
  *
- * Parameters:
- * - close: Popup close callback.
- *
- * Returns:
- * - Promise<void>.
+ * @param close - Closes the popup, called only on success.
  */
 async function handleEditServer(close: () => void): Promise<void> {
   if (isServerEditing.value || !editServerId.value) return
@@ -808,10 +739,10 @@ async function handleEditServer(close: () => void): Promise<void> {
     close()
     resetEditServerForm()
     fetchServers()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.list.update.error")
+      text: getErrorMessage(error, t("servers.list.update.error"))
     })
   } finally {
     isServerEditing.value = false
@@ -819,13 +750,7 @@ async function handleEditServer(close: () => void): Promise<void> {
 }
 
 /**
- * Opens the create server popup and resets the step to 1.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Opens the form for a new server on its first step.
  */
 function openCreateServer(): void {
   createServerStep.value = 1
@@ -833,13 +758,9 @@ function openCreateServer(): void {
 }
 
 /**
- * Opens the edit server popup and fetches current server data from the API.
+ * Opens the form and loads the current values, the row may be out of date.
  *
- * Parameters:
- * - serverId: ID of the server to edit.
- *
- * Returns:
- * - Promise<void>.
+ * @param serverId - ID of the server.
  */
 async function openEditServer(serverId: number): Promise<void> {
   try {
@@ -849,23 +770,20 @@ async function openEditServer(serverId: number): Promise<void> {
     editServerName.value = server.name
 
     editServerPopup.value?.open()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.list.server.fetch.error")
+      text: getErrorMessage(error, t("servers.list.server.fetch.error"))
     })
   }
 }
 
 
 /**
- * Handles servers state updates received from WebSocket.
+ * Applies a live change to the row of the server. A deleted server leaves the page; the page is loaded again only
+ * when it becomes empty.
  *
- * Parameters:
- * - event: Event with updated server state.
- *
- * Returns:
- * - void.
+ * @param event - Message with the changed fields.
  */
 function handleStateUpdate(event: WsMessageEntity<ServerStateEntity>): void {
   if (!pageData.value) return
@@ -873,6 +791,15 @@ function handleStateUpdate(event: WsMessageEntity<ServerStateEntity>): void {
   const server = pageData.value.servers.find(server => server.id === event.data.server_id)
 
   if (server) {
+    if (event.data.deleted) {
+      pageData.value.servers = pageData.value.servers.filter(({ id }) => id !== server.id)
+      pageData.value.total--
+
+      if (pageData.value.servers.length === 0) fetchServers()
+
+      return
+    }
+
     if (event.data.state !== undefined) {
       server.state = event.data.state
     }
@@ -884,59 +811,50 @@ function handleStateUpdate(event: WsMessageEntity<ServerStateEntity>): void {
 }
 
 /**
- * Checks whether the server state should show the transient state icon (spinner/error/canceled).
+ * Checks whether the row shows a state icon in place of its actions.
  *
- * Parameters:
- * - state: ServerStateEnum value.
- *
- * Returns:
- * - boolean: `true` for any non-"installed" state.
+ * @param state - State of the server.
+ * @returns `true` for every state except `INSTALLED`.
  */
 function isTransientState(state: ServerStateEnum): boolean {
   return state !== ServerStateEnum.INSTALLED
 }
 
 /**
- * Checks whether the given state represents an operation in progress (clock icon).
+ * Checks whether something is running with the server.
  *
- * Parameters:
- * - state: ServerStateEnum value.
- *
- * Returns:
- * - boolean: `true` for PENDING, PROCESSING, or UPGRADING.
+ * @param state - State of the server.
+ * @returns `true` for `PENDING`, `INSTALLATION`, `UPGRADING` and `DELETING`.
  */
 function isInProgressState(state: ServerStateEnum): boolean {
   return (
     state === ServerStateEnum.PENDING ||
     state === ServerStateEnum.INSTALLATION ||
-    state === ServerStateEnum.UPGRADING
+    state === ServerStateEnum.UPGRADING ||
+    state === ServerStateEnum.DELETING
   )
 }
 
 /**
- * Checks whether the given state represents an error state (red icon).
- * Canceled states are not errors and use the yellow color.
+ * Checks whether the last operation failed. A canceled one is not an error and is yellow.
  *
- * Parameters:
- * - state: ServerStateEnum value.
- *
- * Returns:
- * - boolean: `true` for INSTALL_FAILED or UPGRADE_FAILED.
+ * @param state - State of the server.
+ * @returns `true` for `INSTALL_FAILED`, `UPGRADE_FAILED` and `DELETE_FAILED`.
  */
 function isErrorState(state: ServerStateEnum): boolean {
-  return state === ServerStateEnum.INSTALL_FAILED || state === ServerStateEnum.UPGRADE_FAILED
+  return (
+    state === ServerStateEnum.INSTALL_FAILED ||
+    state === ServerStateEnum.UPGRADE_FAILED ||
+    state === ServerStateEnum.DELETE_FAILED
+  )
 }
 
 /**
- * Checks whether the server is in a usable state (settings/view accessible).
- * A server remains accessible during an upgrade and after a failed or canceled upgrade,
- * since it still exists and runs on its previous working version.
+ * Checks whether the page of the server can be opened. A server with a failed or canceled upgrade still works
+ * with its old version.
  *
- * Parameters:
- * - state: ServerStateEnum value.
- *
- * Returns:
- * - boolean: `true` for INSTALLED, UPGRADING, UPGRADE_FAILED, or UPGRADE_CANCELED.
+ * @param state - State of the server.
+ * @returns `true` for `INSTALLED`, `UPGRADING`, `UPGRADE_FAILED` and `UPGRADE_CANCELED`.
  */
 function isServerAccessible(state: ServerStateEnum): boolean {
   return (
@@ -948,13 +866,10 @@ function isServerAccessible(state: ServerStateEnum): boolean {
 }
 
 /**
- * Checks whether the server can be deleted in its current state.
+ * Checks whether the server can be deleted. A running operation has to be canceled first.
  *
- * Parameters:
- * - state: ServerStateEnum value.
- *
- * Returns:
- * - boolean: `true` for INSTALLED, INSTALL_FAILED, INSTALL_CANCELED, UPGRADE_FAILED, or UPGRADE_CANCELED.
+ * @param state - State of the server.
+ * @returns `true` for `INSTALLED`, the failed and the canceled states.
  */
 function isDeletable(state: ServerStateEnum): boolean {
   return (
@@ -962,33 +877,26 @@ function isDeletable(state: ServerStateEnum): boolean {
     state === ServerStateEnum.INSTALL_FAILED ||
     state === ServerStateEnum.INSTALL_CANCELED ||
     state === ServerStateEnum.UPGRADE_FAILED ||
-    state === ServerStateEnum.UPGRADE_CANCELED
+    state === ServerStateEnum.UPGRADE_CANCELED ||
+    state === ServerStateEnum.DELETE_FAILED
   )
 }
 
 /**
- * Checks whether the given state represents a canceled operation (cross icon).
+ * Checks whether the last operation was canceled by a user.
  *
- * Parameters:
- * - state: ServerStateEnum value.
- *
- * Returns:
- * - boolean: `true` for INSTALL_CANCELED or UPGRADE_CANCELED.
+ * @param state - State of the server.
+ * @returns `true` for `INSTALL_CANCELED` and `UPGRADE_CANCELED`.
  */
 function isCanceledState(state: ServerStateEnum): boolean {
   return state === ServerStateEnum.INSTALL_CANCELED || state === ServerStateEnum.UPGRADE_CANCELED
 }
 
 /**
- * Returns the status icon for the given server state.
- * In-progress states use the clock icon, canceled states use the cross icon,
- * all remaining transient states (failed) use the error icon.
+ * Chooses the icon of a state: a clock while something is running, a cross after a cancel, a warning after an error.
  *
- * Parameters:
- * - state: ServerStateEnum value.
- *
- * Returns:
- * - string: Raw SVG markup of the icon.
+ * @param state - State of the server.
+ * @returns SVG markup.
  */
 function getStateIcon(state: ServerStateEnum): string {
   if (isInProgressState(state)) return clockIcon
@@ -997,30 +905,22 @@ function getStateIcon(state: ServerStateEnum): string {
 }
 
 /**
- * Checks whether a running installation or upgrade can be canceled in the given state.
+ * Checks whether the running operation can be canceled. A deletion cannot.
  *
- * Parameters:
- * - state: ServerStateEnum value.
- *
- * Returns:
- * - boolean: `true` for PENDING, INSTALLATION, or UPGRADING.
+ * @param state - State of the server.
+ * @returns `true` for `PENDING`, `INSTALLATION` and `UPGRADING`.
  */
 function isCancelable(state: ServerStateEnum): boolean {
   return isInProgressState(state)
 }
 
 /**
- * Maps servers response to flat row objects for the table.
- * Display name and icon are resolved from GameModules by game name,
- * loader display name is resolved from the corresponding game module's loaders map.
+ * Turns the servers into rows. The texts and icons of the games come from {@link GameModules}, the backend knows
+ * only the module names.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Array<Record<string, any>>: Flat row objects with primitive values, or empty array if no data.
+ * @returns Rows for {@link Table}.
  */
-const rows = computed((): Array<Record<string, any>> =>
+const rows = computed((): Array<ServerTableRow> =>
   pageData.value?.servers.map(server => {
     const gameModule = GameModules[server.game.name]
     const loaderModule = gameModule?.loaders[server.loader.name]
@@ -1039,14 +939,10 @@ const rows = computed((): Array<Record<string, any>> =>
   }) ?? [])
 
 /**
- * Returns true if at least one row is selected in the current table.
- * Uses selectionVersion as a reactive dependency since Set mutations are not tracked by Vue.
+ * Checks whether rows are selected. It reads the selection version, because changes inside a `Set` are not noticed,
+ * see {@link useTableStore.getSelectionVersion}.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if at least one row is selected across any page, `false` otherwise.
+ * @returns `true` if at least one row of any page is selected.
  */
 const hasSelected = computed((): boolean => {
   void tableStore.getSelectionVersion(tableStoreId)
@@ -1054,26 +950,18 @@ const hasSelected = computed((): boolean => {
 })
 
 /**
- * Returns the selected game entity based on current selectedGame value.
+ * Finds the game chosen in the form.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - GameEntity | undefined: The matched game entity, or undefined if no game is selected.
+ * @returns The game, or `undefined` if none is chosen.
  */
 const selectedGameEntity = computed((): GameEntity | undefined =>
   games.value.find(game => game.id === createSelectedGame.value)
 )
 
 /**
- * Returns the GameModules entry for the currently selected game.
+ * Finds the texts and the icon of the chosen game.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - GameModules entry | undefined: The matched module, or undefined if no game is selected.
+ * @returns Entry of {@link GameModules}, or `undefined` if none is chosen.
  */
 const selectedGameModule = computed(() =>
   selectedGameEntity.value
@@ -1082,14 +970,9 @@ const selectedGameModule = computed(() =>
 )
 
 /**
- * Maps games to radio button options.
- * Display name, description and icon are resolved from GameModules by game name.
+ * Lists the games with their icons.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - RadioOption[]: List of radio options derived from the games list.
+ * @returns Options for {@link FormRadioList}.
  */
 const gameOptions = computed((): RadioOption[] =>
   games.value.map(game => {
@@ -1108,14 +991,9 @@ const gameOptions = computed((): RadioOption[] =>
 )
 
 /**
- * Maps loaders of the selected game to select options.
- * Loader display name is resolved from GameModules by game and loader name.
+ * Lists the loaders of the chosen game.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - SelectOption[]: List of select options derived from the selected game's loaders, or empty array if no game is selected.
+ * @returns Options for the select field, empty without a game.
  */
 const loaderOptions = computed((): SelectOption[] => {
   const game = selectedGameEntity.value
@@ -1136,13 +1014,9 @@ const loaderOptions = computed((): SelectOption[] => {
 })
 
 /**
- * Maps versions of the selected loader to select options.
+ * Lists the versions of the chosen loader.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - SelectOption[]: List of select options derived from the selected loader's versions, or empty array if no loader is selected.
+ * @returns Options for the select field, empty without a loader.
  */
 const versionOptions = computed((): SelectOption[] => {
   const loader = selectedGameEntity.value?.loaders.find(loader => loader.id === createSelectedLoader.value)
@@ -1153,66 +1027,45 @@ const versionOptions = computed((): SelectOption[] => {
 })
 
 /**
- * Checks whether the current user has access to view servers.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVERS_VIEW}.
  */
 const hasServersViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVERS_VIEW)
 )
 
 /**
- * Checks whether the current user has access to create servers.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVERS_CREATE}.
  */
 const hasServersCreateAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVERS_CREATE)
 )
 
 /**
- * Checks whether the current user has access to update server.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_UPDATE}.
  */
 const hasServerUpdateAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_UPDATE)
 )
 
 /**
- * Checks whether the current user has access to delete servers.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVERS_DELETE}.
  */
 const hasServersDeleteAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVERS_DELETE)
 )
 
 /**
- * Checks whether the current user can cancel a running installation or upgrade.
- * Mirrors the backend rule: SERVERS_CREATE or SERVER_SETTINGS_UPDATE.
+ * Checks the right to cancel an operation. The backend has the same rule: who may start it may cancel it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has at least one of the required permissions, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVERS_CREATE} or {@link PermissionEnum.SERVER_SETTINGS_UPDATE}.
  */
 const hasServerCancelAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVERS_CREATE) ||
@@ -1220,13 +1073,9 @@ const hasServerCancelAccess = computed((): boolean =>
 )
 
 /**
- * Checks whether the current user has access to view server.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_VIEW}.
  */
 const hasServerViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_VIEW)

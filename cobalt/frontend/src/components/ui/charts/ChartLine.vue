@@ -6,7 +6,7 @@
   -->
 
 <template>
-  <div class="chart" ref="chartRef"/>
+  <div class="chart" ref="chartRef" :data-last-value="lastValue"/>
 </template>
 
 <script setup lang="ts">
@@ -17,7 +17,7 @@ import { GridComponent, TooltipComponent } from "echarts/components"
 import { CanvasRenderer } from "echarts/renderers"
 import { init, graphic } from "echarts/core"
 import type { ECharts } from "echarts/core"
-import type { EChartsOption } from "echarts"
+import type { EChartsOption, TooltipComponentFormatterCallbackParams } from "echarts"
 
 import { DOCUMENT_HELPER_KEY } from "@/constants"
 import type { Color, ChartPoint } from "@/types"
@@ -42,19 +42,19 @@ const documentHelper = inject(DOCUMENT_HELPER_KEY)!
 
 const chartRef = ref<HTMLDivElement | null>(null)
 const chart = shallowRef<ECharts | null>(null)
+// The chart is a canvas, so the newest value is also put on the element, where the E2E tests can read it.
+const lastValue = ref<number | undefined>(undefined)
 const gradientCache = new Map<string, graphic.LinearGradient>()
 
 let resizeObserver: ResizeObserver | null = null
 let resizeTimeout: number | undefined
 
 /**
- * Creates or retrieves a cached linear gradient for the chart area fill.
+ * Creates the filling under the line. Gradients are kept per color and height, because the chart needs
+ * the same one again on every redraw.
  *
- * Parameters:
- * - height: The height of the chart area (used for cache key generation).
- *
- * Returns:
- * - graphic.LinearGradient: A vertical gradient from semi-transparent to more transparent color.
+ * @param height - Height of the chart in pixels.
+ * @returns Gradient from top to bottom.
  */
 function buildGradient(height: number): graphic.LinearGradient {
   const key = `${props.color}-${height}`
@@ -72,13 +72,10 @@ function buildGradient(height: number): graphic.LinearGradient {
 }
 
 /**
- * Calculates the interval for displaying axis labels to show a specific number of labels.
+ * Calculates how many labels of the time axis to skip, so that about `labelsToShow` of them are visible.
  *
- * Parameters:
- * - dataLength: The total number of data points on the axis.
- *
- * Returns:
- * - number: The interval value for ECharts axisLabel configuration (always >= 0).
+ * @param dataLength - Number of points.
+ * @returns Labels hidden between two visible ones, `0` shows all.
  */
 function calculateInterval(dataLength: number): number {
   if (dataLength <= 1 || props.labelsToShow <= 1) return 0
@@ -90,13 +87,11 @@ function calculateInterval(dataLength: number): number {
 }
 
 /**
- * Pads data array with empty points to reach maxPoints length.
+ * Fills the beginning with zero points while there is little history, so the line always starts at the right
+ * edge and moves to the left.
  *
- * Parameters:
- * - data: An array of objects containing date labels and numeric values.
- *
- * Returns:
- * - Array: Padded array with empty data points at the beginning.
+ * @param data - Points from old to new.
+ * @returns At least `maxPoints` points.
  */
 function padData(data: Array<ChartPoint>): Array<ChartPoint> {
   const paddingNeeded = props.maxPoints - data.length
@@ -111,13 +106,11 @@ function padData(data: Array<ChartPoint>): Array<ChartPoint> {
 }
 
 /**
- * Creates a complete ECharts configuration object with all styling and data.
+ * Builds the full look of the chart. The colors are read from the theme at this moment,
+ * a canvas does not follow later changes of CSS.
  *
- * Parameters:
- * - data: An array of objects containing date labels and numeric values.
- *
- * Returns:
- * - EChartsOption: A complete chart configuration object.
+ * @param data - Points from old to new.
+ * @returns Options for the first drawing, {@link setData} changes only the values.
  */
 function createOption(data: Array<ChartPoint>): EChartsOption {
   const mainColor = documentHelper.getRootStyle(`--color-${props.color}-soft`)
@@ -159,7 +152,7 @@ function createOption(data: Array<ChartPoint>): EChartsOption {
         fontSize: 14,
         fontWeight: 600
       },
-      formatter: (params: any) => {
+      formatter: (params: TooltipComponentFormatterCallbackParams) => {
         const param = Array.isArray(params) ? params[0] : params
         if (!param?.name) return ""
         return `<div style="color: ${titleColor}; font-size: 14px; font-weight: 600; margin-bottom: 4px;">${param.name}</div>${param.value}%`
@@ -252,13 +245,10 @@ function createOption(data: Array<ChartPoint>): EChartsOption {
 }
 
 /**
- * Initializes the chart with initial data and sets up responsive resizing.
+ * Draws the chart. On an existing chart it only replaces the points. The chart follows the size of its
+ * container until {@link cleanup}.
  *
- * Parameters:
- * - data: An array of objects containing date labels and numeric values.
- *
- * Returns:
- * - Promise<void>.
+ * @param data - Points from old to new.
  */
 async function initChart(data: Array<ChartPoint>): Promise<void> {
   if (!chartRef.value) return
@@ -271,6 +261,7 @@ async function initChart(data: Array<ChartPoint>): Promise<void> {
   await nextTick()
   cleanup()
 
+  // After `nextTick` above the container has its size, the chart takes it only once.
   chart.value = init(chartRef.value)
 
   resizeObserver = new ResizeObserver(() => {
@@ -282,18 +273,15 @@ async function initChart(data: Array<ChartPoint>): Promise<void> {
 }
 
 /**
- * Updates the chart with new data without reinitializing.
+ * Replaces all points. Does nothing until {@link initChart} was called.
  *
- * Parameters:
- * - data: An array of objects containing date labels and numeric values.
- *
- * Returns:
- * - void.
+ * @param data - Points from old to new.
  */
 function setData(data: Array<ChartPoint>): void {
   if (!chart.value) return
 
   const paddedData = padData(data)
+  lastValue.value = data.at(-1)?.value
 
   chart.value.setOption({
     xAxis: {
@@ -309,14 +297,10 @@ function setData(data: Array<ChartPoint>): void {
 }
 
 /**
- * Adds a new data point to the chart and removes the oldest point if max limit is reached.
+ * Adds a live value on the right. When there are more than `maxPoints`, the oldest point goes away.
  *
- * Parameters:
- * - label: The x-axis label (typically a formatted time string).
- * - value: The numeric value for the y-axis.
- *
- * Returns:
- * - void.
+ * @param label - Time under the point.
+ * @param value - Value in percent.
  */
 function addPoint(label: string, value: number): void {
   if (!chart.value) return
@@ -328,8 +312,10 @@ function addPoint(label: string, value: number): void {
   const labels = (xAxis?.data || []) as string[]
   const values = (series?.data || []) as number[]
 
+  // ECharts returns its own arrays, so the new point is added without copying the whole history.
   labels.push(label)
   values.push(value)
+  lastValue.value = value
 
   if (labels.length > props.maxPoints) {
     labels.shift()
@@ -348,13 +334,7 @@ function addPoint(label: string, value: number): void {
 }
 
 /**
- * Shows loading indicator on the chart.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Covers the chart with a loading animation.
  */
 function showLoading(): void {
   const mainColor = documentHelper.getRootStyle(`--color-${props.color}-soft`)
@@ -377,27 +357,15 @@ function showLoading(): void {
 }
 
 /**
- * Hides loading indicator on the chart.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Removes the animation of {@link showLoading}.
  */
 function hideLoading(): void {
   chart.value?.hideLoading()
 }
 
 /**
- * Cleans up chart resources including timers, observers, and chart instance.
- * Called before reinitialization and on component unmount to prevent memory leaks.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Removes the chart with its timer and size observer. Without it every visit of the page would leave
+ * a chart in memory.
  */
 function cleanup(): void {
   if (resizeTimeout) {

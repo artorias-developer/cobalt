@@ -45,13 +45,9 @@ const isOpen = ref(false)
 const isAnimated = ref(true)
 
 /**
- * Opens the popup.
+ * Shows the popup.
  *
- * Parameters:
- * - animated: boolean - whether to animate the opening. Defaults to true.
- *
- * Returns:
- * - void.
+ * @param animated - `false` to show it at once, for example when one popup replaces another.
  */
 function open(animated: boolean = true): void {
   isAnimated.value = animated
@@ -59,13 +55,10 @@ function open(animated: boolean = true): void {
 }
 
 /**
- * Closes the popup. Emits `before-close` first, only if the popup is open.
+ * Hides the popup. The `before-close` event comes first, so the parent can still read its content;
+ * a popup that is already hidden sends nothing.
  *
- * Parameters:
- * - animated: boolean - whether to animate the closing. Defaults to true.
- *
- * Returns:
- * - void.
+ * @param animated - `false` to hide it at once.
  */
 function close(animated: boolean = true): void {
   if (!isOpen.value) return
@@ -76,13 +69,10 @@ function close(animated: boolean = true): void {
 }
 
 /**
- * Handles keydown events and closes the popup on Escape key press.
+ * Closes the popup on Escape. An open {@link FormSelect} or {@link ButtonActions} inside handles the key
+ * first and does not let it through.
  *
- * Parameters:
- * - event: KeyboardEvent - the keyboard event.
- *
- * Returns:
- * - void.
+ * @param event - Key press anywhere on the page.
  */
 function handleKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape" && isOpen.value) {

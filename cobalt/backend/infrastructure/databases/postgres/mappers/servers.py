@@ -26,7 +26,7 @@ from infrastructure.databases.postgres.models import ServerModel
 
 class ServersRepositoryMapper(AbstractServersRepositoryMapper):
     """
-    Servers repository mapper.
+    Converts the servers between database models and entities.
     """
     attributes_mapper: AbstractAttributesRepositoryMapper
     games_mapper: AbstractGamesRepositoryMapper
@@ -47,13 +47,13 @@ class ServersRepositoryMapper(AbstractServersRepositoryMapper):
         model: ServerModel
     ) -> ServerEntity:
         """
-        Converts ServerModel object to ServerEntity object.
+        Converts :class:`ServerModel` to :class:`ServerEntity`.
 
         Parameters:
-        - model: ServerModel object.
+        - model: :class:`ServerModel`.
 
         Returns:
-        - ServerEntity: ServerEntity object.
+        - ServerEntity: :class:`ServerEntity` with the same data.
         """
         return ServerEntity(
             id=model.id,
@@ -78,13 +78,13 @@ class ServersRepositoryMapper(AbstractServersRepositoryMapper):
         models: List[ServerModel]
     ) -> List[ServerEntity]:
         """
-        Converts ServerModel objects to ServerEntity objects.
+        Converts every :class:`ServerModel` to :class:`ServerEntity`.
 
         Parameters:
-        - models: List of ServerModel objects.
+        - models: :class:`ServerModel` objects.
 
         Returns:
-        - List: List of ServerEntity objects.
+        - List: :class:`ServerEntity` objects.
         """
         return [
             self.model_to_entity(model)
@@ -96,13 +96,13 @@ class ServersRepositoryMapper(AbstractServersRepositoryMapper):
         entity: ServerCreateEntity
     ) -> ServerModel:
         """
-        Converts ServerCreateEntity object to ServerModel object.
+        Converts :class:`ServerCreateEntity` to :class:`ServerModel`.
 
         Parameters:
-        - entity: ServerCreateEntity object.
+        - entity: :class:`ServerCreateEntity` with the values of the new server.
 
         Returns:
-        - ServerModel: ServerModel object.
+        - ServerModel: :class:`ServerModel` with the same data.
         """
         return ServerModel(
             name=entity.name.value,
@@ -118,14 +118,14 @@ class ServersRepositoryMapper(AbstractServersRepositoryMapper):
         entity: ServerUpdateEntity
     ) -> ServerModel:
         """
-        Updates ServerModel object with data from ServerUpdateEntity object.
+        Writes the changed values of :class:`ServerUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: ServerModel object.
-        - entity: ServerUpdateEntity object.
+        - model: :class:`ServerModel`.
+        - entity: :class:`ServerUpdateEntity` with the changed values.
 
         Returns:
-        - ServerModel: ServerModel object.
+        - ServerModel: The same row with the new values.
         """
         if entity.name is not None:
             model.name = entity.name.value

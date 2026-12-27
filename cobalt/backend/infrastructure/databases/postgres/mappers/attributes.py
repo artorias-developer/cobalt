@@ -17,7 +17,7 @@ from infrastructure.databases.postgres.models import AttributeModel
 
 class AttributesRepositoryMapper(AbstractAttributesRepositoryMapper):
     """
-    Attributes repository mapper.
+    Converts the attributes between database models and entities.
     """
 
     def model_to_entity(
@@ -25,13 +25,13 @@ class AttributesRepositoryMapper(AbstractAttributesRepositoryMapper):
         model: AttributeModel
     ) -> AttributeEntity:
         """
-        Converts AttributeModel object to AttributeEntity object.
+        Converts :class:`AttributeModel` to :class:`AttributeEntity`.
 
         Parameters:
-        - model: AttributeModel object.
+        - model: :class:`AttributeModel`.
 
         Returns:
-        - AttributeEntity: AttributeEntity object.
+        - AttributeEntity: :class:`AttributeEntity` with the same data.
         """
         return AttributeEntity(
             id=model.id,
@@ -47,13 +47,13 @@ class AttributesRepositoryMapper(AbstractAttributesRepositoryMapper):
         models: List[AttributeModel]
     ) -> List[AttributeEntity]:
         """
-        Converts AttributeModel objects to AttributeEntity objects.
+        Converts every :class:`AttributeModel` to :class:`AttributeEntity`.
 
         Parameters:
-        - models: List of AttributeModel objects.
+        - models: :class:`AttributeModel` objects.
 
         Returns:
-        - List: List of AttributeEntity objects.
+        - List: :class:`AttributeEntity` objects.
         """
         return [
             self.model_to_entity(model)
@@ -66,14 +66,14 @@ class AttributesRepositoryMapper(AbstractAttributesRepositoryMapper):
         entity: AttributeCreateEntity
     ) -> AttributeModel:
         """
-        Converts AttributeCreateEntity object to AttributeModel object.
+        Converts :class:`AttributeCreateEntity` to :class:`AttributeModel`.
 
         Parameters:
-        - server_id: Server ID.
-        - entity: AttributeCreateEntity object.
+        - server_id: ID of the server.
+        - entity: :class:`AttributeCreateEntity` with the values of the new attribute.
 
         Returns:
-        - AttributeModel: AttributeModel object.
+        - AttributeModel: :class:`AttributeModel` with the same data.
         """
         return AttributeModel(
             server_id=server_id,
@@ -87,14 +87,14 @@ class AttributesRepositoryMapper(AbstractAttributesRepositoryMapper):
         entities: List[AttributeCreateEntity]
     ) -> List[AttributeModel]:
         """
-        Converts AttributeCreateEntity objects to AttributeModel objects.
+        Converts every :class:`AttributeCreateEntity` to :class:`AttributeModel`.
 
         Parameters:
-        - server_id: Server ID.
-        - entities: List of AttributeCreateEntity objects.
+        - server_id: ID of the server.
+        - entities: :class:`AttributeCreateEntity` objects.
 
         Returns:
-        - List: List of AttributeModel objects.
+        - List: :class:`AttributeModel` objects.
         """
         return [
             self.create_entity_to_model(server_id, entity)
@@ -107,14 +107,14 @@ class AttributesRepositoryMapper(AbstractAttributesRepositoryMapper):
         entity: AttributeUpdateEntity
     ) -> AttributeModel:
         """
-        Updates AttributeModel object with values from AttributeUpdateEntity object.
+        Writes the changed values of :class:`AttributeUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: AttributeModel object.
-        - entity: AttributeUpdateEntity object.
+        - model: :class:`AttributeModel`.
+        - entity: :class:`AttributeUpdateEntity` with the changed values.
 
         Returns:
-        - AttributeModel: AttributeModel object.
+        - AttributeModel: The same row with the new values.
         """
         if entity.key is not None:
             model.key = entity.key.value
@@ -130,14 +130,14 @@ class AttributesRepositoryMapper(AbstractAttributesRepositoryMapper):
         entities: List[AttributeUpdateEntity]
     ) -> List[AttributeModel]:
         """
-        Updates AttributeModel objects with values from AttributeUpdateEntity objects.
+        Writes the changed values of :class:`AttributeUpdateEntity` into the rows. A value that is None is skipped.
 
         Parameters:
-        - models: List of AttributeModel objects.
-        - entities: List of AttributeUpdateEntity objects.
+        - models: :class:`AttributeModel` objects.
+        - entities: :class:`AttributeUpdateEntity` objects.
 
         Returns:
-        - List: List of AttributeModel objects.
+        - List: :class:`AttributeModel` objects.
         """
         mapped_models = {
             model.id: model

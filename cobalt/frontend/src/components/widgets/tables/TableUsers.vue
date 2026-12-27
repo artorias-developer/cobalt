@@ -63,6 +63,7 @@
           v-if="hasSelected && hasUsersDeleteAccess"
           :text="$t('common.delete')"
           color="gray"
+          name="users-delete-popup"
           @click="handleDeleteSelected"
         />
       </template>
@@ -218,9 +219,11 @@ import type {
   Color,
   BlockHeaderSize,
   TableColumn,
+  EntityTableRow,
   UsersPageRequest,
   SelectOption
 } from "@/types"
+import { getErrorMessage, getErrorStatus } from "@/helpers"
 
 import Block from "@/components/ui/Block.vue"
 import Header from "@/components/ui/Header.vue"
@@ -283,7 +286,7 @@ const isUserEditing = ref<boolean>(false)
 
 const confirmPopup = ref<InstanceType<typeof PopupConfirm> | null>(null)
 
-const columns: TableColumn[] = [
+const columns: TableColumn<EntityTableRow>[] = [
   {
     field: "login",
     type: "text",
@@ -332,13 +335,7 @@ const columns: TableColumn[] = [
 ]
 
 /**
- * Fetches paginated users list from the API using current page and sort state from the store.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads a page of users with the page, search and sorting of {@link useTableStore}.
  */
 async function fetchUsers(): Promise<void> {
   const sort = tableStore.getSort(tableStoreId)
@@ -352,23 +349,23 @@ async function fetchUsers(): Promise<void> {
       sort_field: sort?.field as UsersPageRequest["sort_field"],
       sort_direction: sort?.direction
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
+    // The last page disappears when all its rows are deleted.
+    if (getErrorStatus(error) === 404 && page > 1) {
+      tableStore.setPage(tableStoreId, page - 1)
+      return fetchUsers()
+    }
+
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("users.list.fetch.error")
+      text: getErrorMessage(error, t("users.list.fetch.error"))
     })
     pageData.value = null
   }
 }
 
 /**
- * Fetches all roles from the API.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads the roles for the form.
  */
 async function fetchRoles(): Promise<void> {
   try {
@@ -388,22 +385,18 @@ async function fetchRoles(): Promise<void> {
     } while (currentPage <= totalPages)
 
     roles.value = allRoles
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("users.list.roles.fetch.error")
+      text: getErrorMessage(error, t("users.list.roles.fetch.error"))
     })
   }
 }
 
 /**
- * Handles page change event from Pagination component.
+ * Opens another page of the table.
  *
- * Parameters:
- * - page: Target page number to navigate to.
- *
- * Returns:
- * - void.
+ * @param page - Page number, starts at 1.
  */
 function handlePageChange(page: number): void {
   tableStore.setPage(tableStoreId, page)
@@ -411,28 +404,14 @@ function handlePageChange(page: number): void {
 }
 
 /**
- * Handles sort change event from Table component.
- * Sort state is already updated in the store by the time this is called.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Loads the rows again. {@link Table} has already put the new sorting into the store.
  */
 function handleSortChange(): void {
   fetchUsers()
 }
 
 /**
- * Handles search change event from Search component.
- * Resets page to 1 and re-fetches data with updated search query.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Loads the rows again from the first page, the current one may not exist in the found rows.
  */
 function handleSearchChange(): void {
   tableStore.setPage(tableStoreId, 1)
@@ -440,26 +419,18 @@ function handleSearchChange(): void {
 }
 
 /**
- * Opens the confirm popup before deleting a user.
+ * Asks before deleting a user.
  *
- * Parameters:
- * - userId: ID of the user to delete.
- *
- * Returns:
- * - void.
+ * @param userId - ID of the user.
  */
 function handleDeleteUser(userId: number): void {
   confirmPopup.value?.open(async () => await deleteUser(userId))
 }
 
 /**
- * Deletes a user by ID and refreshes the table.
+ * Deletes a user, see {@link IHttpUsersApiService.deleteOne}.
  *
- * Parameters:
- * - userId: ID of the user to delete.
- *
- * Returns:
- * - Promise<void>.
+ * @param userId - ID of the user.
  */
 async function deleteUser(userId: number): Promise<void> {
   try {
@@ -472,35 +443,23 @@ async function deleteUser(userId: number): Promise<void> {
 
     tableStore.removeSelected(tableStoreId, [userId])
     fetchUsers()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("users.list.delete.error")
+      text: getErrorMessage(error, t("users.list.delete.error"))
     })
   }
 }
 
 /**
- * Opens the confirm popup before deleting selected users.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Asks before deleting the selected users.
  */
 function handleDeleteSelected(): void {
   confirmPopup.value?.open(async () => await deleteSelected())
 }
 
 /**
- * Deletes all selected users and refreshes the table.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Deletes the selected users of all pages in one request.
  */
 async function deleteSelected(): Promise<void> {
   const selected = [...tableStore.getSelected(tableStoreId)] as number[]
@@ -515,22 +474,16 @@ async function deleteSelected(): Promise<void> {
 
     tableStore.clearSelected(tableStoreId)
     fetchUsers()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("users.list.deleteSelected.error")
+      text: getErrorMessage(error, t("users.list.deleteSelected.error"))
     })
   }
 }
 
 /**
- * Resets the create user popup form state to its initial values.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Empties the form after the creation. Closing the popup does not empty it, the typed values stay.
  */
 function resetCreateUserForm(): void {
   userLogin.value = ""
@@ -539,13 +492,7 @@ function resetCreateUserForm(): void {
 }
 
 /**
- * Resets the edit user popup form state to its initial values.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Empties the form after saving.
  */
 function resetEditUserForm(): void {
   editUserId.value = null
@@ -555,14 +502,9 @@ function resetEditUserForm(): void {
 }
 
 /**
- * Creates a new user from the popup form data.
- * On success resets the form state, closes the popup, and refreshes the table.
+ * Creates a user from the form and loads the table again.
  *
- * Parameters:
- * - close: Popup close callback.
- *
- * Returns:
- * - Promise<void>.
+ * @param close - Closes the popup, called only on success.
  */
 async function handleCreateUser(close: () => void): Promise<void> {
   if (isUserCreating.value) return
@@ -582,10 +524,10 @@ async function handleCreateUser(close: () => void): Promise<void> {
     close()
     resetCreateUserForm()
     fetchUsers()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("users.list.create.error")
+      text: getErrorMessage(error, t("users.list.create.error"))
     })
   } finally {
     isUserCreating.value = false
@@ -593,14 +535,9 @@ async function handleCreateUser(close: () => void): Promise<void> {
 }
 
 /**
- * Updates an existing user from the edit popup form data.
- * On success resets the form state, closes the popup, and refreshes the table.
+ * Saves the changed user and loads the table again.
  *
- * Parameters:
- * - close: Popup close callback.
- *
- * Returns:
- * - Promise<void>.
+ * @param close - Closes the popup, called only on success.
  */
 async function handleEditUser(close: () => void): Promise<void> {
   if (isUserEditing.value || !editUserId.value) return
@@ -625,10 +562,10 @@ async function handleEditUser(close: () => void): Promise<void> {
     close()
     resetEditUserForm()
     fetchUsers()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("users.list.update.error")
+      text: getErrorMessage(error, t("users.list.update.error"))
     })
   } finally {
     isUserEditing.value = false
@@ -636,26 +573,16 @@ async function handleEditUser(close: () => void): Promise<void> {
 }
 
 /**
- * Opens the create user popup.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Opens the form for a new user.
  */
 function openCreateUser(): void {
   createUserPopup.value?.open()
 }
 
 /**
- * Opens the edit user popup and fetches current user data from the API.
+ * Opens the form and loads the current values, the row may be out of date.
  *
- * Parameters:
- * - userId: ID of the user to edit.
- *
- * Returns:
- * - Promise<void>.
+ * @param userId - ID of the user.
  */
 async function openEditUser(userId: number): Promise<void> {
   try {
@@ -667,24 +594,20 @@ async function openEditUser(userId: number): Promise<void> {
     editSelectedRole.value = user.role.id
 
     editUserPopup.value?.open()
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("users.list.user.fetch.error")
+      text: getErrorMessage(error, t("users.list.user.fetch.error"))
     })
   }
 }
 
 /**
- * Maps users response to flat row objects for the table.
+ * Turns the users into rows with formatted dates.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Array<Record<string, any>>: Flat row objects with primitive values, or empty array if no data.
+ * @returns Rows for {@link Table}.
  */
-const rows = computed((): Array<Record<string, any>> =>
+const rows = computed((): Array<EntityTableRow> =>
   pageData.value?.users.map(user => ({
     id: user.id,
     login: user.login,
@@ -693,14 +616,10 @@ const rows = computed((): Array<Record<string, any>> =>
   })) ?? [])
 
 /**
- * Returns true if at least one row is selected in the current table.
- * Uses selectionVersion as a reactive dependency since Set mutations are not tracked by Vue.
+ * Checks whether rows are selected. It reads the selection version, because changes inside a `Set` are not noticed,
+ * see {@link useTableStore.getSelectionVersion}.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if at least one row is selected across any page, `false` otherwise.
+ * @returns `true` if at least one row of any page is selected.
  */
 const hasSelected = computed((): boolean => {
   void tableStore.getSelectionVersion(tableStoreId)
@@ -710,11 +629,7 @@ const hasSelected = computed((): boolean => {
 /**
  * Maps roles to select options.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - SelectOption[]: List of select options derived from the roles list.
+ * @returns List of select options derived from the roles list.
  */
 const roleOptions = computed((): SelectOption[] =>
   roles.value.map(role => ({
@@ -724,52 +639,36 @@ const roleOptions = computed((): SelectOption[] =>
 )
 
 /**
- * Checks whether the current user has access to view users.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.USERS_VIEW}.
  */
 const hasUsersViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.USERS_VIEW)
 )
 
 /**
- * Checks whether the current user has access to create users.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.USERS_CREATE}.
  */
 const hasUsersCreateAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.USERS_CREATE)
 )
 
 /**
- * Checks whether the current user has access to update users.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.USERS_UPDATE}.
  */
 const hasUsersUpdateAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.USERS_UPDATE)
 )
 
 /**
- * Checks whether the current user has access to delete users.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.USERS_DELETE}.
  */
 const hasUsersDeleteAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.USERS_DELETE)

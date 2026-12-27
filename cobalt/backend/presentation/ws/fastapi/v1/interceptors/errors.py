@@ -35,7 +35,7 @@ EXCEPTION_TO_WS_STATUS: Dict[Type[BaseError], int] = {
 
 class WsErrorsInterceptor(AbstractInterceptor):
     """
-    Handles errors when processing WebSockets events.
+    Turns the errors of a WebSocket event into an error message to its connection, the connection stays open.
     """
     i18n_manager: AbstractI18nManager
     logger: AbstractLogger
@@ -75,7 +75,10 @@ class WsErrorsInterceptor(AbstractInterceptor):
         elif isinstance(error, PydanticValidationError):
             status_code = WebSocketStatusCodesEnum.WS_4400_BAD_REQUEST
 
-            return status_code, str(error)
+            # Pydantic's own text is technical and names internal classes.
+            field = ".".join(str(part) for part in error.errors()[0]["loc"])
+
+            return status_code, self.i18n_manager.gettext('Invalid value of the "{field}" field').format(field=field)
 
         self.logger.exception("Unhandled exception occurred:")
         return status.WS_1011_INTERNAL_ERROR, self.i18n_manager.gettext("Internal server error")

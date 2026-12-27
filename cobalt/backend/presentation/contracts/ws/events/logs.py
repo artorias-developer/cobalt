@@ -11,13 +11,13 @@ from presentation.contracts.ws.routers import AbstractWsRouter
 
 class AbstractWsLogsEvents(AbstractWsRouter, ABC):
     """
-    Abstract WebSockets events for logs-related operations.
+    WebSocket events of the logs. Implemented by :class:`WsLogsEvents`.
     """
 
     @abstractmethod
     async def subscribe_host(self, *args: Any, **kwargs: Any) -> None:
         """
-        Subscribes to host live logs.
+        Starts sending the new log lines of the host to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -31,7 +31,7 @@ class AbstractWsLogsEvents(AbstractWsRouter, ABC):
     @abstractmethod
     async def subscribe_server(self, *args: Any, **kwargs: Any) -> None:
         """
-        Subscribes to server live logs.
+        Starts sending the new log lines of a server to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -39,13 +39,16 @@ class AbstractWsLogsEvents(AbstractWsRouter, ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
         """
         ...
 
     @abstractmethod
     async def unsubscribe_host(self, *args: Any, **kwargs: Any) -> None:
         """
-        Unsubscribes from host live logs.
+        Stops sending the new log lines of the host to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -59,7 +62,7 @@ class AbstractWsLogsEvents(AbstractWsRouter, ABC):
     @abstractmethod
     async def unsubscribe_server(self, *args: Any, **kwargs: Any) -> None:
         """
-        Unsubscribes from server live logs.
+        Stops sending the new log lines of a server to a connection.
 
         Parameters:
         - *args: Positional arguments.

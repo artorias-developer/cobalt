@@ -15,7 +15,7 @@ from domain.entities import (
 
 class AbstractAttributesRepositoryMapper(ABC):
     """
-    Abstract attributes repository mapper.
+    Converts the attributes between database models and entities. Implemented by :class:`AttributesRepositoryMapper`.
     """
 
     @abstractmethod
@@ -24,13 +24,13 @@ class AbstractAttributesRepositoryMapper(ABC):
         model: Any
     ) -> AttributeEntity:
         """
-        Converts ORM model to AttributeEntity object.
+        Converts a database row to :class:`AttributeEntity`.
 
         Parameters:
-        - model: ORM model.
+        - model: Row loaded from the database.
 
         Returns:
-        - AttributeEntity: AttributeEntity object.
+        - AttributeEntity: :class:`AttributeEntity` with the same data.
         """
         ...
 
@@ -40,13 +40,13 @@ class AbstractAttributesRepositoryMapper(ABC):
         models: List[Any]
     ) -> List[AttributeEntity]:
         """
-        Converts ORM models to AttributeEntity objects.
+        Converts every database row to :class:`AttributeEntity`.
 
         Parameters:
-        - models: List of ORM models.
+        - models: Rows loaded from the database.
 
         Returns:
-        - List: List of AttributeEntity objects.
+        - List: :class:`AttributeEntity` objects.
         """
         ...
 
@@ -57,14 +57,14 @@ class AbstractAttributesRepositoryMapper(ABC):
         entity: AttributeCreateEntity
     ) -> Any:
         """
-        Converts AttributeCreateEntity object to ORM model.
+        Creates a database row from :class:`AttributeCreateEntity`.
 
         Parameters:
-        - server_id: Server ID.
-        - entity: AttributeCreateEntity object.
+        - server_id: ID of the server.
+        - entity: :class:`AttributeCreateEntity` with the values of the new attribute.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...
 
@@ -75,14 +75,14 @@ class AbstractAttributesRepositoryMapper(ABC):
         entities: List[AttributeCreateEntity]
     ) -> List[Any]:
         """
-        Converts AttributeCreateEntity objects to ORM models.
+        Creates database rows from :class:`AttributeCreateEntity`.
 
         Parameters:
-        - server_id: Server ID.
-        - entities: List of AttributeCreateEntity objects.
+        - server_id: ID of the server.
+        - entities: :class:`AttributeCreateEntity` objects.
 
         Returns:
-        - List: List of ORM models.
+        - List: Rows that are not saved yet.
         """
         ...
 
@@ -93,14 +93,14 @@ class AbstractAttributesRepositoryMapper(ABC):
         entity: AttributeUpdateEntity
     ) -> Any:
         """
-        Updates ORM model with values from AttributeUpdateEntity object.
+        Writes the changed values of :class:`AttributeUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: ORM model.
-        - entity: AttributeUpdateEntity object.
+        - model: Row loaded from the database.
+        - entity: :class:`AttributeUpdateEntity` with the changed values.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...
 
@@ -111,13 +111,13 @@ class AbstractAttributesRepositoryMapper(ABC):
         entities: List[AttributeUpdateEntity]
     ) -> List[Any]:
         """
-        Updates ORM models with values from AttributeUpdateEntity objects.
+        Writes the changed values of :class:`AttributeUpdateEntity` into the rows. A value that is None is skipped.
 
         Parameters:
-        - models: List of ORM models.
-        - entities: List of AttributeUpdateEntity objects.
+        - models: Rows loaded from the database.
+        - entities: :class:`AttributeUpdateEntity` objects.
 
         Returns:
-        - List: List of ORM models.
+        - List: Rows that are not saved yet.
         """
         ...

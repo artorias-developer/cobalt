@@ -9,6 +9,9 @@ from pydantic import BaseModel, Field, ConfigDict
 
 
 class MetricSchema(BaseModel):
+    """
+    CPU or memory usage in a response.
+    """
     value: float = Field(
         ...,
         title="Value",
@@ -32,6 +35,9 @@ class MetricSchema(BaseModel):
     )
 
 class MetricDiskSchema(BaseModel):
+    """
+    Disk space of the host in a response.
+    """
     free: int = Field(
         ...,
         title="Free",

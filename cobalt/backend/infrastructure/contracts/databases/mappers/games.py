@@ -16,7 +16,7 @@ from domain.entities import (
 
 class AbstractGamesRepositoryMapper(ABC):
     """
-    Abstract games repository mapper.
+    Converts the games between database models and entities. Implemented by :class:`GamesRepositoryMapper`.
     """
 
     @abstractmethod
@@ -25,13 +25,13 @@ class AbstractGamesRepositoryMapper(ABC):
         model: Any
     ) -> GameEntity:
         """
-        Converts ORM model to GameEntity object.
+        Converts a database row to :class:`GameEntity`.
 
         Parameters:
-        - model: ORM model.
+        - model: Row loaded from the database.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` with the same data.
         """
         ...
 
@@ -41,13 +41,13 @@ class AbstractGamesRepositoryMapper(ABC):
         model: Any
     ) -> GameShortEntity:
         """
-        Converts ORM model to GameShortEntity object, without loaders.
+        Converts a database row to :class:`GameShortEntity`, without loaders.
 
         Parameters:
-        - model: ORM model.
+        - model: Row loaded from the database.
 
         Returns:
-        - GameShortEntity: GameShortEntity object.
+        - GameShortEntity: :class:`GameShortEntity` with the same data.
         """
         ...
 
@@ -57,13 +57,13 @@ class AbstractGamesRepositoryMapper(ABC):
         models: List[Any]
     ) -> List[GameEntity]:
         """
-        Converts ORM models to GameEntity objects.
+        Converts every database row to :class:`GameEntity`.
 
         Parameters:
-        - models: List of ORM models.
+        - models: Rows loaded from the database.
 
         Returns:
-        - List: List of GameEntity objects.
+        - List: :class:`GameEntity` objects.
         """
         ...
 
@@ -73,13 +73,13 @@ class AbstractGamesRepositoryMapper(ABC):
         entity: GameCreateEntity
     ) -> Any:
         """
-        Converts GameCreateEntity object to ORM model.
+        Creates a database row from :class:`GameCreateEntity`.
 
         Parameters:
-        - entity: GameCreateEntity object.
+        - entity: :class:`GameCreateEntity` with the values of the new game.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...
 
@@ -90,13 +90,13 @@ class AbstractGamesRepositoryMapper(ABC):
         entity: GameUpdateEntity
     ) -> Any:
         """
-        Updates ORM model with values from GameUpdateEntity object.
+        Writes the changed values of :class:`GameUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: ORM model.
-        - entity: GameUpdateEntity object.
+        - model: Row loaded from the database.
+        - entity: :class:`GameUpdateEntity` with the changed values.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...

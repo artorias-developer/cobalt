@@ -15,7 +15,7 @@ from domain.entities import (
 
 class AbstractUsersRepositoryMapper(ABC):
     """
-    Abstract users repository mapper.
+    Converts the users between database models and entities. Implemented by :class:`UsersRepositoryMapper`.
     """
 
     @abstractmethod
@@ -24,13 +24,13 @@ class AbstractUsersRepositoryMapper(ABC):
         model: Any
     ) -> UserEntity:
         """
-        Converts ORM model to UserEntity object.
+        Converts a database row to :class:`UserEntity`.
 
         Parameters:
-        - model: ORM model.
+        - model: Row loaded from the database.
 
         Returns:
-        - UserEntity: UserEntity object.
+        - UserEntity: :class:`UserEntity` with the same data.
         """
         ...
 
@@ -40,13 +40,13 @@ class AbstractUsersRepositoryMapper(ABC):
         models: List[Any]
     ) -> List[UserEntity]:
         """
-        Converts ORM models to UserEntity objects.
+        Converts every database row to :class:`UserEntity`.
 
         Parameters:
-        - models: List of ORM models.
+        - models: Rows loaded from the database.
 
         Returns:
-        - List: List of UserEntity objects.
+        - List: :class:`UserEntity` objects.
         """
         ...
 
@@ -56,13 +56,13 @@ class AbstractUsersRepositoryMapper(ABC):
         entity: UserCreateEntity
     ) -> Any:
         """
-        Converts UserCreateEntity object to ORM model.
+        Creates a database row from :class:`UserCreateEntity`.
 
         Parameters:
-        - entity: UserCreateEntity object.
+        - entity: :class:`UserCreateEntity` with the values of the new user.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...
 
@@ -73,13 +73,13 @@ class AbstractUsersRepositoryMapper(ABC):
         entity: UserUpdateEntity
     ) -> Any:
         """
-        Updates ORM model with data from UserUpdateEntity object.
+        Writes the changed values of :class:`UserUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: ORM model.
-        - entity: UserUpdateEntity object.
+        - model: Row loaded from the database.
+        - entity: :class:`UserUpdateEntity` with the changed values.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...

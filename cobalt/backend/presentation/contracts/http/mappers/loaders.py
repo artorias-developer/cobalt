@@ -11,7 +11,7 @@ from application.dtos import LoaderDto
 
 class AbstractLoadersRouterMapper(ABC):
     """
-    Abstract mapper for loaders router.
+    Converts the loaders between DTOs and schemas of the API. Implemented by :class:`LoadersRouterMapper`.
     """
 
     @abstractmethod
@@ -20,13 +20,13 @@ class AbstractLoadersRouterMapper(ABC):
         dto: LoaderDto
     ) -> Any:
         """
-        Converts LoaderDto object to schema object.
+        Converts :class:`LoaderDto` to a schema of the response.
 
         Parameters:
-        - dto: LoaderDto object.
+        - dto: :class:`LoaderDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -36,13 +36,13 @@ class AbstractLoadersRouterMapper(ABC):
         dtos: List[LoaderDto]
     ) -> List[Any]:
         """
-        Converts LoaderDto objects to schema objects.
+        Converts several :class:`LoaderDto` to schemas of the response.
 
         Parameters:
-        - dtos: List of LoaderDto objects.
+        - dtos: :class:`LoaderDto` objects.
 
         Returns:
-        - List: List of any schema objects.
+        - List: Schemas of the response.
         """
         ...
 
@@ -52,10 +52,10 @@ class AbstractLoadersRouterMapper(ABC):
         dto: LoaderDto
     ) -> Any:
         """
-        Converts LoaderDto object to short schema object.
+        Converts :class:`LoaderDto` object to short schema object.
 
         Parameters:
-        - dto: LoaderDto object.
+        - dto: :class:`LoaderDto`.
 
         Returns:
         - Any: Server schema object.

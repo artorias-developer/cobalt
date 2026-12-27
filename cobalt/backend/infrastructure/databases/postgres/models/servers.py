@@ -11,6 +11,9 @@ from infrastructure.databases.postgres.models import BaseModel
 
 
 class ServerModel(BaseModel):
+    """
+    Row of the 'servers' table.
+    """
     __tablename__ = "servers"
 
     id = Column(Integer, primary_key=True)

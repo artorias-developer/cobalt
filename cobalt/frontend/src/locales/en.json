@@ -107,7 +107,8 @@
     },
     "signIn": {
       "label": "Sign in",
-      "error": "Failed to sign in"
+      "error": "Failed to sign in",
+      "tooManyAttempts": "Too many sign-in attempts. Try again in a minute"
     }
   },
   "metrics": {
@@ -177,11 +178,11 @@
         }
       },
       "delete": {
-        "success": "Server deleted successfully",
+        "success": "Server deletion started",
         "error": "Failed to delete server"
       },
       "deleteSelected": {
-        "success": "Servers deleted successfully",
+        "success": "Servers deletion started",
         "error": "Failed to delete selected servers"
       },
       "create": {
@@ -207,6 +208,10 @@
           "started": "Server is being upgraded",
           "failed": "Failed to upgrade server",
           "canceled": "Server update canceled"
+        },
+        "deletion": {
+          "started": "Server is being deleted",
+          "failed": "Failed to delete server"
         }
       },
       "columns": {
@@ -374,6 +379,10 @@
           "delete": "Delete"
         },
         "popups": {
+          "unsaved": {
+            "title": "Unsaved changes",
+            "message": "The file has unsaved changes. Close it without saving?"
+          },
           "create": {
             "title": "Create",
             "description": "Create new file or directory",

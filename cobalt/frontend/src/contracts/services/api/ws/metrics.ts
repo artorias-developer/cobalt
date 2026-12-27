@@ -8,100 +8,67 @@
 import type { MetricEntity, WsMessageEntity, WsServerMessageEntity } from "@/types"
 
 /**
- * Interface for metrics WebSocket service operations.
- * Defines contract for managing live metrics subscriptions.
- * Implementation-agnostic - not tied to any specific WS client.
+ * Live load values for the charts. The history comes from {@link IHttpMetricsApiService}. Every subscribe needs an
+ * unsubscribe with the same handler, usually in `onUnmounted`. Implemented by {@link WsMetricsApiService}.
  */
 export interface IWsMetricsApiService {
   /**
-   * Subscribes to host CPU live metrics and registers a handler.
+   * Starts receiving the CPU load of the host.
    *
-   * Parameters:
-   * - handler: Callback function for incoming metric updates.
-   *
-   * Returns:
-   * - void.
+   * @param handler - Called with every new value.
    */
   subscribeHostCpu(handler: (metric: WsMessageEntity<MetricEntity>) => void): void
 
   /**
-   * Unsubscribes from host CPU live metrics and removes the handler.
+   * Stops what {@link IWsMetricsApiService.subscribeHostCpu} started.
    *
-   * Parameters:
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
+   * @param handler - The same function that was passed on subscribe.
    */
   unsubscribeHostCpu(handler: (metric: WsMessageEntity<MetricEntity>) => void): void
 
   /**
-   * Subscribes to host RAM live metrics and registers a handler.
+   * Starts receiving the memory usage of the host.
    *
-   * Parameters:
-   * - handler: Callback function for incoming metric updates.
-   *
-   * Returns:
-   * - void.
+   * @param handler - Called with every new value.
    */
   subscribeHostRam(handler: (metric: WsMessageEntity<MetricEntity>) => void): void
 
   /**
-   * Unsubscribes from host RAM live metrics and removes the handler.
+   * Stops what {@link IWsMetricsApiService.subscribeHostRam} started.
    *
-   * Parameters:
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
+   * @param handler - The same function that was passed on subscribe.
    */
   unsubscribeHostRam(handler: (metric: WsMessageEntity<MetricEntity>) => void): void
 
   /**
-   * Subscribes to server CPU live metrics and registers a handler.
+   * Starts receiving the CPU load of a game server.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function for incoming metric updates.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param handler - Called with every new value. It gets the values of all subscribed servers, check `server_id`.
    */
   subscribeServerCpu(serverId: number, handler: (metric: WsServerMessageEntity<MetricEntity>) => void): void
 
   /**
-   * Unsubscribes from server CPU live metrics and removes the handler.
+   * Stops what {@link IWsMetricsApiService.subscribeServerCpu} started.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param handler - The same function that was passed on subscribe.
    */
   unsubscribeServerCpu(serverId: number, handler: (metric: WsServerMessageEntity<MetricEntity>) => void): void
 
   /**
-   * Subscribes to server RAM live metrics and registers a handler.
+   * Starts receiving the memory usage of a game server.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function for incoming metric updates.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param handler - Called with every new value. It gets the values of all subscribed servers, check `server_id`.
    */
   subscribeServerRam(serverId: number, handler: (metric: WsServerMessageEntity<MetricEntity>) => void): void
 
   /**
-   * Unsubscribes from server RAM live metrics and removes the handler.
+   * Stops what {@link IWsMetricsApiService.subscribeServerRam} started.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param handler - The same function that was passed on subscribe.
    */
   unsubscribeServerRam(serverId: number, handler: (metric: WsServerMessageEntity<MetricEntity>) => void): void
 }

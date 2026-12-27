@@ -77,6 +77,7 @@ import { useUserStore } from "@/stores"
 import { LOCALE_HELPER_KEY, HTTP_METRICS_API_SERVICE_KEY } from "@/constants"
 import { PermissionEnum } from "@/types"
 import type { Color, BlockHeaderSize } from "@/types"
+import { getErrorMessage } from "@/helpers"
 
 import Block from "@/components/ui/Block.vue"
 import Header from "@/components/ui/Header.vue"
@@ -118,49 +119,43 @@ const isDiskRefreshing = ref<boolean>(false)
 /**
  * Converts bytes to gigabytes.
  *
- * Parameters:
- * - bytes: Number of bytes.
- *
- * Returns:
- * - number: Value in gigabytes rounded to 2 decimal places.
+ * @param bytes - Size in bytes.
+ * @returns Gigabytes with two decimal places.
  */
 function bytesToGB(bytes: number): number {
   return Math.round((bytes / 1024 / 1024 / 1024) * 100) / 100
 }
 
 /**
- * Fetches disk metrics from the API.
+ * Loads the disk usage. Errors are left to the caller, the texts for them are different.
  *
- * Parameters:
- * - forceFresh: If true, bypasses cache and fetches fresh data.
- *
- * Returns:
- * - Promise<void>.
+ * @param forceFresh - `true` to check the disk now, see {@link IHttpMetricsApiService.getHostDisk}.
  */
-async function fetchDiskMetrics(forceFresh: boolean = false): Promise<void> {
-  try {
-    const data = await httpMetricsApiService.getHostDisk(forceFresh)
+async function loadDiskMetrics(forceFresh: boolean = false): Promise<void> {
+  const data = await httpMetricsApiService.getHostDisk(forceFresh)
 
-    free.value = data.free
-    total.value = data.total
-    lastCheck.value = localeHelper.formatTime(data.last_check)
-    nextCheck.value = localeHelper.formatTime(data.next_check)
-  } catch (error: any) {
+  free.value = data.free
+  total.value = data.total
+  lastCheck.value = localeHelper.formatTime(data.last_check)
+  nextCheck.value = localeHelper.formatTime(data.next_check)
+}
+
+/**
+ * Loads the cached disk usage when the page is opened.
+ */
+async function fetchDiskMetrics(): Promise<void> {
+  try {
+    await loadDiskMetrics()
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("metrics.disk.fetch.error")
+      text: getErrorMessage(error, t("metrics.disk.fetch.error"))
     })
   }
 }
 
 /**
- * Refreshes disk metrics by fetching fresh data from the API.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Checks the disk again after a click on the button.
  */
 async function refreshDiskMetrics(): Promise<void> {
   if (isDiskRefreshing.value) return
@@ -168,16 +163,16 @@ async function refreshDiskMetrics(): Promise<void> {
   isDiskRefreshing.value = true
 
   try {
-    await fetchDiskMetrics(true)
+    await loadDiskMetrics(true)
 
     notify({
       type: "success",
       text: t("metrics.disk.refresh.success")
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("metrics.disk.refresh.error")
+      text: getErrorMessage(error, t("metrics.disk.refresh.error"))
     })
   } finally {
     isDiskRefreshing.value = false
@@ -185,13 +180,9 @@ async function refreshDiskMetrics(): Promise<void> {
 }
 
 /**
- * Computes the percentage of used storage space.
+ * Calculates the used part of the disk.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - number: The percentage of used space rounded to the nearest integer, or 0 if total is 0.
+ * @returns Whole percent, `0` until the data is loaded.
  */
 const percentage = computed((): number => {
   if (total.value === 0) return 0
@@ -199,52 +190,36 @@ const percentage = computed((): number => {
 })
 
 /**
- * Returns free storage space converted to gigabytes.
+ * Gets the free space.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - number: Free space in GB.
+ * @returns Gigabytes.
  */
 const freeGB = computed((): number =>
   bytesToGB(free.value)
 )
 
 /**
- * Returns total storage space converted to gigabytes.
+ * Gets the size of the disk.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - number: Total space in GB.
+ * @returns Gigabytes.
  */
 const totalGB = computed((): number =>
   bytesToGB(total.value)
 )
 
 /**
- * Returns used storage space converted to gigabytes.
+ * Gets the used space.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - number: Used space in GB, calculated as total minus free.
+ * @returns Gigabytes.
  */
 const usedGB = computed((): number =>
   bytesToGB(total.value - free.value)
 )
 
 /**
- * Checks whether the current user has access to the disk metrics.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.DASHBOARD_DISK_VIEW}.
  */
 const hasViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.DASHBOARD_DISK_VIEW)

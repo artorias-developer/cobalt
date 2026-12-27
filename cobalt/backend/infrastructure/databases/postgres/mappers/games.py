@@ -21,7 +21,7 @@ from infrastructure.databases.postgres.models import GameModel
 
 class GamesRepositoryMapper(AbstractGamesRepositoryMapper):
     """
-    Games repository mapper.
+    Converts the games between database models and entities.
     """
     loaders_mapper: AbstractLoadersRepositoryMapper
 
@@ -36,13 +36,13 @@ class GamesRepositoryMapper(AbstractGamesRepositoryMapper):
         model: GameModel
     ) -> GameEntity:
         """
-        Converts GameModel object to GameEntity object.
+        Converts :class:`GameModel` to :class:`GameEntity`.
 
         Parameters:
-        - model: GameModel object.
+        - model: :class:`GameModel`.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` with the same data.
         """
         return GameEntity(
             id=model.id,
@@ -59,13 +59,13 @@ class GamesRepositoryMapper(AbstractGamesRepositoryMapper):
         model: GameModel
     ) -> GameShortEntity:
         """
-        Converts GameModel object to GameShortEntity object, without loaders.
+        Converts :class:`GameModel` object to :class:`GameShortEntity` object, without loaders.
 
         Parameters:
-        - model: GameModel object.
+        - model: :class:`GameModel`.
 
         Returns:
-        - GameShortEntity: GameShortEntity object.
+        - GameShortEntity: :class:`GameShortEntity` with the same data.
         """
         return GameShortEntity(
             id=model.id,
@@ -79,13 +79,13 @@ class GamesRepositoryMapper(AbstractGamesRepositoryMapper):
         models: List[GameModel]
     ) -> List[GameEntity]:
         """
-        Converts GameModel objects to GameEntity objects.
+        Converts every :class:`GameModel` to :class:`GameEntity`.
 
         Parameters:
-        - models: List of GameModel objects.
+        - models: :class:`GameModel` objects.
 
         Returns:
-        - List: List of GameEntity objects.
+        - List: :class:`GameEntity` objects.
         """
         return [
             self.model_to_entity(model)
@@ -97,13 +97,13 @@ class GamesRepositoryMapper(AbstractGamesRepositoryMapper):
         entity: GameCreateEntity
     ) -> GameModel:
         """
-        Converts GameCreateEntity object to GameModel object.
+        Converts :class:`GameCreateEntity` to :class:`GameModel`.
 
         Parameters:
-        - entity: GameCreateEntity object.
+        - entity: :class:`GameCreateEntity` with the values of the new game.
 
         Returns:
-        - GameModel: GameModel object.
+        - GameModel: :class:`GameModel` with the same data.
         """
         return GameModel(
             name=entity.name.value
@@ -115,14 +115,14 @@ class GamesRepositoryMapper(AbstractGamesRepositoryMapper):
         entity: GameUpdateEntity
     ) -> GameModel:
         """
-        Updates GameModel object with values from GameUpdateEntity object.
+        Writes the changed values of :class:`GameUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: GameModel object.
-        - entity: GameUpdateEntity object.
+        - model: :class:`GameModel`.
+        - entity: :class:`GameUpdateEntity` with the changed values.
 
         Returns:
-        - GameModel: GameModel object.
+        - GameModel: The same row with the new values.
         """
         if entity.name is not None:
             model.name = entity.name.value

@@ -15,7 +15,7 @@ from presentation.http.fastapi.v1.schemas import (
 
 class LoadersRouterMapper(AbstractLoadersRouterMapper):
     """
-    Mapper for loaders router.
+    Converts the loaders between DTOs and schemas of the API.
     """
 
     def dto_to_schema(
@@ -23,13 +23,13 @@ class LoadersRouterMapper(AbstractLoadersRouterMapper):
         dto: LoaderDto
     ) -> LoaderSchema:
         """
-        Converts LoaderDto object to LoaderSchema object.
+        Converts :class:`LoaderDto` to :class:`LoaderSchema`.
 
         Parameters:
-        - dto: LoaderDto object.
+        - dto: :class:`LoaderDto`.
 
         Returns:
-        - LoaderSchema: LoaderSchema object.
+        - LoaderSchema: :class:`LoaderSchema` with the same data.
         """
         return LoaderSchema(
             id=dto.id,
@@ -45,13 +45,13 @@ class LoadersRouterMapper(AbstractLoadersRouterMapper):
         dtos: List[LoaderDto]
     ) -> List[LoaderSchema]:
         """
-        Converts LoaderDto objects to LoaderSchema objects.
+        Converts every :class:`LoaderDto` to :class:`LoaderSchema`.
 
         Parameters:
-        - dtos: List of LoaderDto objects.
+        - dtos: :class:`LoaderDto` objects.
 
         Returns:
-        - List: List of LoaderSchema objects.
+        - List: :class:`LoaderSchema` objects.
         """
         return [
             self.dto_to_schema(dto)
@@ -63,13 +63,13 @@ class LoadersRouterMapper(AbstractLoadersRouterMapper):
         dto: LoaderDto
     ) -> LoaderShortSchema:
         """
-        Converts LoaderDto object to LoaderShortSchema object.
+        Converts :class:`LoaderDto` to :class:`LoaderShortSchema`.
 
         Parameters:
-        - dto: LoaderDto object.
+        - dto: :class:`LoaderDto`.
 
         Returns:
-        - LoaderShortSchema: LoaderShortSchema object.
+        - LoaderShortSchema: :class:`LoaderShortSchema` with the same data.
         """
         return LoaderShortSchema(
             id=dto.id,

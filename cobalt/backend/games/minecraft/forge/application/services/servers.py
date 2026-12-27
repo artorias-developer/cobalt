@@ -11,7 +11,8 @@ from games.minecraft.shared import get_java_version
 
 class ForgeServersService(AbstractServersService):
     """
-    Minecraft Forge servers service.
+    Minecraft Forge servers service. It describes the image, ports and variables, the containers are managed by
+    :class:`AbstractServersService`.
     """
     _INTERNAL_PORT = 25565
     _INSTALLATION_MARKER = "libraries"
@@ -88,12 +89,14 @@ class ForgeServersService(AbstractServersService):
         download_link: str
     ) -> None:
         """
-        Creates a new server container.
+        Installs a server and starts it. It runs in the queue, so an error is not raised but logged, and the server gets
+        the state :attr:`ServerStateEnum.INSTALL_FAILED`. The ports are reserved until the runtime container publishes
+        them.
 
         Parameters:
-        - server_id: Server ID.
-        - version: Game version.
-        - download_link: Download link for Forge installer jar.
+        - server_id: ID of the server.
+        - version: Version of the game, one of the versions of the loader.
+        - download_link: Address of the server files, see :meth:`AbstractLoader.get_download_link`.
 
         Returns:
         - None.
@@ -144,12 +147,13 @@ class ForgeServersService(AbstractServersService):
         download_link: Optional[str]
     ) -> None:
         """
-        Upgrades an existing server container.
+        Installs another version into an existing server. It runs in the queue, so an error is not raised but logged,
+        and the server gets the state :attr:`ServerStateEnum.UPGRADE_FAILED`.
 
         Parameters:
-        - server_id: Server ID.
-        - version: Game version.
-        - download_link: Download link.
+        - server_id: ID of the server.
+        - version: Version of the game, one of the versions of the loader.
+        - download_link: Address of the server files, see :meth:`AbstractLoader.get_download_link`.
 
         Returns:
         - None.

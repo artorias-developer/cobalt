@@ -22,7 +22,7 @@ from application.contracts.managers import AbstractArchivesManager
 
 class ArchivesManager(AbstractArchivesManager):
     """
-    Archives manager.
+    ZIP archives that are written and read in chunks, so their size does not matter for the memory.
     """
     _STREAMING_CHUNK_SIZE = 128 * 1024
     _EXTRACT_MAX_ENTRIES = 100_000
@@ -70,6 +70,7 @@ class ArchivesManager(AbstractArchivesManager):
         try:
             return raw_name.decode("utf-8")
         except UnicodeDecodeError:
+            # Encoding of old archives without the UTF-8 flag. Every byte is valid in it.
             return raw_name.decode("cp437")
 
     async def _walk_dir(
@@ -80,10 +81,9 @@ class ArchivesManager(AbstractArchivesManager):
         compression: Method
     ) -> AsyncGenerator[AsyncMemberFile, None]:
         """
-        Recursively walks a directory and yields async_stream_zip member tuples.
-        Symlinks and special files (sockets, FIFOs, devices) are skipped, so the archive
-        can never include anything from outside the walked directory and cannot loop.
-        Entries that disappear during the walk are skipped.
+        Recursively walks a directory and yields async_stream_zip member tuples. Symlinks and special files (sockets,
+        FIFOs, devices) are skipped, so the archive can never include anything from outside the walked directory and
+        cannot loop. Entries that disappear during the walk are skipped.
 
         Parameters:
         - base: Absolute path to the root directory being archived (used for arc name).
@@ -106,6 +106,7 @@ class ArchivesManager(AbstractArchivesManager):
             entry_path = Path(entry.path)
 
             try:
+                # A link can point outside the server root.
                 if entry.is_symlink():
                     continue
 
@@ -194,35 +195,6 @@ class ArchivesManager(AbstractArchivesManager):
             compression if compression is not None else NO_COMPRESSION_64
         )
 
-    async def create_zip(
-        self,
-        paths: List[Path],
-        destination: Path,
-        chunk_size: Optional[int] = None,
-        compression: Optional[Method] = None
-    ) -> Path:
-        """
-        Creates a ZIP archive from the given paths and writes it to destination.
-
-        Parameters:
-        - paths: List of resolved absolute paths to archive.
-        - destination: Path where the ZIP file will be written.
-        - chunk_size: File read chunk size in bytes. Defaults to 128 KiB.
-        - compression: Compression method. Defaults to NO_COMPRESSION_64.
-
-        Returns:
-        - Path: Path to the written ZIP file.
-        """
-        chunk_size, compression = self._resolve_params(chunk_size, compression)
-
-        async with open(destination, mode="wb") as dest_file:
-            async for chunk in async_stream_zip(
-                files=self._collect_members(paths, chunk_size, compression)
-            ):
-                await dest_file.write(chunk)
-
-        return destination
-
     async def stream_zip(
         self,
         paths: List[Path],
@@ -251,8 +223,8 @@ class ArchivesManager(AbstractArchivesManager):
         destination: Path
     ) -> int:
         """
-        Returns how many bytes an extraction into the destination may write: the size limit, but no
-        more than the free disk space minus the reserve.
+        Returns how many bytes an extraction into the destination may write: the size limit, but no more than the free
+        disk space minus the reserve.
 
         Parameters:
         - destination: Destination directory.
@@ -271,12 +243,10 @@ class ArchivesManager(AbstractArchivesManager):
         destination: Path
     ) -> None:
         """
-        Extracts a ZIP archive to the destination path.
-        Every entry is validated to stay inside the destination directory (zip-slip protection),
-        including entries that pass through already existing symlinks.
-        Zip bombs are stopped while streaming: the number of entries is capped and the total size of
-        the extracted data may not exceed the size limit or the free disk space minus a reserve; the
-        file being written when a limit is hit is removed.
+        Extracts a ZIP archive to the destination path. Every entry is validated to stay inside the destination
+        directory (zip-slip protection), including entries that pass through already existing symlinks. Zip bombs are
+        stopped while streaming: the number of entries is capped and the total size of the extracted data may not exceed
+        the size limit or the free disk space minus a reserve; the file being written when a limit is hit is removed.
 
         Parameters:
         - source: Absolute path to the ZIP archive.
@@ -287,8 +257,8 @@ class ArchivesManager(AbstractArchivesManager):
 
         Raises:
         - PermissionsError: If an entry points outside the destination directory.
-        - ConflictError: If the archive is invalid, an entry conflicts with an existing path or the
-          archive exceeds the extraction limits.
+        - ConflictError: If the archive is invalid, an entry conflicts with an existing path or the archive exceeds the
+          extraction limits.
         """
         root = destination.resolve()
         size_limit = await self._get_extract_size_limit(root)
@@ -320,6 +290,7 @@ class ArchivesManager(AbstractArchivesManager):
                         if not is_directory:
                             raise PermissionsError('Archive entry "{name}" is not a valid file name', name=decoded)
 
+                        # The content of every entry has to be read before the next one.
                         async for _ in unzipped_chunks:
                             pass
                         continue

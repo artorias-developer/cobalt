@@ -13,7 +13,7 @@ from domain.value_objects import AbstractValueObject
 @dataclass(frozen=True, slots=True)
 class GameName(AbstractValueObject):
     """
-    Game name value object.
+    Name of a game module.
     """
     value: str
 
@@ -26,10 +26,14 @@ class GameName(AbstractValueObject):
         Validates the game name.
 
         Parameters:
-        - value: Value to validate.
+        - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, if the value is too long, or if the value has characters that are
+          not allowed.
         """
         self._validate_length(
             value=self.value,

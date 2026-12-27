@@ -84,28 +84,15 @@ const processing = ref(false)
 const id = Symbol()
 
 /**
- * Shows the processing spinner. Used as a one-time window focus listener
- * after the native file dialog closes, while the browser builds the file list.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Shows the spinner when the file dialog has closed: for many files the browser needs a moment to build the list.
  */
 function showProcessing(): void {
   processing.value = true
 }
 
 /**
- * Opens the native file dialog and arms a one-time window focus listener
- * that shows the processing spinner once the dialog closes.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Opens the file dialog of the system. The browser does not report that it was closed, so the return of the
+ * focus to the window is used instead, see {@link showProcessing}.
  */
 function openDialog(): void {
   processing.value = false
@@ -114,21 +101,16 @@ function openDialog(): void {
 }
 
 /**
- * Shows the processing spinner, waits for it to be painted, then converts
- * the FileList to an array and publishes it to the parent. When `multiple`
- * is disabled, only the first file is kept. Resets the native input so the
- * same files can be selected again.
+ * Hands the chosen files over to the parent. It waits until the spinner is really painted, because reading a long
+ * list blocks the page. The input is emptied after it, so the same files can be chosen again.
  *
- * Parameters:
- * - files: FileList from the input or the drop event, or null.
- *
- * Returns:
- * - Promise<void>.
+ * @param files - Chosen files, `null` if there are none.
  */
 async function applyFiles(files: FileList | null): Promise<void> {
   processing.value = true
 
   await nextTick()
+  // A timeout after the animation frame runs when the browser has painted it.
   await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
 
   const list = files ? Array.from(files) : []
@@ -143,13 +125,9 @@ async function applyFiles(files: FileList | null): Promise<void> {
 }
 
 /**
- * Populates the file list from a native file input change event.
+ * Takes the files from the dialog.
  *
- * Parameters:
- * - event: Native DOM change event from the file input element.
- *
- * Returns:
- * - void.
+ * @param event - Change of the file input.
  */
 function handleChange(event: Event): void {
   const input = event.target as HTMLInputElement
@@ -157,13 +135,9 @@ function handleChange(event: Event): void {
 }
 
 /**
- * Populates the file list from a drag-and-drop event.
+ * Takes the files dropped with the mouse.
  *
- * Parameters:
- * - event: Native DOM drop event.
- *
- * Returns:
- * - void.
+ * @param event - Drop on the field.
  */
 function handleDrop(event: DragEvent): void {
   void applyFiles(event.dataTransfer?.files ?? null)

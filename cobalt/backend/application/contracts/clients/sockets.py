@@ -1,6 +1,6 @@
-#  Copyright (C) 2026 ArtoriasCode
-#  Author: ArtoriasCode
-#  Repository: https://github.com/ArtoriasCode/cobalt
+#  Copyright (C) 2026 Artorias
+#  Author: Artorias
+#  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from abc import ABC, abstractmethod
@@ -11,14 +11,15 @@ from application.clients.sockets.shared import SocketResponse
 
 class AbstractSocketClient(ABC):
     """
-    Abstract HTTP-over-socket client.
+    Client for HTTP requests over a unix socket, the Docker Engine API is reached this way. Implemented by
+    :class:`UnixSocketClient`.
     """
 
     @abstractmethod
     async def initialize(self) -> None:
         """
-        Open the underlying session and prepare the client for use. Should be called on application startup
-        if the client isn't used as an async context manager.
+        Open the underlying session and prepare the client for use. Should be called on application startup if the
+        client isn't used as an async context manager.
 
         Parameters:
         - None.

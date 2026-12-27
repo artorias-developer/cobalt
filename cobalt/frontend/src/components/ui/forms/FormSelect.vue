@@ -49,7 +49,6 @@
           ref="dropdownRef"
           class="select-dropdown"
           :style="style"
-          @keydown.esc="close"
         >
           <div
             v-for="option in options"
@@ -114,13 +113,7 @@ const DROPDOWN_OFFSET_DESKTOP = 20
 const DROPDOWN_GAP = 10
 
 /**
- * Opens the dropdown.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Opens the list, or closes it if it is open. A disabled field does not react.
  */
 function toggle(): void {
   if (props.disabled) return
@@ -128,26 +121,16 @@ function toggle(): void {
 }
 
 /**
- * Closes the dropdown.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Closes the list.
  */
 function close(): void {
   isOpen.value = false
 }
 
 /**
- * Selects an option and closes the dropdown.
+ * Chooses an option and closes the list.
  *
- * Parameters:
- * - option: Option to select.
- *
- * Returns:
- * - void.
+ * @param option - Chosen option.
  */
 function select(option: SelectOption): void {
   emit("update:modelValue", option.value)
@@ -155,13 +138,7 @@ function select(option: SelectOption): void {
 }
 
 /**
- * Selects the next option in the list without opening the dropdown.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Chooses the next option with the keyboard without opening the list, after the last one the first.
  */
 function selectNext(): void {
   if (props.disabled || props.options.length === 0) return
@@ -172,13 +149,7 @@ function selectNext(): void {
 }
 
 /**
- * Selects the previous option in the list without opening the dropdown.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Chooses the previous option with the keyboard without opening the list, before the first one the last.
  */
 function selectPrev(): void {
   if (props.disabled || props.options.length === 0) return
@@ -189,13 +160,10 @@ function selectPrev(): void {
 }
 
 /**
- * Closes the dropdown when clicking outside the component.
+ * Closes the list after a click next to it. The list itself is checked separately: it is drawn at the end of
+ * the page and not inside the field.
  *
- * Parameters:
- * - event: Click event.
- *
- * Returns:
- * - void.
+ * @param event - Click anywhere on the page.
  */
 function handleClickOutside(event: MouseEvent): void {
   const target = event.target as Node
@@ -211,26 +179,31 @@ function handleClickOutside(event: MouseEvent): void {
 }
 
 /**
- * Returns the currently selected option object.
+ * Closes the open list on Escape. It listens in the capture phase and stops the event, so it runs before
+ * {@link Popup} and the popup around the field stays open.
  *
- * Parameters:
- * - null.
+ * @param event - Key press anywhere on the page.
+ */
+function handleEscape(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || !isOpen.value) return
+
+  event.stopPropagation()
+  close()
+}
+
+/**
+ * Finds the chosen option.
  *
- * Returns:
- * - SelectOption | undefined: The matched option or undefined.
+ * @returns The option, or `undefined` if nothing is chosen or it is not in the list any more.
  */
 const selectedOption = computed((): SelectOption | undefined =>
   props.options.find(option => option.value === props.modelValue)
 )
 
 /**
- * Returns the label of the currently selected option.
+ * Gets the text shown in the closed field.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - string | undefined: The label of the matched option, or undefined if no option is selected.
+ * @returns Label, or `undefined` to show the placeholder.
  */
 const selectedLabel = computed((): string | undefined =>
   selectedOption.value?.label
@@ -239,11 +212,7 @@ const selectedLabel = computed((): string | undefined =>
 /**
  * Computes dropdown position when it opens.
  *
- * Parameters:
- * - value: Whether the dropdown is opening or closing.
- *
- * Returns:
- * - Promise<void>.
+ * @param value - Whether the dropdown is opening or closing.
  */
 watch(isOpen, async (value: boolean): Promise<void> => {
   if (!value || !selectRef.value || !dropdownRef.value) return
@@ -284,11 +253,13 @@ onMounted(() => {
     })
   }
   document.addEventListener("click", handleClickOutside)
+  document.addEventListener("keydown", handleEscape, { capture: true })
 })
 
 onUnmounted(() => {
   form?.unregister(id)
   document.removeEventListener("click", handleClickOutside)
+  document.removeEventListener("keydown", handleEscape, { capture: true })
 })
 </script>
 

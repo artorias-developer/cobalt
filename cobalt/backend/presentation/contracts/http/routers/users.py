@@ -11,103 +11,129 @@ from presentation.contracts.http.routers import AbstractHttpRouter
 
 class AbstractHttpUsersRouter(AbstractHttpRouter, ABC):
     """
-    Abstract HTTP router for users-related operations.
+    HTTP endpoints of the users. Implemented by :class:`HttpUsersRouter`.
     """
 
     @abstractmethod
     async def get_page(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets a paginated list of users.
+        Gets one page of users.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         ...
 
     @abstractmethod
     async def get_me(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets the currently authenticated user.
+        Gets the signed-in user with the settings.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
         """
         ...
 
     @abstractmethod
     async def get_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets an existing user.
+        Gets a user by the ID.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If the user does not exist.
         """
         ...
 
     @abstractmethod
     async def create_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Creates a new user.
+        Creates a user.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the role does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
     @abstractmethod
     async def update_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Updates an existing user.
+        Changes a user.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the role does not exist, or if the user does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
     @abstractmethod
     async def delete_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Deletes an existing user.
+        Deletes a user.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If the user does not exist.
         """
         ...
 
     @abstractmethod
     async def delete_many(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Deletes multiple existing users.
+        Deletes several users with one statement. IDs that do not exist are skipped.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If none of the users exists.
         """
         ...

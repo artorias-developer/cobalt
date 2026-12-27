@@ -20,7 +20,7 @@ from application.dtos import (
 
 class AbstractServersRouterMapper(ABC):
     """
-    Abstract mapper for servers router.
+    Converts the servers between DTOs and schemas of the API. Implemented by :class:`ServersRouterMapper`.
     """
 
     @abstractmethod
@@ -29,13 +29,13 @@ class AbstractServersRouterMapper(ABC):
         dto: ServerDto
     ) -> Any:
         """
-        Converts ServerDto object to schema object.
+        Converts :class:`ServerDto` to a schema of the response.
 
         Parameters:
-        - dto: ServerDto object.
+        - dto: :class:`ServerDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -45,13 +45,13 @@ class AbstractServersRouterMapper(ABC):
         dtos: List[ServerDto]
     ) -> List[Any]:
         """
-        Converts ServerDto objects to schema objects.
+        Converts several :class:`ServerDto` to schemas of the response.
 
         Parameters:
-        - dtos: List of ServerDto objects.
+        - dtos: :class:`ServerDto` objects.
 
         Returns:
-        - List: List of any schema objects.
+        - List: Schemas of the response.
         """
         ...
 
@@ -61,13 +61,13 @@ class AbstractServersRouterMapper(ABC):
         dto: ServersPageDto
     ) -> Any:
         """
-        Converts ServersPageDto object to schema object.
+        Converts :class:`ServersPageDto` to a schema of the response.
 
         Parameters:
-        - dto: ServersPageDto object.
+        - dto: :class:`ServersPageDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -77,13 +77,13 @@ class AbstractServersRouterMapper(ABC):
         dto: ServerStatusDto
     ) -> Any:
         """
-        Converts ServerStatusDto object to schema object.
+        Converts :class:`ServerStatusDto` to a schema of the response.
 
         Parameters:
-        - dto: ServerStatusDto object.
+        - dto: :class:`ServerStatusDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -93,13 +93,13 @@ class AbstractServersRouterMapper(ABC):
         schema: Any
     ) -> ServersGetPageDto:
         """
-        Converts schema object to ServersGetPageDto object.
+        Converts a schema to :class:`ServersGetPageDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - ServersGetPageDto: ServersGetPageDto object.
+        - ServersGetPageDto: :class:`ServersGetPageDto` with the same data.
         """
         ...
 
@@ -109,13 +109,13 @@ class AbstractServersRouterMapper(ABC):
         schema: Any
     ) -> ServerCreateDto:
         """
-        Converts schema object to ServerCreateDto object.
+        Converts a schema to :class:`ServerCreateDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - ServerCreateDto: ServerCreateDto object.
+        - ServerCreateDto: :class:`ServerCreateDto` with the same data.
         """
         ...
 
@@ -125,13 +125,13 @@ class AbstractServersRouterMapper(ABC):
         schema: Any
     ) -> ServerUpdateDto:
         """
-        Converts schema object to ServerUpdateDto object.
+        Converts a schema to :class:`ServerUpdateDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - ServerUpdateDto: ServerUpdateDto object.
+        - ServerUpdateDto: :class:`ServerUpdateDto` with the same data.
         """
         ...
 
@@ -141,13 +141,13 @@ class AbstractServersRouterMapper(ABC):
         schema: Any
     ) -> ServerUpgradeDto:
         """
-        Converts schema object to ServerUpgradeDto object.
+        Converts a schema to :class:`ServerUpgradeDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - ServerUpgradeDto: ServerUpgradeDto object.
+        - ServerUpgradeDto: :class:`ServerUpgradeDto` with the same data.
         """
         ...
 
@@ -157,12 +157,12 @@ class AbstractServersRouterMapper(ABC):
         schema: Any
     ) -> ServerExecuteDto:
         """
-        Converts schema object to ServerExecuteDto object.
+        Converts a schema to :class:`ServerExecuteDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - ServerExecuteDto: ServerExecuteDto object.
+        - ServerExecuteDto: :class:`ServerExecuteDto` with the same data.
         """
         ...

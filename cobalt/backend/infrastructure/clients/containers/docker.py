@@ -16,6 +16,7 @@ from urllib.parse import quote
 from orjson import dumps
 
 from domain.exceptions import (
+    ConflictError,
     NotFoundError,
     UnexpectedError
 )
@@ -33,8 +34,8 @@ from application.clients.containers.shared import (
 
 class ContainerHandle:
     """
-    Lightweight container reference returned by "container_list". Exposes the same "show" and "delete"
-    methods the cleanup code uses.
+    Lightweight container reference returned by "container_list". Exposes the same "show" and "delete" methods the
+    cleanup code uses.
     """
     id: str
     names: List[str]
@@ -68,7 +69,7 @@ class ContainerHandle:
         v: bool = False
     ) -> None:
         """
-        Removes the container.
+        Removes a container.
 
         Parameters:
         - force: Force removal of running container.
@@ -86,13 +87,27 @@ class ContainerHandle:
 
 class DockerClient(AbstractContainersClient):
     """
-    Docker client. Talks to the Docker Engine API through a socket client, images are built with "docker build"
-    CLI, because the BuildKit builder is only available there (the HTTP build endpoint needs a gRPC session for it).
+    Docker client. Talks to the Docker Engine API through a socket client, images are built with "docker build" CLI,
+    because the BuildKit builder is only available there (the HTTP build endpoint needs a gRPC session for it).
     """
     _NANOSECONDS_IN_SECOND = 1_000_000_000
     _CATCHUP_LIMIT = 500
     _BUILD_ERROR_TAIL = 3000
     _BUILD_TERMINATE_TIMEOUT_SECONDS = 10
+    _REQUEST_TIMEOUT_SECONDS = 30
+    _CLEANUP_TIMEOUT_SECONDS = 600
+    _BUILD_ENVIRONMENT_VARIABLES = (
+        "PATH",
+        "HOME",
+        "TMPDIR",
+        "DOCKER_CONFIG",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "NO_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "no_proxy"
+    )
     _BUILD_FLAGS = {
         "nocache": "--no-cache",
         "pull": "--pull"
@@ -119,8 +134,8 @@ class DockerClient(AbstractContainersClient):
 
     async def initialize(self) -> None:
         """
-        Open the underlying socket client session and prepare the client for use. Should be called on
-        application startup if the client isn't used as an async context manager.
+        Open the underlying socket client session and prepare the client for use. Should be called on application
+        startup if the client isn't used as an async context manager.
 
         Parameters:
         - None.
@@ -132,8 +147,8 @@ class DockerClient(AbstractContainersClient):
 
     async def close(self) -> None:
         """
-        Close the underlying socket client session and free its connections. Should be called on application
-        shutdown if the client wasn't used as an async context manager.
+        Close the underlying socket client session and free its connections. Should be called on application shutdown if
+        the client wasn't used as an async context manager.
 
         Parameters:
         - None.
@@ -151,29 +166,39 @@ class DockerClient(AbstractContainersClient):
         ok: Tuple[int, ...] = (200,),
         params: Optional[Dict[str, Any]] = None,
         json: Optional[Any] = None,
-        not_found: Optional[NotFoundError] = None
+        not_found: Optional[NotFoundError] = None,
+        conflict: Optional[ConflictError] = None,
+        timeout: Optional[float] = _REQUEST_TIMEOUT_SECONDS
     ) -> SocketResponse:
         """
         Performs a request and maps the failures to domain exceptions.
 
         Parameters:
         - path: Request path.
-        - error: Exception raised on connection errors and unexpected statuses.
+        - error: Exception raised on connection errors, timeouts and unexpected statuses.
         - method: HTTP method.
         - ok: Statuses considered successful.
         - params: Query params.
         - json: JSON body.
         - not_found: Exception raised on 404, if it is expected.
+        - conflict: Exception raised on 409, if it is expected.
+        - timeout: Request timeout in seconds. None means no timeout.
 
         Returns:
         - SocketResponse: Successful response.
+
+        Raises:
+        - UnexpectedError: The given `error`, if the request fails or the status is not expected.
+        - NotFoundError: The given `not_found`, if the status is 404.
+        - ConflictError: The given `conflict`, if the status is 409.
         """
         try:
             response = await self.socket_client.request(
                 path=path,
                 method=method,
                 params=params,
-                json=json
+                json=json,
+                timeout=timeout
             )
         except SocketError as e:
             raise error from e
@@ -183,6 +208,9 @@ class DockerClient(AbstractContainersClient):
 
         if response.status == 404 and not_found is not None:
             raise not_found
+
+        if response.status == 409 and conflict is not None:
+            raise conflict
 
         raise error
 
@@ -198,6 +226,10 @@ class DockerClient(AbstractContainersClient):
 
         Returns:
         - Dict: Container inspect.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         response = await self._call(
             path=f"/containers/{quote(container_name, safe='')}/json",
@@ -214,9 +246,8 @@ class DockerClient(AbstractContainersClient):
         """
         Parses Docker log timestamp to nanoseconds since epoch.
 
-        Docker returns timestamps in RFC3339Nano format, for example
-        "2026-11-07T19:46:12.123456789Z". Trailing zeros of the fractional part
-        are trimmed by Docker, and the fractional part is absent when it is zero.
+        Docker returns timestamps in RFC3339Nano format, for example "2026-11-07T19:46:12.123456789Z". Trailing zeros of
+        the fractional part are trimmed by Docker, and the fractional part is absent when it is zero.
 
         Parameters:
         - raw_timestamp: Timestamp string as returned by Docker.
@@ -244,17 +275,17 @@ class DockerClient(AbstractContainersClient):
         keep_timestamp: bool
     ) -> ContainerLog:
         """
-        Converts raw Docker log line to ContainerLog object.
+        Converts raw Docker log line to :class:`ContainerLog` object.
 
-        The line is expected to start with the Docker timestamp followed by a space.
-        If the timestamp can not be parsed, the line is returned as is without timestamp.
+        The line is expected to start with the Docker timestamp followed by a space. If the timestamp can not be parsed,
+        the line is returned as is without timestamp.
 
         Parameters:
         - line: Raw log line with Docker timestamp prefix.
         - keep_timestamp: Whether to keep the Docker timestamp prefix in the message.
 
         Returns:
-        - ContainerLog: ContainerLog object.
+        - ContainerLog: :class:`ContainerLog`.
         """
         raw_timestamp, separator, message_without_timestamp = line.partition(" ")
 
@@ -281,9 +312,8 @@ class DockerClient(AbstractContainersClient):
         """
         Builds query parameters for Docker logs endpoint.
 
-        Docker timestamps are always requested, because they are used as a cursor.
-        When since is set, tail is limited to the catch-up limit, since Docker applies
-        tail after the since filter.
+        Docker timestamps are always requested, because they are used as a cursor. When since is set, tail is limited to
+        the catch-up limit, since Docker applies tail after the since filter.
 
         Parameters:
         - tail: Number of lines from end.
@@ -331,10 +361,12 @@ class DockerClient(AbstractContainersClient):
         - **kwargs: Build options: nocache, pull, target, platform, network.
 
         Returns:
-        - str: Built image ID or tag.
+        - str: Built image ID or tag. When the calling task is canceled, the "docker build" process is stopped, so
+          BuildKit cancels the build instead of finishing it in the background.
 
-        When the calling task is canceled, the "docker build" process is stopped, so BuildKit
-        cancels the build instead of finishing it in the background.
+        Raises:
+        - ValueError: If an unknown build option is given.
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         unknown = set(kwargs) - set(self._BUILD_FLAGS) - set(self._BUILD_OPTIONS)
 
@@ -373,8 +405,13 @@ class DockerClient(AbstractContainersClient):
 
             command.append(str(context_path))
 
+            # Only the listed variables: the build must not see the secrets of the dashboard.
             env = {
-                **environ,
+                **{
+                    name: environ[name]
+                    for name in self._BUILD_ENVIRONMENT_VARIABLES
+                    if name in environ
+                },
                 "DOCKER_BUILDKIT": "1",
                 "DOCKER_HOST": f"unix://{self.socket_path}"
             }
@@ -423,7 +460,7 @@ class DockerClient(AbstractContainersClient):
         Stops a child process: terminates it, and kills it if it does not exit in time.
 
         Parameters:
-        - process: Process object.
+        - process: Running "docker build" process.
 
         Returns:
         - None.
@@ -458,6 +495,13 @@ class DockerClient(AbstractContainersClient):
         - image: Image name or ID
         - force: Force remove even if used
         - no_prune: Do not delete untagged parents
+
+        Returns:
+        - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the image does not exist.
         """
         await self._call(
             path=f"/images/{quote(image, safe='/:@')}",
@@ -466,6 +510,7 @@ class DockerClient(AbstractContainersClient):
                 "force": force,
                 "noprune": no_prune
             },
+            timeout=self._CLEANUP_TIMEOUT_SECONDS,
             error=UnexpectedError('Error while removing image "{image}"', image=image),
             not_found=NotFoundError('Image "{image}" not found', image=image)
         )
@@ -475,13 +520,16 @@ class DockerClient(AbstractContainersClient):
         filters: Optional[Dict[str, Any]] = None
     ) -> None:
         """
-        Prunes images by filters.
+        Removes the images that no container uses.
 
         Parameters:
         - filters: Filters to apply.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         await self._call(
             path="/images/prune",
@@ -489,6 +537,7 @@ class DockerClient(AbstractContainersClient):
             params={
                 "filters": dumps(filters).decode() if filters else None
             },
+            timeout=self._CLEANUP_TIMEOUT_SECONDS,
             error=UnexpectedError("Error while pruning images")
         )
 
@@ -498,14 +547,17 @@ class DockerClient(AbstractContainersClient):
         filters: Optional[Dict[str, Any]] = None
     ) -> List[Any]:
         """
-        Lists containers by filters.
+        Lists containers.
 
         Parameters:
         - all_containers: Get all the containers.
         - filters: Filters to apply.
 
         Returns:
-        - List: List of container objects.
+        - List: References to the containers.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         response = await self._call(
             path="/containers/json",
@@ -538,7 +590,7 @@ class DockerClient(AbstractContainersClient):
         **kwargs: Any
     ) -> None:
         """
-        Creates the container without starting it.
+        Creates a container. It is not started, see :meth:`container_start`.
 
         Parameters:
         - image: Image name or ID.
@@ -553,6 +605,9 @@ class DockerClient(AbstractContainersClient):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         config = {
             "Image": image,
@@ -562,11 +617,11 @@ class DockerClient(AbstractContainersClient):
             "Tty": kwargs.get("tty", False),
             "OpenStdin": kwargs.get("stdin_open", False),
             "StdinOnce": False,
+            "StopTimeout": kwargs.get("stop_grace_period", 30),
             "HostConfig": {
                 "RestartPolicy": {
                     "Name": kwargs.get("restart_policy", "unless-stopped")
                 },
-                "StopTimeout": kwargs.get("stop_grace_period", 30),
                 "Init": kwargs.get("init", False)
             }
         }
@@ -634,13 +689,17 @@ class DockerClient(AbstractContainersClient):
         container_name: str
     ) -> None:
         """
-        Starts the existing container.
+        Starts a container.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         await self._call(
             path=f"/containers/{quote(container_name, safe='')}/start",
@@ -656,14 +715,18 @@ class DockerClient(AbstractContainersClient):
         timeout: int = 60
     ) -> None:
         """
-        Stops the running container.
+        Stops a container. If it does not stop in time it is killed.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - timeout: Seconds to wait before forceful stop.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         await self._call(
             path=f"/containers/{quote(container_name, safe='')}/stop",
@@ -671,6 +734,7 @@ class DockerClient(AbstractContainersClient):
             params={
                 "t": timeout
             },
+            timeout=timeout + self._REQUEST_TIMEOUT_SECONDS,
             ok=(204, 304),
             error=UnexpectedError('Error while stopping container "{name}"', name=container_name),
             not_found=NotFoundError('Container "{name}" not found', name=container_name)
@@ -683,15 +747,19 @@ class DockerClient(AbstractContainersClient):
         volumes: bool = False
     ) -> None:
         """
-        Removes the container.
+        Removes a container.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - force: Force removal of running container.
         - volumes: Remove associated volumes.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         await self._call(
             path=f"/containers/{quote(container_name, safe='')}",
@@ -700,7 +768,9 @@ class DockerClient(AbstractContainersClient):
                 "force": force,
                 "v": volumes
             },
+            # 409: the container is already being removed.
             ok=(204, 409) if force else (204,),
+            timeout=self._CLEANUP_TIMEOUT_SECONDS,
             error=UnexpectedError('Error while removing container "{name}"', name=container_name),
             not_found=NotFoundError('Container "{name}" not found', name=container_name)
         )
@@ -711,14 +781,18 @@ class DockerClient(AbstractContainersClient):
         timeout: int = 60
     ) -> None:
         """
-        Restarts the container.
+        Stops a container and starts it again.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - timeout: Seconds to wait before forceful restart.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         await self._call(
             path=f"/containers/{quote(container_name, safe='')}/restart",
@@ -726,6 +800,7 @@ class DockerClient(AbstractContainersClient):
             params={
                 "t": timeout
             },
+            timeout=timeout + self._REQUEST_TIMEOUT_SECONDS,
             ok=(204,),
             error=UnexpectedError('Error while restarting container "{name}"', name=container_name),
             not_found=NotFoundError('Container "{name}" not found', name=container_name)
@@ -736,17 +811,23 @@ class DockerClient(AbstractContainersClient):
         container_name: str
     ) -> Dict[str, Any]:
         """
-        Waits for the container to stop.
+        Waits until a container has finished.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
 
         Returns:
         - Dict: Wait result with the "StatusCode" exit code.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         response = await self._call(
             path=f"/containers/{quote(container_name, safe='')}/wait",
             method="POST",
+            # An installation can take hours.
+            timeout=None,
             error=UnexpectedError('Error while waiting for container "{name}"', name=container_name),
             not_found=NotFoundError('Container "{name}" not found', name=container_name)
         )
@@ -759,8 +840,8 @@ class DockerClient(AbstractContainersClient):
         tty: bool
     ) -> AsyncGenerator[str, None]:
         """
-        Turns the raw logs stream into text lines. Without TTY the stream is multiplexed: every frame is an
-        8-byte header (stream type, 3 zero bytes, big-endian payload size) followed by the payload.
+        Turns the raw logs stream into text lines. Without TTY the stream is multiplexed: every frame is an 8-byte
+        header (stream type, 3 zero bytes, big-endian payload size) followed by the payload.
 
         Parameters:
         - chunks: Raw chunks of the logs stream.
@@ -769,6 +850,7 @@ class DockerClient(AbstractContainersClient):
         Returns:
         - AsyncGenerator: Lines with their trailing newline.
         """
+        # A character can be split between two chunks.
         decoder = getincrementaldecoder("utf-8")(errors="replace")
         buffer = bytearray()
         text = ""
@@ -810,16 +892,20 @@ class DockerClient(AbstractContainersClient):
         since_nanoseconds: Optional[int] = None
     ) -> List[ContainerLog]:
         """
-        Gets the container logs.
+        Gets the latest log lines of a container.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - tail: Number of lines from end.
         - timestamps: Keep Docker timestamps in message.
         - since_nanoseconds: Only logs since this time (nanoseconds since epoch).
 
         Returns:
-        - List: List of ContainerLog objects.
+        - List: :class:`ContainerLog` objects.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         error = UnexpectedError('Error while getting logs for container "{name}"', name=container_name)
 
@@ -836,7 +922,8 @@ class DockerClient(AbstractContainersClient):
                             tail=tail,
                             follow=False,
                             since_nanoseconds=since_nanoseconds
-                        )
+                        ),
+                        timeout=self._REQUEST_TIMEOUT_SECONDS
                     ),
                     tty=tty
                 )
@@ -855,17 +942,21 @@ class DockerClient(AbstractContainersClient):
         since_nanoseconds: Optional[int] = None
     ) -> AsyncGenerator[ContainerLog, Any]:
         """
-        Streams the container logs in real-time.
+        Yields the log lines of a container as they are written, until it stops.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - tail: Number of lines from end to start with.
         - timestamps: Keep Docker timestamps in message.
-        - since_nanoseconds: Only logs since this time (nanoseconds since epoch).
-          When set, up to the catch-up limit of the latest missed lines is returned first.
+        - since_nanoseconds: Only logs since this time (nanoseconds since epoch). When set, up to the catch-up limit of
+          the latest missed lines is returned first.
 
         Returns:
-        - AsyncGenerator: ContainerLog object.
+        - AsyncGenerator: :class:`ContainerLog`.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         inspect = await self._container_inspect(container_name)
         tty = inspect.get("Config", {}).get("Tty", False)
@@ -897,19 +988,24 @@ class DockerClient(AbstractContainersClient):
         container_name: str
     ) -> ContainerStatus:
         """
-        Gets the container status.
+        Gets whether a container runs and the port it publishes.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
 
         Returns:
-        - ContainerStatus: ContainerStatus object.
+        - ContainerStatus: :class:`ContainerStatus`.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
         """
         inspect = await self._container_inspect(container_name)
 
         running = inspect["State"]["Running"]
 
         host_port = None
+        # The configured bindings, a stopped container has no active ones.
         port_bindings = inspect.get("HostConfig", {}).get("PortBindings") or {}
 
         for bindings in port_bindings.values():
@@ -928,14 +1024,18 @@ class DockerClient(AbstractContainersClient):
         command: List[str]
     ) -> None:
         """
-        Executes a command inside the container.
+        Runs a command inside a running container.
 
         Parameters:
-        - container_name: Container name.
+        - container_name: Name of the container.
         - command: Command to execute.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the container does not exist.
+        - ConflictError: If the container is not running.
         """
         error = UnexpectedError('Error while executing command in container "{name}"', name=container_name)
 
@@ -949,7 +1049,8 @@ class DockerClient(AbstractContainersClient):
             },
             ok=(201,),
             error=error,
-            not_found=NotFoundError('Container "{name}" not found', name=container_name)
+            not_found=NotFoundError('Container "{name}" not found', name=container_name),
+            conflict=ConflictError('Container "{name}" is not running', name=container_name)
         )
 
         await self._call(
@@ -967,14 +1068,17 @@ class DockerClient(AbstractContainersClient):
         ports_label: str
     ) -> Set[int]:
         """
-        Gets ports used by containers: published by running ones and listed in the ports label
-        (comma-separated port numbers), which also covers stopped ones.
+        Gets ports used by containers: published by running ones and listed in the ports label (comma-separated port
+        numbers), which also covers stopped ones.
 
         Parameters:
         - ports_label: Label with the container host ports.
 
         Returns:
         - Set: Host port numbers.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         response = await self._call(
             path="/containers/json",
@@ -1004,13 +1108,16 @@ class DockerClient(AbstractContainersClient):
         filters: Optional[Dict[str, Any]] = None
     ) -> None:
         """
-        Prunes volumes by filters.
+        Removes the volumes that no container uses.
 
         Parameters:
         - filters: Filters to apply.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         await self._call(
             path="/volumes/prune",
@@ -1018,6 +1125,7 @@ class DockerClient(AbstractContainersClient):
             params={
                 "filters": dumps(filters).decode() if filters else None
             },
+            timeout=self._CLEANUP_TIMEOUT_SECONDS,
             error=UnexpectedError("Error while pruning volumes")
         )
 
@@ -1030,7 +1138,7 @@ class DockerClient(AbstractContainersClient):
         filters: Optional[Dict[str, Any]] = None
     ) -> None:
         """
-        Prunes the builder cache.
+        Removes the build cache.
 
         Parameters:
         - reserved_space: Amount of disk space in bytes to keep for cache.
@@ -1041,6 +1149,9 @@ class DockerClient(AbstractContainersClient):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         await self._call(
             path="/build/prune",
@@ -1052,5 +1163,6 @@ class DockerClient(AbstractContainersClient):
                 "all": all_cache or None,
                 "filters": dumps(filters).decode() if filters else None
             },
+            timeout=self._CLEANUP_TIMEOUT_SECONDS,
             error=UnexpectedError("Error while pruning builder cache")
         )

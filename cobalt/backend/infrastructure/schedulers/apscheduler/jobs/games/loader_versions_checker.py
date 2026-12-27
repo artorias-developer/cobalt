@@ -12,7 +12,7 @@ from infrastructure.schedulers.apscheduler.jobs import BaseApschedulerJob
 
 class LoaderVersionsCheckerJob(BaseApschedulerJob):
     """
-    Job for checking and updating loader versions.
+    Looks for new versions of all loaders, see :meth:`AbstractGameModule.update_loaders`.
     """
     game_modules: Dict[str, AbstractGameModule]
 

@@ -8,107 +8,75 @@
 import type { DiskMetricsEntity, MetricEntity } from "@/types"
 
 /**
- * Interface for metrics API service operations.
- * Defines contract for fetching host and server metrics.
- * Implementation-agnostic - not tied to any specific HTTP client.
+ * Load history of the host and of the game servers. New values come through {@link IWsMetricsApiService}.
+ * Implemented by {@link HttpMetricsApiService}.
  */
 export interface IHttpMetricsApiService {
   /**
-   * Gets host disk usage metrics.
+   * Gets the disk usage of the host. It is checked on a schedule and kept in the cache.
    *
-   * Parameters:
-   * - refresh: If true, bypasses cache and fetches fresh data (default: false).
-   *
-   * Returns:
-   * - Promise<DiskMetricsEntity>: Host disk metrics.
+   * @param refresh - `true` to check the disk now and not use the cached value.
+   * @returns Total and free space with the time of the last and the next check.
    */
   getHostDisk(refresh?: boolean): Promise<DiskMetricsEntity>
 
   /**
-   * Gets the last host CPU metric value.
+   * Gets the latest CPU load of the host.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<MetricEntity>: Last host CPU metric.
+   * @returns Load in percent and its time.
    */
   getHostLastCpu(): Promise<MetricEntity>
 
   /**
-   * Gets the last host RAM metric value.
+   * Gets the latest memory usage of the host.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<MetricEntity>: Last host RAM metric.
+   * @returns Usage in percent and its time.
    */
   getHostLastRam(): Promise<MetricEntity>
 
   /**
-   * Gets all host CPU metric values.
+   * Gets the CPU history of the host for the chart.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<MetricEntity[]>: List of host CPU metrics.
+   * @returns Values from old to new.
    */
   getHostAllCpu(): Promise<MetricEntity[]>
 
   /**
-   * Gets all host RAM metric values.
+   * Gets the memory history of the host for the chart.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<MetricEntity[]>: List of host RAM metrics.
+   * @returns Values from old to new.
    */
   getHostAllRam(): Promise<MetricEntity[]>
 
   /**
-   * Gets the last CPU metric value for a specific server.
+   * Gets the latest CPU load of a game server.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<MetricEntity>: Last server CPU metric.
+   * @param serverId - Server ID.
+   * @returns Load in percent and its time.
    */
   getServerLastCpu(serverId: number): Promise<MetricEntity>
 
   /**
-   * Gets the last RAM metric value for a specific server.
+   * Gets the latest memory usage of a game server.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<MetricEntity>: Last server RAM metric.
+   * @param serverId - Server ID.
+   * @returns Usage in percent and its time.
    */
   getServerLastRam(serverId: number): Promise<MetricEntity>
 
   /**
-   * Gets all CPU metric values for a specific server.
+   * Gets the CPU history of a game server for the chart.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<MetricEntity[]>: List of server CPU metrics.
+   * @param serverId - Server ID.
+   * @returns Values from old to new.
    */
   getServerAllCpu(serverId: number): Promise<MetricEntity[]>
 
   /**
-   * Gets all RAM metric values for a specific server.
+   * Gets the memory history of a game server for the chart.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<MetricEntity[]>: List of server RAM metrics.
+   * @param serverId - Server ID.
+   * @returns Values from old to new.
    */
   getServerAllRam(serverId: number): Promise<MetricEntity[]>
 }

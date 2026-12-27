@@ -8,7 +8,7 @@ from enum import StrEnum
 
 class SortDirectionEnum(StrEnum):
     """
-    Sort direction enum.
+    Sort directions.
     """
     ASC = "asc"
     DESC = "desc"

@@ -20,7 +20,8 @@ from presentation.http.fastapi.v1.schemas import LogSchema
 
 class HttpLogsRouter(AbstractHttpLogsRouter, HttpBaseRouter):
     """
-    Handles HTTP routes for logs operations.
+    HTTP endpoints of the logs. The router checks the permissions and converts the data, the work is done by
+    :class:`AbstractLogsService`.
     """
     router: APIRouter
     logs_service: AbstractLogsService
@@ -41,7 +42,7 @@ class HttpLogsRouter(AbstractHttpLogsRouter, HttpBaseRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -89,13 +90,17 @@ class HttpLogsRouter(AbstractHttpLogsRouter, HttpBaseRouter):
 
     async def host_all(self) -> List[LogSchema]:
         """
-        Gets a list of all host logs.
+        Gets the latest log lines of the dashboard. See :meth:`AbstractLogsService.host_all`.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of LogSchema objects.
+        - List: :class:`LogSchema` objects, from old to new.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist, or if the dashboard has not written any logs.
         """
         response_dtos = await self.logs_service.host_all()
 
@@ -108,13 +113,18 @@ class HttpLogsRouter(AbstractHttpLogsRouter, HttpBaseRouter):
         server_id: int
     ) -> List[LogSchema]:
         """
-        Gets a list of all server logs.
+        Gets the latest console lines of a server. See :meth:`AbstractLogsService.server_all`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - List: List of LogSchema objects.
+        - List: :class:`LogSchema` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If the server does not exist, if the container does not exist, or if the server has not written
+          any logs.
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         response_dtos = await self.logs_service.server_all(
             server_id=server_id

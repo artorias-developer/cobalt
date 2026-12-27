@@ -13,7 +13,7 @@ from application.dtos import (
 
 class AbstractSettingsService(ABC):
     """
-    Abstract settings service.
+    Settings of the users and the maintenance of the dashboard. Implemented by :class:`SettingsService`.
     """
 
     @abstractmethod
@@ -23,39 +23,49 @@ class AbstractSettingsService(ABC):
         dto: SettingsUpdateDto
     ) -> SettingsDto:
         """
-        Updates existing settings.
+        Changes the settings of a user.
 
         Parameters:
-        - user_id: User ID.
-        - dto: SettingsUpdateDto object.
+        - user_id: ID of the user.
+        - dto: :class:`SettingsUpdateDto` with the changed values.
 
         Returns:
-        - SettingsDto: SettingsDto object.
+        - SettingsDto: :class:`SettingsDto` after the change.
+
+        Raises:
+        - NotFoundError: If the user does not exist, or if the user has no settings.
         """
         ...
 
     @abstractmethod
     async def clear_cache(self) -> None:
         """
-        Clears application cached data.
+        Clears the cache. The sessions stay valid.
 
         Parameters:
         - None.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached.
         """
         ...
 
     @abstractmethod
     async def clear_containers(self) -> None:
         """
-        Clears unused containers data.
+        Removes the containers, images and directories that belong to no server.
 
         Parameters:
         - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If a server is being installed, or if a server is being upgraded.
         """
         ...

@@ -25,7 +25,7 @@ from application.dtos import (
 
 class RolesService(AbstractRolesService):
     """
-    Roles service.
+    Roles with a cache in front of the database, see :class:`AbstractRolesService`.
     """
     cache_client: AbstractCacheClient
     roles_repository: AbstractRolesRepository
@@ -52,7 +52,7 @@ class RolesService(AbstractRolesService):
         Drops the cached roles, all roles pages and the cached users that embed these roles (with all users pages).
 
         Parameters:
-        - role_ids: Role IDs.
+        - role_ids: IDs of the roles.
 
         Returns:
         - None.
@@ -83,15 +83,16 @@ class RolesService(AbstractRolesService):
         dto: RolesGetPageDto
     ) -> RolesPageDto:
         """
-        Gets a page of roles.
+        Gets one page of roles, from the cache if it is there.
 
         Parameters:
-        - dto: RolesGetPageDto object.
+        - dto: :class:`RolesGetPageDto` with the page, search and sorting.
 
         Returns:
-        - RolesPageDto: RolesPageDto object.
+        - RolesPageDto: :class:`RolesPageDto` with the rows and the total count.
 
         Raises:
+        - ValidationError: If a value is not valid.
         - NotFoundError: If the page is empty.
         """
         cache_entry = await self.cache_client.get_page(
@@ -138,13 +139,13 @@ class RolesService(AbstractRolesService):
         role_id: int
     ) -> RoleDto:
         """
-        Gets an existing role by ID.
+        Gets a role by the ID.
 
         Parameters:
-        - role_id: Role ID.
+        - role_id: ID of the role.
 
         Returns:
-        - RoleDto: RoleDto object.
+        - RoleDto: :class:`RoleDto` that was found.
 
         Raises:
         - NotFoundError: If the role does not exist.
@@ -185,13 +186,18 @@ class RolesService(AbstractRolesService):
         dto: RoleCreateDto
     ) -> RoleDto:
         """
-        Creates a new role.
+        Creates a role.
 
         Parameters:
-        - dto: RoleCreateDto object.
+        - dto: :class:`RoleCreateDto` with the values of the new role.
 
         Returns:
-        - RoleDto: RoleDto object.
+        - RoleDto: :class:`RoleDto` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         mapped_entity = self.roles_mapper.create_dto_to_entity(
             dto=dto
@@ -217,14 +223,20 @@ class RolesService(AbstractRolesService):
         dto: RoleUpdateDto
     ) -> RoleDto:
         """
-        Updates an existing role.
+        Changes a role.
 
         Parameters:
-        - role_id: Role ID.
-        - dto: RoleUpdateDto object.
+        - role_id: ID of the role.
+        - dto: :class:`RoleUpdateDto` with the changed values.
 
         Returns:
-        - RoleDto: RoleDto object.
+        - RoleDto: :class:`RoleDto` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the role does not exist.
         """
         mapped_entity = self.roles_mapper.update_dto_to_entity(
             role_id=role_id,
@@ -273,13 +285,18 @@ class RolesService(AbstractRolesService):
         role_id: int
     ) -> None:
         """
-        Deletes an existing role.
+        Deletes a role.
 
         Parameters:
-        - role_id: Role ID.
+        - role_id: ID of the role.
 
         Returns:
         - None.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the role does not exist.
         """
         deleted_entity = await self.roles_repository.delete_one(
             role_id=role_id
@@ -297,13 +314,19 @@ class RolesService(AbstractRolesService):
         role_ids: List[int]
     ) -> None:
         """
-        Deletes multiple existing roles.
+        Deletes several roles with one statement. IDs that do not exist are skipped.
 
         Parameters:
-        - role_ids: List of role IDs.
+        - role_ids: IDs of the roles.
 
         Returns:
         - None.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If none of the roles exists.
         """
         deleted_entities = await self.roles_repository.delete_many(
             role_ids=Batch(role_ids)

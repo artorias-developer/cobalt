@@ -5,7 +5,7 @@
 
 class CookieConstants:
     """
-    Cookie-related constants.
+    Cookies of the dashboard.
     """
     SESSION_KEY: str = "session_id"
     LANGUAGE_KEY: str = "language"

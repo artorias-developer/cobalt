@@ -9,13 +9,13 @@ from typing import Any, Callable, Optional
 
 class AbstractQueue(ABC):
     """
-    Abstract queue.
+    Queue for long tasks, such as an installation, that must not block a request. Implemented by :class:`AsyncioQueue`.
     """
 
     @abstractmethod
     async def initialize(self) -> None:
         """
-        Initializes the queue.
+        Starts the workers of the queue.
 
         Parameters:
         - None.
@@ -38,9 +38,9 @@ class AbstractQueue(ABC):
 
         Parameters:
         - function: Function to execute.
-        - args: Positional arguments.
-        - task_key: Optional key the task can be canceled by (QueueConstants).
-        - kwargs: Keyword arguments.
+        - *args: Positional arguments.
+        - task_key: Optional key the task can be canceled by (:class:`QueueConstants`).
+        - **kwargs: Keyword arguments.
 
         Returns:
         - Any: Task result or job ID.
@@ -55,11 +55,25 @@ class AbstractQueue(ABC):
         """
         Cancels the task enqueued with the key.
 
-        A waiting task is dropped; a running task is canceled and the call returns after it has
-        finished its cleanup. Does nothing when there is no such task.
+        A waiting task is dropped; a running task is canceled and the call returns after it has finished its cleanup.
+        Does nothing when there is no such task.
 
         Parameters:
         - task_key: Task key.
+
+        Returns:
+        - None.
+        """
+        ...
+
+    @abstractmethod
+    async def close(self) -> None:
+        """
+        Stops the workers and cancels the running tasks. Returns after the tasks have finished their cleanup; waiting
+        tasks are dropped.
+
+        Parameters:
+        - None.
 
         Returns:
         - None.

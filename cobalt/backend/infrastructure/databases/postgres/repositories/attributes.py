@@ -35,7 +35,7 @@ from infrastructure.databases.shared import (
 
 class AttributesRepository(AbstractAttributesRepository, BaseRepository):
     """
-    Repository for working with the 'servers_attributes' table.
+    Repository of the 'servers_attributes' table, see :class:`AbstractAttributesRepository`.
     """
     attributes_mapper: AbstractAttributesRepositoryMapper
     logger: AbstractLogger
@@ -57,14 +57,20 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
         operation: RepositoryOperationsEnum
     ) -> None:
         """
-        Handles IntegrityError exceptions for attribute operations.
+        Turns an integrity error of Postgres into an error for the user. An unknown one is logged and hidden from the
+        user.
 
         Parameters:
-        - e: The IntegrityError exception.
-        - operation: The operation that caused the error.
+        - e: Error of the database.
+        - operation: Operation that failed.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         sqlstate = getattr(e.orig, "sqlstate", None)
         details = self.parse_asyncpg_detail_to_dict(e)
@@ -99,15 +105,15 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> AttributesPageEntity:
         """
-        Gets a paginated list of attributes.
+        Gets one page of attributes.
 
         Parameters:
-        - server_id: Server ID.
-        - entity: AttributesGetPageEntity object.
-        - session: AsyncSession object.
+        - server_id: ID of the server.
+        - entity: :class:`AttributesGetPageEntity` with the page, search and sorting.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - AttributesPageEntity: AttributesPageEntity object.
+        - AttributesPageEntity: :class:`AttributesPageEntity` with the rows and the total count.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -120,8 +126,8 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
                 search = entity.search.value
 
                 stmt = stmt.filter(
-                    AttributeModel.key.ilike(f"%{search}%") |
-                    AttributeModel.value.ilike(f"%{search}%")
+                    AttributeModel.key.icontains(search, autoescape=True) |
+                    AttributeModel.value.icontains(search, autoescape=True)
                 )
 
             if entity.sort_field:
@@ -134,7 +140,7 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
             records, total, page, pages = await self.paginate(
                 session=session,
                 stmt=stmt,
-                page=entity.page,
+                page=entity.page.value,
                 limit=entity.limit.value
             )
 
@@ -158,15 +164,15 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[AttributeEntity]:
         """
-        Gets an existing attribute.
+        Gets an attribute by the ID.
 
         Parameters:
-        - attribute_id: Attribute ID.
+        - attribute_id: ID of the attribute.
         - server_id: Server Attribute ID.
-        - session: AsyncSession object.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - AttributeEntity: AttributeEntity object.
+        - AttributeEntity: :class:`AttributeEntity` that was found, or None if it does not exist.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -193,15 +199,20 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> AttributeEntity:
         """
-        Creates the new attributes.
+        Creates several attributes at once: all of them, or none.
 
         Parameters:
-        - server_id: Server ID.
-        - entity: AttributeCreateEntity object.
-        - session: AsyncSession object.
+        - server_id: ID of the server.
+        - entity: :class:`AttributeCreateEntity` with the values of the new attribute.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - AttributeEntity: AttributeEntity object.
+        - AttributeEntity: :class:`AttributeEntity` that was created.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -239,15 +250,20 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> List[AttributeEntity]:
         """
-        Creates the new attributes.
+        Creates several attributes at once: all of them, or none.
 
         Parameters:
-        - server_id: Server ID.
-        - entities: Batch of AttributeCreateEntity objects.
-        - session: AsyncSession object.
+        - server_id: ID of the server.
+        - entities: :class:`AttributeCreateEntity` objects.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of AttributeEntity objects.
+        - List: :class:`AttributeEntity` objects.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -285,15 +301,19 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[AttributeEntity]:
         """
-        Updates an existing attribute.
+        Changes an attribute.
 
         Parameters:
-        - server_id: Server ID.
-        - entity: AttributeUpdateEntity object.
-        - session: AsyncSession object.
+        - server_id: ID of the server.
+        - entity: :class:`AttributeUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - AttributeEntity: AttributeEntity object.
+        - AttributeEntity: :class:`AttributeEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -342,15 +362,19 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> List[AttributeEntity]:
         """
-        Updates existing attributes.
+        Changes several attributes in one transaction.
 
         Parameters:
-        - server_id: Server ID.
-        - entities: Batch of AttributeUpdateEntity objects.
-        - session: AsyncSession object.
+        - server_id: ID of the server.
+        - entities: :class:`AttributeUpdateEntity` objects.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of AttributeEntity objects.
+        - List: :class:`AttributeEntity` objects.
+
+        Raises:
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -402,15 +426,15 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[AttributeEntity]:
         """
-        Deletes an existing attributes.
+        Deletes an attribute.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_id: Attribute ID.
-        - session: AsyncSession object.
+        - server_id: ID of the server.
+        - attribute_id: ID of the attribute.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - AttributeEntity: AttributeEntity object.
+        - AttributeEntity: :class:`AttributeEntity` that was deleted, or None if it does not exist.
         """
         session_provided = session is not None
 
@@ -444,15 +468,15 @@ class AttributesRepository(AbstractAttributesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> List[AttributeEntity]:
         """
-        Deletes existing attributes.
+        Deletes several attributes in one transaction.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_ids: Batch of attribute IDs.
-        - session: AsyncSession object.
+        - server_id: ID of the server.
+        - attribute_ids: IDs of the attributes.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of AttributeEntity objects.
+        - List: :class:`AttributeEntity` objects.
         """
         session_provided = session is not None
 

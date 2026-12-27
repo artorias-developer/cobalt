@@ -1,7 +1,7 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
@@ -10,7 +10,7 @@ import process from "node:process";
 import * as clackPrompts from "@clack/prompts";
 
 /**
- * Asks the user the installation questions.
+ * Asks the user the installation questions and checks the answers before they get into the configuration files.
  */
 export class InstallerPrompts {
   static IP_ADDRESS_PATTERN = /^\d{1,3}(\.\d{1,3}){3}$/;
@@ -19,11 +19,8 @@ export class InstallerPrompts {
   /**
    * Creates the prompts.
    *
-   * Parameters:
-   * - version (string): Version that is going to be installed.
-   *
-   * Returns:
-   * - InstallerPrompts: A new prompts instance.
+   * @param {string} version - Version that is going to be installed.
+   * @returns {InstallerPrompts} A new prompts instance.
    */
   constructor(version) {
     this.version = version;
@@ -32,11 +29,8 @@ export class InstallerPrompts {
   /**
    * Validates the IP address or domain answer.
    *
-   * Parameters:
-   * - value (string|undefined): Raw answer.
-   *
-   * Returns:
-   * - string|undefined: An error message, or undefined when the value is valid.
+   * @param {string|undefined} value - Raw answer.
+   * @returns {string|undefined} An error message, or undefined when the value is valid.
    */
   static validateHost(value) {
     const host = (value ?? "").trim();
@@ -55,11 +49,8 @@ export class InstallerPrompts {
   /**
    * Validates the port answer.
    *
-   * Parameters:
-   * - value (string|undefined): Raw answer.
-   *
-   * Returns:
-   * - string|undefined: An error message, or undefined when the value is valid.
+   * @param {string|undefined} value - Raw answer.
+   * @returns {string|undefined} An error message, or undefined when the value is valid.
    */
   static validatePort(value) {
     const port = (value ?? "").trim();
@@ -74,11 +65,7 @@ export class InstallerPrompts {
   /**
    * Prints the cancellation message and exits.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - never: The process exits.
+   * @returns {never} The process exits.
    */
   static cancel() {
     clackPrompts.cancel("Installation cancelled.");
@@ -88,11 +75,7 @@ export class InstallerPrompts {
   /**
    * Asks every question in order.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<object>: An object with environmentName, host, port (strings) and useBasePath (boolean).
+   * @returns {Promise<object>} An object with environmentName, host, port (strings) and useBasePath (boolean).
    */
   async ask() {
     clackPrompts.intro(`Cobalt installer ${this.version}`);
@@ -108,11 +91,8 @@ export class InstallerPrompts {
   /**
    * Prints a summary of the chosen configuration.
    *
-   * Parameters:
-   * - answers (object): Result of ask().
-   *
-   * Returns:
-   * - void: Nothing.
+   * @param {object} answers - Result of {@link InstallerPrompts.ask}.
+   * @returns {void} Nothing.
    */
   showSummary(answers) {
     clackPrompts.note(
@@ -130,11 +110,7 @@ export class InstallerPrompts {
   /**
    * Asks for the environment.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<string>: "dev" or "prod".
+   * @returns {Promise<string>} "dev" or "prod".
    */
   async #askEnvironment() {
     const answer = await clackPrompts.select({
@@ -151,11 +127,8 @@ export class InstallerPrompts {
   /**
    * Asks for the IP address or domain.
    *
-   * Parameters:
-   * - environmentName (string): Selected environment, used for the default value.
-   *
-   * Returns:
-   * - Promise<string>: The raw answer.
+   * @param {string} environmentName - Selected environment, used for the default value.
+   * @returns {Promise<string>} The raw answer.
    */
   async #askHost(environmentName) {
     const isDevelopment = environmentName === "dev";
@@ -171,11 +144,7 @@ export class InstallerPrompts {
   /**
    * Asks for the HTTPS port.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<string>: The raw answer.
+   * @returns {Promise<string>} The raw answer.
    */
   async #askPort() {
     const answer = await clackPrompts.text({
@@ -190,11 +159,7 @@ export class InstallerPrompts {
   /**
    * Asks whether to add a random admin base path.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<boolean>: True when a base path should be added.
+   * @returns {Promise<boolean>} True when a base path should be added.
    */
   async #askBasePath() {
     const answer = await clackPrompts.select({
@@ -211,11 +176,8 @@ export class InstallerPrompts {
   /**
    * Returns the answer, or cancels the installation when the user aborted the prompt.
    *
-   * Parameters:
-   * - answer (any): Value returned by a prompt.
-   *
-   * Returns:
-   * - any: The same answer when it was not cancelled.
+   * @param {any} answer - Value returned by a prompt.
+   * @returns {any} The same answer when it was not cancelled.
    */
   #unwrap(answer) {
     if (clackPrompts.isCancel(answer)) InstallerPrompts.cancel();

@@ -6,6 +6,6 @@
 
 class QueueConstants:
     """
-    Queue-related constants.
+    Keys of the tasks that can be canceled.
     """
     SERVER_TASK_KEY: str = "servers:{server_id}"

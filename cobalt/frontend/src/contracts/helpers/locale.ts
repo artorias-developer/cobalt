@@ -6,52 +6,37 @@
  */
 
 /**
- * Interface for locale-specific formatting operations.
- * Defines contract for date and time formatting.
- * Implementation-agnostic - not tied to any specific formatting library.
+ * Formats dates in the timezone chosen in the user settings. Implemented by {@link LocaleHelper}.
  */
 export interface ILocaleHelper {
   /**
-   * Updates the timezone and rebuilds the formatters.
+   * Changes the timezone of all following results. Texts that are already on the page do not change.
    *
-   * Parameters:
-   * - timezone: IANA timezone string.
-   *
-   * Returns:
-   * - void.
+   * @param timezone - Value from the user settings (`UTC+3`) or an IANA name (`Europe/Kyiv`).
    */
   setTimezone(timezone: string): void
 
   /**
-   * Formats a date string into a localized "HH:mm" time string.
+   * Formats the time of a date as `HH:mm`.
    *
-   * Parameters:
-   * - dateString: An ISO date string or any string parseable by `Date`.
-   *
-   * Returns:
-   * - string: Formatted time in "HH:mm" format according to the locale.
+   * @param dateString - ISO date from the backend, or any string `Date` can parse.
+   * @returns Time in the current timezone.
    */
   formatTime(dateString: string): string
 
   /**
-   * Formats a date string into a localized "HH:mm:ss" time string.
+   * Formats the time of a date as `HH:mm:ss`.
    *
-   * Parameters:
-   * - dateString: An ISO date string or any string parseable by `Date`.
-   *
-   * Returns:
-   * - string: Formatted time in "HH:mm:ss" format according to the locale.
+   * @param dateString - ISO date from the backend, or any string `Date` can parse.
+   * @returns Time in the current timezone.
    */
   formatTimeWithSeconds(dateString: string): string
 
   /**
-   * Formats a date string into a localized full date and time string.
+   * Formats a date as `DD.MM.YYYY, HH:mm`.
    *
-   * Parameters:
-   * - dateString: An ISO date string or any string parseable by `Date`.
-   *
-   * Returns:
-   * - string: Formatted date and time in "DD.MM.YYYY, HH:mm" format according to the locale.
+   * @param dateString - ISO date from the backend, or any string `Date` can parse.
+   * @returns Date and time in the current timezone.
    */
   formatDateTime(dateString: string): string
 }

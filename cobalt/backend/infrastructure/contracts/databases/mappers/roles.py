@@ -15,7 +15,7 @@ from domain.entities import (
 
 class AbstractRolesRepositoryMapper(ABC):
     """
-    Abstract roles repository mapper.
+    Converts the roles between database models and entities. Implemented by :class:`RolesRepositoryMapper`.
     """
 
     @abstractmethod
@@ -24,13 +24,13 @@ class AbstractRolesRepositoryMapper(ABC):
         model: Any
     ) -> RoleEntity:
         """
-        Converts ORM model to RoleEntity object.
+        Converts a database row to :class:`RoleEntity`.
 
         Parameters:
-        - model: ORM model.
+        - model: Row loaded from the database.
 
         Returns:
-        - RoleEntity: RoleEntity object.
+        - RoleEntity: :class:`RoleEntity` with the same data.
         """
         ...
 
@@ -40,13 +40,13 @@ class AbstractRolesRepositoryMapper(ABC):
         models: List[Any]
     ) -> List[RoleEntity]:
         """
-        Converts ORM models to RoleEntity objects.
+        Converts every database row to :class:`RoleEntity`.
 
         Parameters:
-        - models: List of ORM models.
+        - models: Rows loaded from the database.
 
         Returns:
-        - List: List of RoleEntity objects.
+        - List: :class:`RoleEntity` objects.
         """
         ...
 
@@ -56,13 +56,13 @@ class AbstractRolesRepositoryMapper(ABC):
         entity: RoleCreateEntity
     ) -> Any:
         """
-        Converts RoleCreateEntity object to ORM model.
+        Creates a database row from :class:`RoleCreateEntity`.
 
         Parameters:
-        - entity: RoleCreateEntity object.
+        - entity: :class:`RoleCreateEntity` with the values of the new role.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...
 
@@ -73,13 +73,13 @@ class AbstractRolesRepositoryMapper(ABC):
         entity: RoleUpdateEntity
     ) -> Any:
         """
-        Updates ORM model with data from RoleUpdateEntity object.
+        Writes the changed values of :class:`RoleUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: ORM model.
-        - entity: RoleUpdateEntity object.
+        - model: Row loaded from the database.
+        - entity: :class:`RoleUpdateEntity` with the changed values.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...

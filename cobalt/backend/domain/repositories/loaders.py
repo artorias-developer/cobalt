@@ -15,7 +15,7 @@ from domain.entities import (
 
 class AbstractLoadersRepository(ABC):
     """
-    Abstract loaders repository.
+    Storage of the loaders. The services depend on it and not on a database. Implemented by :class:`LoadersRepository`.
     """
 
     @abstractmethod
@@ -26,15 +26,15 @@ class AbstractLoadersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[LoaderEntity]:
         """
-        Gets an existing loader by name.
+        Gets a loader by the name.
 
         Parameters:
         - name: Name of the loader.
         - game_id: Game Loader ID.
-        - session: Session object.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` that was found, or None if it does not exist.
         """
         ...
 
@@ -46,15 +46,15 @@ class AbstractLoadersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[LoaderEntity]:
         """
-        Gets an existing loader by ID.
+        Gets a loader by the ID.
 
         Parameters:
-        - loader_id: Loader ID.
-        - game_id: Game ID.
-        - session: Session object.
+        - loader_id: ID of the loader.
+        - game_id: ID of the game.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` that was found, or None if it does not exist.
         """
         ...
 
@@ -66,15 +66,19 @@ class AbstractLoadersRepository(ABC):
         session: Optional[Any] = None
     ) -> LoaderEntity:
         """
-        Creates a new loader.
+        Creates a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - entity: LoaderCreateEntity object.
-        - session: Session object.
+        - game_id: ID of the game.
+        - entity: :class:`LoaderCreateEntity` with the values of the new loader.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` that was created.
+
+        Raises:
+        - ConflictError: If the game already has a loader with this name.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -86,15 +90,19 @@ class AbstractLoadersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[LoaderEntity]:
         """
-        Updates an existing loader.
+        Changes a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - entity: LoaderUpdateEntity object.
-        - session: Session object.
+        - game_id: ID of the game.
+        - entity: :class:`LoaderUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If the game already has a loader with this name.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -106,14 +114,14 @@ class AbstractLoadersRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[LoaderEntity]:
         """
-        Deletes an existing loader.
+        Deletes a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - loader_id: Loader ID.
-        - session: Session object.
+        - game_id: ID of the game.
+        - loader_id: ID of the loader.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` that was deleted, or None if it does not exist.
         """
         ...

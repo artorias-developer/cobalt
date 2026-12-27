@@ -9,7 +9,7 @@ import type { IHttpClient, IHttpSettingsApiService } from "@/contracts"
 import type { SettingsEntity, SettingsUpdateRequest } from "@/types"
 
 /**
- * API service for settings endpoints.
+ * Requests of `/api/v1/settings`, see {@link IHttpSettingsApiService}.
  */
 export class HttpSettingsApiService implements IHttpSettingsApiService {
   private readonly prefix = "/api/v1/settings"
@@ -19,41 +19,17 @@ export class HttpSettingsApiService implements IHttpSettingsApiService {
     this.client = client
   }
 
-  /**
-   * Updates settings for the currently authenticated user.
-   *
-   * Parameters:
-   * - data: SettingsUpdateRequest object.
-   *
-   * Returns:
-   * - Promise<SettingsEntity>: Updated settings entity.
-   */
+  /** {@inheritDoc IHttpSettingsApiService.updateMe} */
   async updateMe(data: SettingsUpdateRequest): Promise<SettingsEntity> {
     return this.client.patch<SettingsEntity>(`${this.prefix}/me`, data)
   }
 
-  /**
-   * Clears application cached data.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>: Empty promise.
-   */
+  /** {@inheritDoc IHttpSettingsApiService.clearCache} */
   async clearCache(): Promise<void> {
     return this.client.delete<void>(`${this.prefix}/cache`)
   }
 
-  /**
-   * Clears unused containers data.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>: Empty promise.
-   */
+  /** {@inheritDoc IHttpSettingsApiService.clearContainers} */
   async clearContainers(): Promise<void> {
     return this.client.delete<void>(`${this.prefix}/containers`)
   }

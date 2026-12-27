@@ -3,9 +3,9 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from asyncio import Lock, gather
+from asyncio import Lock
 from copy import deepcopy
-from typing import Dict, Optional, Any, List, Tuple
+from typing import ClassVar, Dict, Optional, Any, List, Tuple
 
 from fastapi import WebSocket, WebSocketDisconnect
 from orjson import dumps
@@ -13,12 +13,15 @@ from orjson import dumps
 from application.contracts.managers import AbstractConnectionsManager
 from application.contracts.loggers import AbstractLogger
 from application.managers.connections.shared import Room, ConnectionConstants
+from application.shared import gather_in_batches
 
 
 class ConnectionsManager(AbstractConnectionsManager):
     """
-    WebSockets connections manager.
+    WebSocket connections of this process and the rooms they are in.
     """
+    _BATCH_SIZE: ClassVar[int] = 50
+
     _connections: Dict[int, WebSocket]
     _rooms: Dict[str, Room]
     _lock: Lock
@@ -40,11 +43,11 @@ class ConnectionsManager(AbstractConnectionsManager):
         room_name: str
     ) -> None:
         """
-        Internal method to remove connection from a room without acquiring lock.
+        Takes a connection out of a room. The caller must hold `_lock`.
 
         Parameters:
-        - connection_id: Connection ID.
-        - room_name: Name of the room to leave.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
 
         Returns:
         - None.
@@ -60,10 +63,10 @@ class ConnectionsManager(AbstractConnectionsManager):
         connection_id: int
     ) -> None:
         """
-        Internal method to unregister connection without acquiring lock.
+        Removes a connection from all rooms. The caller must hold `_lock`.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -87,7 +90,7 @@ class ConnectionsManager(AbstractConnectionsManager):
 
         Parameters:
         - connection_id: Unique connection identifier.
-        - connection: WebSockets object.
+        - connection: Accepted WebSocket connection.
 
         Returns:
         - None.
@@ -103,7 +106,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         Unregisters connection and removes it from all rooms.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -118,10 +121,10 @@ class ConnectionsManager(AbstractConnectionsManager):
         reason: Optional[str] = None
     ) -> None:
         """
-        Internal method to close and unregister a connection.
+        Closes a connection and removes it from all rooms, even if the closing fails.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
         - code: WebSocket close code.
         - reason: Optional close reason.
 
@@ -134,6 +137,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         if not connection:
             return
 
+        # Outside the lock: a slow client must not block the other connections.
         try:
             await connection.close(code=code, reason=reason)
         except Exception:
@@ -147,10 +151,10 @@ class ConnectionsManager(AbstractConnectionsManager):
         connection_id: int
     ) -> None:
         """
-        Closes and unregisters a connection.
+        Closes a connection and removes it from all rooms.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -162,11 +166,10 @@ class ConnectionsManager(AbstractConnectionsManager):
         connection_id: int
     ) -> None:
         """
-        Closes and unregisters a connection with a close code
-        that tells the client to reconnect immediately.
+        Closes and unregisters a connection with a close code that tells the client to reconnect immediately.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -177,9 +180,35 @@ class ConnectionsManager(AbstractConnectionsManager):
             reason=ConnectionConstants.RECONNECT_CLOSE_REASON
         )
 
+    async def reconnect_user(
+        self,
+        user_id: int
+    ) -> None:
+        """
+        Tells every connection of the user to reconnect, so each one is authenticated again with its session.
+
+        Parameters:
+        - user_id: ID of the user.
+
+        Returns:
+        - None.
+        """
+        connections = await self.get_connections()
+
+        await gather_in_batches(
+            awaitables=[
+                self.reconnect(
+                    connection_id=connection_id
+                )
+                for connection_id, connection in connections.items()
+                if connection.state.user.id == user_id
+            ],
+            batch_size=self._BATCH_SIZE
+        )
+
     async def get_connections(self) -> Dict[int, WebSocket]:
         """
-        Gets all connections.
+        Gets the open connections.
 
         Parameters:
         - None.
@@ -197,11 +226,11 @@ class ConnectionsManager(AbstractConnectionsManager):
         """
         Checks whether a room has at least one connection.
 
-        Reads the rooms without the lock and without copying: the check does not await,
-        so it cannot interleave with a change of the rooms.
+        Reads the rooms without the lock and without copying: the check does not await, so it cannot interleave with a
+        change of the rooms.
 
         Parameters:
-        - room_name: Name of the room.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
 
         Returns:
         - bool: True if the room has connections, False otherwise.
@@ -215,7 +244,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         **filters: Any
     ) -> List[Tuple[str, Room]]:
         """
-        Finds rooms by matching metadata filters.
+        Finds rooms by their metadata, for example all rooms with the metrics of a server.
 
         Parameters:
         - **filters: Key-value pairs to match against room metadata.
@@ -228,6 +257,7 @@ class ConnectionsManager(AbstractConnectionsManager):
 
             for room_name, room in self._rooms.items():
                 if all(room.metadata.get(key) == value for key, value in filters.items()):
+                    # A copy, because the caller reads it without the lock.
                     matched.append((room_name, deepcopy(room)))
 
         return matched
@@ -239,17 +269,18 @@ class ConnectionsManager(AbstractConnectionsManager):
         metadata: Optional[Dict[str, Any]] = None
     ) -> None:
         """
-        Adds connection to a room.
+        Puts a connection into a room. The room is created if it does not exist.
 
         Parameters:
-        - connection_id: Connection ID.
-        - room_name: Name of the room to join.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
         - metadata: Metadata for the room.
 
         Returns:
         - None.
         """
         async with self._lock:
+            # The connection was closed while its event was handled.
             if connection_id not in self._connections:
                 return
 
@@ -267,11 +298,11 @@ class ConnectionsManager(AbstractConnectionsManager):
         room_name: str
     ) -> None:
         """
-        Removes connection from a room.
+        Takes a connection out of a room. An empty room is deleted.
 
         Parameters:
-        - connection_id: Connection ID.
-        - room_name: Name of the room to leave.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
 
         Returns:
         - None.
@@ -287,11 +318,11 @@ class ConnectionsManager(AbstractConnectionsManager):
         """
         Sends data to all connections in a room.
 
-        The message is serialized once with orjson and sent to every connection concurrently,
-        so a slow client does not delay the others.
+        The message is serialized once with orjson and sent to the connections concurrently in batches, so a slow client
+        does not delay the others of its batch.
 
         Parameters:
-        - room_name: Name of the room.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
         - data: Data to send.
 
         Returns:
@@ -313,11 +344,13 @@ class ConnectionsManager(AbstractConnectionsManager):
 
         text = dumps(data).decode()
 
-        results = await gather(
-            *(
+        # Outside the lock: a slow client must not block the other connections.
+        results = await gather_in_batches(
+            awaitables=[
                 connection.send_text(text)
                 for connection in connections.values()
-            ),
+            ],
+            batch_size=self._BATCH_SIZE,
             return_exceptions=True
         )
 
@@ -342,10 +375,10 @@ class ConnectionsManager(AbstractConnectionsManager):
         data: Dict
     ) -> None:
         """
-        Sends data to specific connection.
+        Sends data to one connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
         - data: Data to send.
 
         Returns:

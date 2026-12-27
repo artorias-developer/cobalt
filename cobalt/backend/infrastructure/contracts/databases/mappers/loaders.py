@@ -15,7 +15,7 @@ from domain.entities import (
 
 class AbstractLoadersRepositoryMapper(ABC):
     """
-    Abstract loaders repository mapper.
+    Converts the loaders between database models and entities. Implemented by :class:`LoadersRepositoryMapper`.
     """
 
     @abstractmethod
@@ -24,13 +24,13 @@ class AbstractLoadersRepositoryMapper(ABC):
         model: Any
     ) -> LoaderEntity:
         """
-        Converts ORM model to LoaderEntity object.
+        Converts a database row to :class:`LoaderEntity`.
 
         Parameters:
-        - model: ORM model.
+        - model: Row loaded from the database.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` with the same data.
         """
         ...
 
@@ -40,13 +40,13 @@ class AbstractLoadersRepositoryMapper(ABC):
         models: List[Any]
     ) -> List[LoaderEntity]:
         """
-        Converts ORM models to LoaderEntity objects.
+        Converts every database row to :class:`LoaderEntity`.
 
         Parameters:
-        - models: List of ORM models.
+        - models: Rows loaded from the database.
 
         Returns:
-        - List: List of LoaderEntity objects.
+        - List: :class:`LoaderEntity` objects.
         """
         ...
 
@@ -57,14 +57,14 @@ class AbstractLoadersRepositoryMapper(ABC):
         entity: LoaderCreateEntity
     ) -> Any:
         """
-        Converts LoaderCreateEntity object to ORM model.
+        Creates a database row from :class:`LoaderCreateEntity`.
 
         Parameters:
-        - game_id: Game ID.
-        - entity: LoaderCreateEntity object.
+        - game_id: ID of the game.
+        - entity: :class:`LoaderCreateEntity` with the values of the new loader.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...
 
@@ -75,13 +75,13 @@ class AbstractLoadersRepositoryMapper(ABC):
         entity: LoaderUpdateEntity
     ) -> Any:
         """
-        Updates ORM model with data from LoaderUpdateEntity object.
+        Writes the changed values of :class:`LoaderUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: ORM model.
-        - entity: LoaderUpdateEntity object.
+        - model: Row loaded from the database.
+        - entity: :class:`LoaderUpdateEntity` with the changed values.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...

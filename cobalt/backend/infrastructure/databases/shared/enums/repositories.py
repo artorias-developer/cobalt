@@ -8,7 +8,7 @@ from enum import StrEnum
 
 class RepositoryOperationsEnum(StrEnum):
     """
-    Repository operation types.
+    Operations of a repository. The same integrity error means different things for them.
     """
     CREATE = "create"
     UPDATE = "update"

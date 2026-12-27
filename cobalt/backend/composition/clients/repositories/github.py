@@ -16,14 +16,14 @@ def create_github_client(
     logger: AbstractLogger
 ) -> AbstractRepositoriesClient:
     """
-    Creates a GitHub client.
+    Creates the GitHub client. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - http_client: AbstractHttpClient object.
-    - logger: AbstractLogger object.
+    - http_client: :class:`AbstractHttpClient`.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractCacheClient: AbstractCacheClient object.
+    - AbstractCacheClient: :class:`GithubClient` that is ready to use.
     """
     return GithubClient(
         http_client=http_client,

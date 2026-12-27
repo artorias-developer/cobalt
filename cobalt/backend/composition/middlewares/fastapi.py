@@ -34,11 +34,11 @@ def setup_fastapi_trusted_host_middleware(
     config: ApplicationConfig
 ) -> None:
     """
-    Setups the trusted host middleware.
+    Adds the check of the host name, requests with other names are rejected.
 
     Parameters:
-    - app: FastAPI object.
-    - config: ApplicationConfig object.
+    - app: FastAPI application.
+    - config: :class:`ApplicationConfig` of the application.
 
     Returns:
     - None.
@@ -66,11 +66,11 @@ def setup_fastapi_cors_middleware(
     config: ApplicationConfig
 ) -> None:
     """
-    Setups the CORS middleware.
+    Adds the CORS middleware.
 
     Parameters:
-    - app: FastAPI object.
-    - config: ApplicationConfig object.
+    - app: FastAPI application.
+    - config: :class:`ApplicationConfig` of the application.
 
     Returns:
     - None.
@@ -103,12 +103,12 @@ def setup_fastapi_http_errors_middleware(
     logger: AbstractLogger
 ) -> None:
     """
-    Setups the HTTP errors middleware.
+    Adds the HTTP errors middleware. The one added last runs first.
 
     Parameters:
-    - app: FastAPI object.
-    - i18n_manager: AbstractI18nManager object.
-    - logger: AbstractLogger object.
+    - app: FastAPI application.
+    - i18n_manager: :class:`AbstractI18nManager`.
+    - logger: Logger of the application.
 
     Returns:
     - None.
@@ -124,11 +124,11 @@ def setup_fastapi_http_locale_middleware(
     i18n_manager: AbstractI18nManager
 ) -> None:
     """
-    Setups the HTTP locale middleware.
+    Adds the HTTP locale middleware. The one added last runs first.
 
     Parameters:
-    - app: FastAPI object.
-    - i18n_manager: AbstractI18nManager object.
+    - app: FastAPI application.
+    - i18n_manager: :class:`AbstractI18nManager`.
 
     Returns:
     - None.
@@ -140,21 +140,24 @@ def setup_fastapi_http_locale_middleware(
 
 def setup_fastapi_http_auth_middleware(
     app: FastAPI,
-    auth_service: AbstractAuthService
+    auth_service: AbstractAuthService,
+    logger: AbstractLogger
 ) -> None:
     """
-    Setups the HTTP auth middleware.
+    Adds the HTTP auth middleware. The one added last runs first.
 
     Parameters:
-    - app: FastAPI object.
-    - auth_service: AbstractAuthService object.
+    - app: FastAPI application.
+    - auth_service: :class:`AbstractAuthService`.
+    - logger: Logger of the application.
 
     Returns:
     - None.
     """
     app.add_middleware(
         HttpAuthMiddleware,
-        auth_service=auth_service
+        auth_service=auth_service,
+        logger=logger
     )
 
 def setup_fastapi_http_validation_middleware(
@@ -163,12 +166,12 @@ def setup_fastapi_http_validation_middleware(
     logger: AbstractLogger
 ) -> None:
     """
-    Setups the HTTP validation middleware.
+    Adds the HTTP validation middleware. The one added last runs first.
 
     Parameters:
-    - app: FastAPI object.
-    - i18n_manager: AbstractI18nManager object.
-    - logger: AbstractLogger object.
+    - app: FastAPI application.
+    - i18n_manager: :class:`AbstractI18nManager`.
+    - logger: Logger of the application.
 
     Returns:
     - None.
@@ -188,11 +191,11 @@ def setup_fastapi_ws_locale_middleware(
     i18n_manager: AbstractI18nManager
 ) -> None:
     """
-    Setups the WebSocket locale middleware.
+    Adds the WebSocket locale middleware. The one added last runs first.
 
     Parameters:
-    - app: FastAPI object.
-    - i18n_manager: AbstractI18nManager object.
+    - app: FastAPI application.
+    - i18n_manager: :class:`AbstractI18nManager`.
 
     Returns:
     - None.
@@ -207,11 +210,11 @@ def setup_fastapi_ws_auth_middleware(
     auth_service: AbstractAuthService
 ) -> None:
     """
-    Setups the WebSocket auth middleware.
+    Adds the WebSocket auth middleware. The one added last runs first.
 
     Parameters:
-    - app: FastAPI object.
-    - auth_service: AbstractAuthService object.
+    - app: FastAPI application.
+    - auth_service: :class:`AbstractAuthService`.
 
     Returns:
     - None.
@@ -229,21 +232,22 @@ def setup_fastapi_middlewares(
     logger: AbstractLogger
 ) -> None:
     """
-    Setups the application middlewares.
+    Adds all middlewares.
 
     Parameters:
-    - app: FastAPI object.
-    - config: ApplicationConfig object.
-    - services: ServicesContainer object.
-    - managers: ManagersContainer object.
-    - logger: AbstractLogger object.
+    - app: FastAPI application.
+    - config: :class:`ApplicationConfig` of the application.
+    - services: Services of the application.
+    - managers: Managers of the application.
+    - logger: Logger of the application.
 
     Returns:
     - None.
     """
     setup_fastapi_http_auth_middleware(
         app=app,
-        auth_service=services.auth
+        auth_service=services.auth,
+        logger=logger
     )
 
     setup_fastapi_http_locale_middleware(

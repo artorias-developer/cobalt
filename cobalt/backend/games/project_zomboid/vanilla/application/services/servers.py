@@ -10,8 +10,11 @@ from application.contracts.games import AbstractServersService
 
 class VanillaServersService(AbstractServersService):
     """
-    Project Zomboid Vanilla servers service.
+    Project Zomboid Vanilla servers service. It describes the image, ports and variables, the containers are managed by
+    :class:`AbstractServersService`.
     """
+    is_upgrade_supported = True
+
     _INTERNAL_PORT = 16261
     _STEAM_APP_ID = 380870
     _INSTALLATION_MARKER = "start-server.sh"
@@ -23,12 +26,14 @@ class VanillaServersService(AbstractServersService):
         download_link: str
     ) -> None:
         """
-        Creates a new server container.
+        Installs a server and starts it. It runs in the queue, so an error is not raised but logged, and the server gets
+        the state :attr:`ServerStateEnum.INSTALL_FAILED`. The ports are reserved until the runtime container publishes
+        them.
 
         Parameters:
-        - server_id: Server ID.
-        - version: Game version.
-        - download_link: Download link for Vanilla Project Zomboid.
+        - server_id: ID of the server.
+        - version: Version of the game, one of the versions of the loader.
+        - download_link: Address of the server files, see :meth:`AbstractLoader.get_download_link`.
 
         Returns:
         - None.
@@ -73,12 +78,13 @@ class VanillaServersService(AbstractServersService):
         download_link: Optional[str]
     ) -> None:
         """
-        Upgrades an existing server container.
+        Installs another version into an existing server. It runs in the queue, so an error is not raised but logged,
+        and the server gets the state :attr:`ServerStateEnum.UPGRADE_FAILED`.
 
         Parameters:
-        - server_id: Server ID.
-        - version: Game version.
-        - download_link: Download link for Vanilla Project Zomboid.
+        - server_id: ID of the server.
+        - version: Version of the game, one of the versions of the loader.
+        - download_link: Address of the server files, see :meth:`AbstractLoader.get_download_link`.
 
         Returns:
         - None.

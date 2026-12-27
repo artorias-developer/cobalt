@@ -28,7 +28,7 @@ from application.dtos import (
 
 class MetricsService(AbstractMetricsService):
     """
-    Metrics service.
+    Metrics from the metrics client, see :class:`AbstractMetricsService`.
     """
     cache_client: AbstractCacheClient
     metrics_client: AbstractMetricsClient
@@ -55,7 +55,7 @@ class MetricsService(AbstractMetricsService):
         Returns a list of container names for the given server IDs.
 
         Parameters:
-        - server_ids: List of server IDs.
+        - server_ids: IDs of the servers.
 
         Returns:
         - List: List of container names.
@@ -72,13 +72,13 @@ class MetricsService(AbstractMetricsService):
         refresh: bool = False
     ) -> MetricDiskDto:
         """
-        Gets host disk usage metrics.
+        Gets the disk space of the host. It is cached until the next check.
 
         Parameters:
-        - refresh: If True, bypasses cache and fetches fresh data.
+        - refresh: True to check the disk now and not use the cached value.
 
         Returns:
-        - MetricDiskDto: MetricDiskDto object.
+        - MetricDiskDto: :class:`MetricDiskDto`.
         """
         if not refresh:
             cached = await self.cache_client.get(
@@ -109,13 +109,16 @@ class MetricsService(AbstractMetricsService):
 
     async def host_last_cpu(self) -> MetricDto:
         """
-        Gets last host CPU metric value.
+        Gets the latest CPU load of the host.
 
         Parameters:
         - None.
 
         Returns:
-        - MetricDto: MetricDto object.
+        - MetricDto: :class:`MetricDto` with the latest value.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         metric = await self.metrics_client.host_last_cpu()
 
@@ -128,13 +131,16 @@ class MetricsService(AbstractMetricsService):
 
     async def host_last_ram(self) -> MetricDto:
         """
-        Gets last host RAM metric value.
+        Gets the latest memory usage of the host.
 
         Parameters:
         - None.
 
         Returns:
-        - MetricDto: MetricDto object.
+        - MetricDto: :class:`MetricDto` with the latest value.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         metric = await self.metrics_client.host_last_ram()
 
@@ -147,13 +153,16 @@ class MetricsService(AbstractMetricsService):
 
     async def host_all_cpu(self) -> List[MetricDto]:
         """
-        Gets list of host CPU metrics.
+        Gets the history of the CPU load of the host for the chart.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of MetricDto objects.
+        - List: :class:`MetricDto` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         metrics = await self.metrics_client.host_all_cpu()
 
@@ -166,13 +175,16 @@ class MetricsService(AbstractMetricsService):
 
     async def host_all_ram(self) -> List[MetricDto]:
         """
-        Gets list of host RAM metrics.
+        Gets the history of the memory usage of the host for the chart.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of MetricDto objects.
+        - List: :class:`MetricDto` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         metrics = await self.metrics_client.host_all_ram()
 
@@ -188,13 +200,16 @@ class MetricsService(AbstractMetricsService):
         server_id: int
     ) -> MetricDto:
         """
-        Gets last server CPU metric value.
+        Gets the latest CPU load of a server.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - MetricDto: MetricDto object.
+        - MetricDto: :class:`MetricDto` with the latest value.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         container_name = ContainerConstants.SERVER_RUNTIME_KEY.format(
             server_id=server_id
@@ -216,13 +231,16 @@ class MetricsService(AbstractMetricsService):
         server_id: int
     ) -> MetricDto:
         """
-        Gets last server RAM metric value.
+        Gets the latest memory usage of a server.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - MetricDto: MetricDto object.
+        - MetricDto: :class:`MetricDto` with the latest value.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         container_name = ContainerConstants.SERVER_RUNTIME_KEY.format(
             server_id=server_id
@@ -244,13 +262,16 @@ class MetricsService(AbstractMetricsService):
         server_ids: List[int]
     ) -> Dict[str, MetricDto]:
         """
-        Gets last CPU metric value for several servers.
+        Gets the latest CPU load of several servers with one query.
 
         Parameters:
-        - server_ids: List of server IDs.
+        - server_ids: IDs of the servers.
 
         Returns:
-        - Dict: Dictionary mapping container name to MetricDto.
+        - Dict: Dictionary mapping container name to :class:`MetricDto`.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         container_names = self._get_container_names(
             server_ids=server_ids
@@ -275,13 +296,16 @@ class MetricsService(AbstractMetricsService):
         server_ids: List[int]
     ) -> Dict[str, MetricDto]:
         """
-        Gets last RAM metric value for several servers.
+        Gets the latest memory usage of several servers with one query.
 
         Parameters:
-        - server_ids: List of server IDs.
+        - server_ids: IDs of the servers.
 
         Returns:
-        - Dict: Dictionary mapping container name to MetricDto.
+        - Dict: Dictionary mapping container name to :class:`MetricDto`.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         container_names = self._get_container_names(
             server_ids=server_ids
@@ -306,13 +330,16 @@ class MetricsService(AbstractMetricsService):
         server_id: int
     ) -> List[MetricDto]:
         """
-        Gets list of server CPU metrics.
+        Gets the history of the CPU load of a server for the chart.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - List: List of MetricDto objects.
+        - List: :class:`MetricDto` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         container_name = ContainerConstants.SERVER_RUNTIME_KEY.format(
             server_id=server_id
@@ -334,13 +361,16 @@ class MetricsService(AbstractMetricsService):
         server_id: int
     ) -> List[MetricDto]:
         """
-        Gets list of server RAM metrics.
+        Gets the history of the memory usage of a server for the chart.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - List: List of MetricDto objects.
+        - List: :class:`MetricDto` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         container_name = ContainerConstants.SERVER_RUNTIME_KEY.format(
             server_id=server_id
@@ -362,10 +392,10 @@ class MetricsService(AbstractMetricsService):
         connection_id: int
     ) -> None:
         """
-        Subscribes to host CPU live metrics.
+        Starts sending the CPU load of the host to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -384,10 +414,10 @@ class MetricsService(AbstractMetricsService):
         connection_id: int
     ) -> None:
         """
-        Unsubscribes from host CPU live metrics.
+        Stops sending the CPU load of the host to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -402,10 +432,10 @@ class MetricsService(AbstractMetricsService):
         connection_id: int
     ) -> None:
         """
-        Subscribes to host RAM live metrics.
+        Starts sending the memory usage of the host to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -424,10 +454,10 @@ class MetricsService(AbstractMetricsService):
         connection_id: int
     ) -> None:
         """
-        Unsubscribes from host RAM live metrics.
+        Stops sending the memory usage of the host to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -443,11 +473,11 @@ class MetricsService(AbstractMetricsService):
         dto: MetricsSubscribeServerDto
     ) -> None:
         """
-        Subscribes to server CPU live metrics.
+        Starts sending the CPU load of a server to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: MetricsServerSubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`MetricsSubscribeServerDto`.
 
         Returns:
         - None.
@@ -477,11 +507,11 @@ class MetricsService(AbstractMetricsService):
         dto: MetricsUnsubscribeServerDto
     ) -> None:
         """
-        Unsubscribes from server CPU live metrics.
+        Stops sending the CPU load of a server to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: MetricsServerUnsubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`MetricsUnsubscribeServerDto`.
 
         Returns:
         - None.
@@ -501,11 +531,11 @@ class MetricsService(AbstractMetricsService):
         dto: MetricsSubscribeServerDto
     ) -> None:
         """
-        Subscribes to server RAM live metrics.
+        Starts sending the memory usage of a server to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: MetricsServerSubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`MetricsSubscribeServerDto`.
 
         Returns:
         - None.
@@ -535,11 +565,11 @@ class MetricsService(AbstractMetricsService):
         dto: MetricsUnsubscribeServerDto
     ) -> None:
         """
-        Unsubscribes from server RAM live metrics.
+        Stops sending the memory usage of a server to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: MetricsServerUnsubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`MetricsUnsubscribeServerDto`.
 
         Returns:
         - None.

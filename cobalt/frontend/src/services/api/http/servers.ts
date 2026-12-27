@@ -18,7 +18,7 @@ import type {
 } from "@/types"
 
 /**
- * API service for servers endpoints.
+ * Requests of `/api/v1/servers`, see {@link IHttpServersApiService}.
  */
 export class HttpServersApiService implements IHttpServersApiService {
   private readonly prefix = "/api/v1/servers"
@@ -28,174 +28,67 @@ export class HttpServersApiService implements IHttpServersApiService {
     this.client = client
   }
 
-  /**
-   * Gets a paginated list of servers.
-   *
-   * Parameters:
-   * - params: ServersPageRequest object.
-   *
-   * Returns:
-   * - Promise<ServersPageResponse>: Paginated list of servers.
-   */
+  /** {@inheritDoc IHttpServersApiService.getPage} */
   async getPage(params: ServersPageRequest): Promise<ServersPageEntity> {
     return this.client.get<ServersPageEntity>(`${this.prefix}/`, { params })
   }
 
-  /**
-   * Gets an existing server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<ServerEntity>: Server entity.
-   */
+  /** {@inheritDoc IHttpServersApiService.getOne} */
   async getOne(serverId: number): Promise<ServerEntity> {
     return this.client.get<ServerEntity>(`${this.prefix}/${serverId}`)
   }
 
-  /**
-   * Creates a new server.
-   *
-   * Parameters:
-   * - data: ServerCreateRequest object.
-   *
-   * Returns:
-   * - Promise<ServerEntity>: Created server entity.
-   */
+  /** {@inheritDoc IHttpServersApiService.createOne} */
   async createOne(data: ServerCreateRequest): Promise<ServerEntity> {
     return this.client.post<ServerEntity>(`${this.prefix}/`, data)
   }
 
-  /**
-   * Updates an existing server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: ServerUpdateRequest object.
-   *
-   * Returns:
-   * - Promise<ServerEntity>: Updated server entity.
-   */
+  /** {@inheritDoc IHttpServersApiService.updateOne} */
   async updateOne(serverId: number, data: ServerUpdateRequest): Promise<ServerEntity> {
     return this.client.patch<ServerEntity>(`${this.prefix}/${serverId}`, data)
   }
 
-  /**
-   * Upgrades an existing server to a specified version.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: ServerUpgradeRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpServersApiService.upgradeOne} */
   async upgradeOne(serverId: number, data: ServerUpgradeRequest): Promise<void> {
     return this.client.patch<void>(`${this.prefix}/${serverId}/upgrade`, data)
   }
 
-  /**
-   * Deletes an existing server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpServersApiService.deleteOne} */
   async deleteOne(serverId: number): Promise<void> {
     return this.client.delete<void>(`${this.prefix}/${serverId}`)
   }
 
-  /**
-   * Deletes multiple existing servers.
-   *
-   * Parameters:
-   * - ids: List of server IDs.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpServersApiService.deleteMany} */
   async deleteMany(ids: number[]): Promise<void> {
     return this.client.delete<void>(`${this.prefix}/batch`, { data: ids })
   }
 
-  /**
-   * Cancels a running installation or upgrade of an existing server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpServersApiService.cancelOne} */
   cancelOne(serverId: number): Promise<void> {
     return this.client.post<void>(`${this.prefix}/${serverId}/cancel`)
   }
 
-  /**
-   * Starts an existing server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpServersApiService.start} */
   async start(serverId: number): Promise<void> {
     return this.client.post<void>(`${this.prefix}/${serverId}/start`)
   }
 
-  /**
-   * Stops an existing server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpServersApiService.stop} */
   async stop(serverId: number): Promise<void> {
     return this.client.post<void>(`${this.prefix}/${serverId}/stop`)
   }
 
-  /**
-   * Restarts an existing server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpServersApiService.restart} */
   async restart(serverId: number): Promise<void> {
     return this.client.post<void>(`${this.prefix}/${serverId}/restart`)
   }
 
-  /**
-   * Executes a command inside the server container.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: ServerExecuteRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpServersApiService.execute} */
   async execute(serverId: number, data: ServerExecuteRequest): Promise<void> {
     return this.client.post<void>(`${this.prefix}/${serverId}/execute`, data)
   }
 
-  /**
-   * Gets the server container status.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<ServerStatusEntity>: Server status entity.
-   */
+  /** {@inheritDoc IHttpServersApiService.status} */
   async status(serverId: number): Promise<ServerStatusEntity> {
     return this.client.get<ServerStatusEntity>(`${this.prefix}/${serverId}/status`)
   }

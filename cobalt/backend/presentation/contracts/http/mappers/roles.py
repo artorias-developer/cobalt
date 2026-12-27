@@ -17,7 +17,7 @@ from application.dtos import (
 
 class AbstractRolesRouterMapper(ABC):
     """
-    Abstract mapper for roles router.
+    Converts the roles between DTOs and schemas of the API. Implemented by :class:`RolesRouterMapper`.
     """
 
     @abstractmethod
@@ -26,13 +26,13 @@ class AbstractRolesRouterMapper(ABC):
         dto: RoleDto
     ) -> Any:
         """
-        Converts RoleDto object to schema object.
+        Converts :class:`RoleDto` to a schema of the response.
 
         Parameters:
-        - dto: RoleDto object.
+        - dto: :class:`RoleDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -42,13 +42,13 @@ class AbstractRolesRouterMapper(ABC):
         dtos: List[RoleDto]
     ) -> List[Any]:
         """
-        Converts RoleDto objects to schema objects.
+        Converts several :class:`RoleDto` to schemas of the response.
 
         Parameters:
-        - dtos: List of RoleDto objects.
+        - dtos: :class:`RoleDto` objects.
 
         Returns:
-        - List: List of any schema objects.
+        - List: Schemas of the response.
         """
         ...
 
@@ -58,13 +58,13 @@ class AbstractRolesRouterMapper(ABC):
         dto: RolesPageDto
     ) -> Any:
         """
-        Converts RolesPageDto object to schema object.
+        Converts :class:`RolesPageDto` to a schema of the response.
 
         Parameters:
-        - dto: RolesPageDto object.
+        - dto: :class:`RolesPageDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -74,13 +74,13 @@ class AbstractRolesRouterMapper(ABC):
         schema: Any
     ) -> RolesGetPageDto:
         """
-        Converts schema object to RolesGetPageDto object.
+        Converts a schema to :class:`RolesGetPageDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - RolesGetPageDto: RolesGetPageDto object.
+        - RolesGetPageDto: :class:`RolesGetPageDto` with the same data.
         """
         ...
 
@@ -90,13 +90,13 @@ class AbstractRolesRouterMapper(ABC):
         schema: Any
     ) -> RoleCreateDto:
         """
-        Converts schema object to RoleCreateDto object.
+        Converts a schema to :class:`RoleCreateDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - RoleCreateDto: RoleCreateDto object.
+        - RoleCreateDto: :class:`RoleCreateDto` with the same data.
         """
         ...
 
@@ -106,12 +106,12 @@ class AbstractRolesRouterMapper(ABC):
         schema: Any
     ) -> RoleUpdateDto:
         """
-        Converts schema object to RoleUpdateDto object.
+        Converts a schema to :class:`RoleUpdateDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - RoleUpdateDto: RoleUpdateDto object.
+        - RoleUpdateDto: :class:`RoleUpdateDto` with the same data.
         """
         ...

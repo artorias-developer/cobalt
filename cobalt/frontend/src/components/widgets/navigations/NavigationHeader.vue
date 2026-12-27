@@ -17,10 +17,10 @@
     <nav class="breadcrumbs">
       <span class="crumb root">Cobalt</span>
       <span class="separator">/</span>
-      <span class="crumb current">{{ currentRoute }}</span>
+      <span class="crumb current" :data-route="route.name">{{ currentRoute }}</span>
     </nav>
     <div class="buttons">
-      <template v-for="button in buttons" :key="button.text">
+      <template v-for="button in buttons" :key="button.name">
         <RouteGhost
           v-if="button.isVisible && button.type === 'router-link'"
           :icon="button.icon"
@@ -71,6 +71,11 @@ const userStore = useUserStore()
 const { t } = useI18n()
 const route = useRoute()
 
+/**
+ * Buttons on the right: the tabs of the settings page. They are shown on small screens too.
+ *
+ * @returns Buttons for {@link RouteGhost}.
+ */
 const buttons = computed((): Array<RouteMenuButton> => [
   {
     type: "router-link",
@@ -93,13 +98,9 @@ const buttons = computed((): Array<RouteMenuButton> => [
 ])
 
 /**
- * Computes a string representing the current route.
+ * Gets the title of the opened page.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - string: The current route name or the last segment of the path, or "" if unavailable.
+ * @returns Translated name of the page, or its address if it has no name.
  */
 const currentRoute = computed((): string => {
   const name = route.name?.toString()
@@ -108,13 +109,9 @@ const currentRoute = computed((): string => {
 })
 
 /**
- * Checks whether the current user has access to system settings.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SETTINGS_CACHE_CLEAR} or {@link PermissionEnum.SETTINGS_CONTAINERS_CLEAR}.
  */
 const hasSettingsSystemAccess = computed((): boolean =>
   userStore.hasAnyPermission([

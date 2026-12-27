@@ -17,7 +17,7 @@ from application.contracts.loggers import AbstractLogger
 
 class ForgeLoader(AbstractLoader):
     """
-    Minecraft Forge loader.
+    Minecraft Forge loader: its versions and download links.
     """
     FORGE_API: str = "https://files.minecraftforge.net/net/minecraftforge/forge/maven-metadata.json"
     DOWNLOAD_LINK: str = "https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar"
@@ -109,8 +109,8 @@ class ForgeLoader(AbstractLoader):
         version: str
     ) -> Optional[str]:
         """
-        Fetches and caches the latest Forge version for the given Minecraft version.
-        Invalidates cache if Minecraft version changed or TTL expired.
+        Fetches and caches the latest Forge version for the given Minecraft version. Invalidates cache if Minecraft
+        version changed or TTL expired.
 
         Parameters:
         - version: Minecraft version.
@@ -132,13 +132,14 @@ class ForgeLoader(AbstractLoader):
 
     async def get_versions(self) -> List[str]:
         """
-        Gets all available versions.
+        Gets the versions that can be installed, the newest first. Unsupported ones are left out, see
+        :meth:`get_unsupported_versions`.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of available versions.
+        - List: Versions, the newest first.
         """
         try:
             response = await self.http_client.request(
@@ -168,13 +169,16 @@ class ForgeLoader(AbstractLoader):
         version: str
     ) -> str:
         """
-        Gets a link for download.
+        Gets the address the installer downloads the game files from.
 
         Parameters:
-        - version: Game version.
+        - version: Version of the game, one of the versions of the loader.
 
         Returns:
-        - str: Download URL.
+        - str: Address of the file.
+
+        Raises:
+        - UnexpectedError: If the source of the game files cannot be reached.
         """
         forge_version = await self._ensure_forge_version(
             version=version
@@ -190,13 +194,13 @@ class ForgeLoader(AbstractLoader):
 
     def get_unsupported_versions(self) -> List[str]:
         """
-        Returns the list of unsupported versions.
+        Lists the versions the source offers but that do not work with the images of the dashboard.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of unsupported versions.
+        - List: Versions to leave out.
         """
         return [
             "1.7.10_pre4",
@@ -220,13 +224,13 @@ class ForgeLoader(AbstractLoader):
 
     def get_default_versions(self) -> List[str]:
         """
-        Gets the default versions.
+        Gets the versions used while the source cannot be reached, for example on the first start without internet.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of available versions.
+        - List: Versions, the newest first.
         """
         return [
             "26.2",

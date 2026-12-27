@@ -37,7 +37,7 @@ from infrastructure.databases.shared import (
 
 class GamesRepository(AbstractGamesRepository, BaseRepository):
     """
-    Repository for working with the 'games' table.
+    Repository of the 'games' table, see :class:`AbstractGamesRepository`.
     """
     games_mapper: AbstractGamesRepositoryMapper
     logger: AbstractLogger
@@ -59,14 +59,19 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
         operation: RepositoryOperationsEnum
     ) -> None:
         """
-        Handles IntegrityError exceptions for game operations.
+        Turns an integrity error of Postgres into an error for the user. An unknown one is logged and hidden from the
+        user.
 
         Parameters:
-        - e: The IntegrityError exception.
-        - operation: The operation that caused the error.
+        - e: Error of the database.
+        - operation: Operation that failed.
 
         Returns:
         - None.
+
+        Raises:
+        - ConflictError: If a game with this name exists.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         sqlstate = getattr(e.orig, "sqlstate", None)
         details = self.parse_asyncpg_detail_to_dict(e)
@@ -89,14 +94,14 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> GamesPageEntity:
         """
-        Gets a paginated list of games.
+        Gets one page of games.
 
         Parameters:
-        - entity: GamesGetPageEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`GamesGetPageEntity` with the page, search and sorting.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GamesPageEntity: GamesPageEntity object.
+        - GamesPageEntity: :class:`GamesPageEntity` with the rows and the total count.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -109,9 +114,9 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
                 search = entity.search.value
 
                 stmt = stmt.filter(
-                    GameModel.name.ilike(f"%{search}%") |
+                    GameModel.name.icontains(search, autoescape=True) |
                     GameModel.loaders.any(
-                        LoaderModel.name.ilike(f"%{search}%")
+                        LoaderModel.name.icontains(search, autoescape=True)
                     )
                 )
 
@@ -125,7 +130,7 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
             records, total, page, pages = await self.paginate(
                 session=session,
                 stmt=stmt,
-                page=entity.page,
+                page=entity.page.value,
                 limit=entity.limit.value
             )
 
@@ -148,14 +153,14 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[GameEntity]:
         """
-        Gets an existing game by ID.
+        Gets a game by the ID.
 
         Parameters:
-        - game_id: Game ID.
-        - session: AsyncSession object.
+        - game_id: ID of the game.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` that was found, or None if it does not exist.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -182,14 +187,14 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[GameEntity]:
         """
-        Gets an existing game by name.
+        Gets a game by the name.
 
         Parameters:
         - name: Name of the game.
-        - session: AsyncSession object.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` that was found, or None if it does not exist.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -216,14 +221,18 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> GameEntity:
         """
-        Creates a new game.
+        Adds a game.
 
         Parameters:
-        - entity: GameCreateEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`GameCreateEntity` with the values of the new game.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` that was created.
+
+        Raises:
+        - ConflictError: If a game with this name exists.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -269,14 +278,18 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[GameEntity]:
         """
-        Updates an existing game.
+        Changes a game.
 
         Parameters:
-        - entity: GameUpdateEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`GameUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If a game with this name exists.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -325,14 +338,14 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[GameEntity]:
         """
-        Deletes an existing game.
+        Deletes a game.
 
         Parameters:
-        - game_id: Game ID.
-        - session: AsyncSession object.
+        - game_id: ID of the game.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` that was deleted, or None if it does not exist.
         """
         session_provided = session is not None
 

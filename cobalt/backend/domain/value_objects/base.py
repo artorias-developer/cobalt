@@ -16,10 +16,25 @@ Number = TypeVar("Number", int, float)
 @dataclass(frozen=True, slots=True)
 class AbstractValueObject(ABC):
     """
-    Abstract value object.
+    Base of the value objects. A value object checks its value when it is created, so an invalid one cannot get into the
+    domain.
     """
 
     def __post_init__(self) -> None:
+        """
+        Runs the checks of the value object.
+
+        Parameters:
+        - None.
+
+        Returns:
+        - None.
+
+        Raises:
+        - ValidationError: If the value is too short, if the value is too long, if the value has characters that are not
+          allowed, if there are too few items, if there are too many items, if the value is not an IP address, if the
+          value is too small, or if the value is too large.
+        """
         self._validate()
 
     @staticmethod
@@ -32,12 +47,15 @@ class AbstractValueObject(ABC):
         Validates the length of the value.
 
         Parameters:
-        - value: Value to validate.
+        - value: Value to check.
         - min_length: Minimum length.
         - max_length: Maximum length.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, or if the value is too long.
         """
         if min_length is not None and len(value) < min_length:
             raise ValidationError(
@@ -63,12 +81,15 @@ class AbstractValueObject(ABC):
         Validates the number of items in the value.
 
         Parameters:
-        - value: Value to validate.
+        - value: Value to check.
         - min_size: Minimum number of items.
         - max_size: Maximum number of items.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If there are too few items, or if there are too many items.
         """
         if min_size is not None and len(value) < min_size:
             raise ValidationError(
@@ -91,13 +112,16 @@ class AbstractValueObject(ABC):
         Validates the value against a pattern.
 
         Parameters:
-        - value: Value to validate.
+        - value: Value to check.
         - pattern: Pattern to match.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value has characters that are not allowed.
         """
-        if not pattern.match(value):
+        if not pattern.fullmatch(value):
             raise ValidationError(
                 '"{value}" must match pattern {pattern}',
                 value=value,
@@ -114,12 +138,15 @@ class AbstractValueObject(ABC):
         Validates that the value is within the given range (inclusive).
 
         Parameters:
-        - value: Value to validate.
+        - value: Value to check.
         - min_value: Minimum allowed value (inclusive).
         - max_value: Maximum allowed value (inclusive).
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too small, or if the value is too large.
         """
         if min_value is not None and value < min_value:
             raise ValidationError(
@@ -144,11 +171,14 @@ class AbstractValueObject(ABC):
         Validates that the value is strictly greater than the threshold.
 
         Parameters:
-        - value: Value to validate.
+        - value: Value to check.
         - threshold: Value that must be exceeded.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value does not pass the check.
         """
         if value <= threshold:
             raise ValidationError(
@@ -166,11 +196,14 @@ class AbstractValueObject(ABC):
         Validates that the value is greater than or equal to the threshold.
 
         Parameters:
-        - value: Value to validate.
+        - value: Value to check.
         - threshold: Minimum allowed value (inclusive).
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value does not pass the check.
         """
         if value < threshold:
             raise ValidationError(
@@ -188,11 +221,14 @@ class AbstractValueObject(ABC):
         Validates that the value is strictly less than the threshold.
 
         Parameters:
-        - value: Value to validate.
+        - value: Value to check.
         - threshold: Value that the input must be below.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value does not pass the check.
         """
         if value >= threshold:
             raise ValidationError(
@@ -210,11 +246,14 @@ class AbstractValueObject(ABC):
         Validates that the value is less than or equal to the threshold.
 
         Parameters:
-        - value: Value to validate.
+        - value: Value to check.
         - threshold: Maximum allowed value (inclusive).
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value does not pass the check.
         """
         if value > threshold:
             raise ValidationError(
@@ -226,12 +265,17 @@ class AbstractValueObject(ABC):
     @abstractmethod
     def _validate(self) -> None:
         """
-        Validates the value object.
+        Checks the value, called right after the creation.
 
         Parameters:
-        - value: Value to validate.
+        - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, if the value is too long, if the value has characters that are not
+          allowed, if there are too few items, if there are too many items, if the value is not an IP address, if the
+          value is too small, or if the value is too large.
         """
         ...

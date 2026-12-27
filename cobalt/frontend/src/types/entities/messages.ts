@@ -6,7 +6,7 @@
  */
 
 /**
- * Represents a WebSocket message received from the server.
+ * Message of the WebSocket server. `event` chooses the handlers, see {@link IWsClient.listen}.
  */
 export interface WsMessageEntity<T> {
   type: "message"
@@ -15,7 +15,7 @@ export interface WsMessageEntity<T> {
 }
 
 /**
- * Represents a WebSocket message bound to a specific server.
+ * Message about one game server. Handlers get the messages of all subscribed servers and check `server_id`.
  */
 export interface WsServerMessageEntity<T> extends WsMessageEntity<T> {
   server_id: number

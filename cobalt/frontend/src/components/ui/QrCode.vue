@@ -26,13 +26,9 @@ const qrRef = ref<HTMLElement | null>(null)
 let qr: QRCodeStyling | null = null
 
 /**
- * Creates QR code instance with current props.
+ * Creates the QR code in the text color of the current theme, with the icon in the middle if there is one.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - QRCodeStyling instance.
+ * @returns The code, not on the page yet.
  */
 function createQr(): QRCodeStyling {
   const titleColor = documentHelper.getRootStyle("--color-title")

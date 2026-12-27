@@ -24,14 +24,15 @@ def create_clients_container(
     logger: AbstractLogger
 ) -> ClientsContainer:
     """
-    Creates the application clients container.
+    Creates the application clients container. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
-    - logger: AbstractLogger object.
+    - config: :class:`ApplicationConfig` of the application.
+    - logger: Logger of the application.
 
     Returns:
-    - ClientsContainer: ClientsContainer object.
+    - ClientsContainer: :class:`ClientsContainer` that is ready to use.
     """
     http_client = create_aiohttp_client(
         logger=logger

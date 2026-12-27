@@ -11,7 +11,7 @@ from presentation.contracts.http.routers import AbstractHttpRouter
 
 class AbstractHttpMetricsRouter(AbstractHttpRouter, ABC):
     """
-    Abstract HTTP router for metrics-related operations.
+    HTTP endpoints of the metrics. Implemented by :class:`HttpMetricsRouter`.
     """
 
     @abstractmethod
@@ -20,124 +20,148 @@ class AbstractHttpMetricsRouter(AbstractHttpRouter, ABC):
         refresh: bool = False
     ) -> Any:
         """
-        Gets host disk usage metrics.
+        Gets the disk space of the host. It is cached until the next check.
 
         Parameters:
-        - refresh: If True, bypasses cache and fetches fresh data.
+        - refresh: True to check the disk now and not use the cached value.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
         """
         ...
 
     @abstractmethod
     async def host_last_cpu(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets last host CPU metric value.
+        Gets the latest CPU load of the host.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         ...
 
     @abstractmethod
     async def host_last_ram(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets last host RAM metric value.
+        Gets the latest memory usage of the host.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         ...
 
     @abstractmethod
     async def host_all_cpu(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets list of host CPU metrics.
+        Gets the history of the CPU load of the host for the chart.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         ...
 
     @abstractmethod
     async def host_all_ram(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets list of host RAM metrics.
+        Gets the history of the memory usage of the host for the chart.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         ...
 
     @abstractmethod
     async def server_last_cpu(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets last server CPU metric value.
+        Gets the latest CPU load of a server.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         ...
 
     @abstractmethod
     async def server_last_ram(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets last server RAM metric value.
+        Gets the latest memory usage of a server.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         ...
 
     @abstractmethod
     async def server_all_cpu(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets list of server CPU metrics.
+        Gets the history of the CPU load of a server for the chart.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         ...
 
     @abstractmethod
     async def server_all_ram(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets list of server RAM metrics.
+        Gets the history of the memory usage of a server for the chart.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         ...

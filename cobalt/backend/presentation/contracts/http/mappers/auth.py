@@ -14,7 +14,7 @@ from application.dtos import (
 
 class AbstractAuthRouterMapper(ABC):
     """
-    Abstract mapper for authentication router.
+    Converts the authentication between DTOs and schemas of the API. Implemented by :class:`AuthRouterMapper`.
     """
 
     @abstractmethod
@@ -23,13 +23,13 @@ class AbstractAuthRouterMapper(ABC):
         schema: Any
     ) -> AuthLoginDto:
         """
-        Converts schema object to AuthLoginDto object.
+        Converts a schema to :class:`AuthLoginDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - AuthLoginDto: AuthLoginDto object.
+        - AuthLoginDto: :class:`AuthLoginDto` with the same data.
         """
         ...
 
@@ -39,12 +39,12 @@ class AbstractAuthRouterMapper(ABC):
         schema: Any
     ) -> AuthUpdateCredentialsDto:
         """
-        Converts schema object to AuthUpdateCredentialsDto object.
+        Converts a schema to :class:`AuthUpdateCredentialsDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - AuthUpdateCredentialsDto: AuthUpdateCredentialsDto object.
+        - AuthUpdateCredentialsDto: :class:`AuthUpdateCredentialsDto` with the same data.
         """
         ...

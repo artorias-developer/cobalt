@@ -14,75 +14,53 @@ import type {
 } from "@/types"
 
 /**
- * Interface for roles API service operations.
- * Defines contract for managing roles.
- * Implementation-agnostic - not tied to any specific HTTP client.
+ * Roles and their permissions ({@link PermissionEnum}). Implemented by {@link HttpRolesApiService}.
  */
 export interface IHttpRolesApiService {
   /**
-   * Gets a paginated list of roles.
+   * Gets one page of roles.
    *
-   * Parameters:
-   * - params: RolesPageRequest object.
-   *
-   * Returns:
-   * - Promise<RolesPageEntity>: Paginated list of roles.
+   * @param params - Page, search and sorting.
+   * @returns Roles of the page and the page count.
    */
   getPage(params: RolesPageRequest): Promise<RolesPageEntity>
 
   /**
-   * Gets an existing role.
+   * Gets a role with its permissions.
    *
-   * Parameters:
-   * - roleId: Role ID.
-   *
-   * Returns:
-   * - Promise<RoleEntity>: Role entity.
+   * @param roleId - Role ID.
+   * @returns The role.
    */
   getOne(roleId: number): Promise<RoleEntity>
 
   /**
-   * Creates a new role.
+   * Creates a role.
    *
-   * Parameters:
-   * - data: RoleCreateRequest object.
-   *
-   * Returns:
-   * - Promise<RoleEntity>: Created role entity.
+   * @param data - Name and permissions.
+   * @returns The created role.
    */
   createOne(data: RoleCreateRequest): Promise<RoleEntity>
 
   /**
-   * Updates an existing role.
+   * Changes a role. Users who have it get the new permissions at once, see {@link setupRoleUpdateWatch}.
    *
-   * Parameters:
-   * - roleId: Role ID.
-   * - data: RoleUpdateRequest object.
-   *
-   * Returns:
-   * - Promise<RoleEntity>: Updated role entity.
+   * @param roleId - Role ID.
+   * @param data - New values; a value that is left out does not change.
+   * @returns The changed role.
    */
   updateOne(roleId: number, data: RoleUpdateRequest): Promise<RoleEntity>
 
   /**
-   * Deletes an existing role.
+   * Deletes a role. The backend refuses while a user still has it.
    *
-   * Parameters:
-   * - roleId: Role ID.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param roleId - Role ID.
    */
   deleteOne(roleId: number): Promise<void>
 
   /**
-   * Deletes multiple existing roles.
+   * Deletes several roles in one request.
    *
-   * Parameters:
-   * - ids: List of role IDs.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param ids - Role IDs.
    */
   deleteMany(ids: number[]): Promise<void>
 }

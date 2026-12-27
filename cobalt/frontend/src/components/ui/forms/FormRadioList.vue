@@ -85,27 +85,15 @@ const localSearch = ref("")
 const isFocusingByMouse = ref(false)
 
 /**
- * Marks that the focus was triggered by a mouse interaction.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Remembers that the focus comes from the mouse, see {@link handleFocus}.
  */
 function handleMouseDown(): void {
   isFocusingByMouse.value = true
 }
 
 /**
- * Handles focus on the options list.
- * Selects the first option only when focused via keyboard (Tab), not mouse.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Selects the first option when the list is reached with Tab. A click selects its own option,
+ * and an earlier choice is kept.
  */
 function handleFocus(): void {
   if (isFocusingByMouse.value) {
@@ -118,13 +106,9 @@ function handleFocus(): void {
 }
 
 /**
- * Handles arrow down key - only when focus is on the options list itself.
+ * Selects the next option on arrow down. Keys pressed in the search field inside are ignored.
  *
- * Parameters:
- * - event: KeyboardEvent.
- *
- * Returns:
- * - void.
+ * @param event - Key press.
  */
 function handleKeyDown(event: KeyboardEvent): void {
   if (event.target !== event.currentTarget) return
@@ -132,13 +116,9 @@ function handleKeyDown(event: KeyboardEvent): void {
 }
 
 /**
- * Handles arrow up key - only when focus is on the options list itself.
+ * Selects the previous option on arrow up. Keys pressed in the search field inside are ignored.
  *
- * Parameters:
- * - event: KeyboardEvent.
- *
- * Returns:
- * - void.
+ * @param event - Key press.
  */
 function handleKeyUp(event: KeyboardEvent): void {
   if (event.target !== event.currentTarget) return
@@ -146,13 +126,7 @@ function handleKeyUp(event: KeyboardEvent): void {
 }
 
 /**
- * Selects the next option in the filtered list.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Selects the next visible option, after the last one the first.
  */
 function selectNext(): void {
   const currentIndex = filteredOptions.value.findIndex(o => o.value === props.modelValue)
@@ -162,13 +136,7 @@ function selectNext(): void {
 }
 
 /**
- * Selects the previous option in the filtered list.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Selects the previous visible option, before the first one the last.
  */
 function selectPrev(): void {
   const currentIndex = filteredOptions.value.findIndex(o => o.value === props.modelValue)
@@ -178,13 +146,9 @@ function selectPrev(): void {
 }
 
 /**
- * Filters options based on the local search query.
+ * Applies the search field, it looks only at the titles.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - RadioOption[]: Full options array if search is empty, otherwise filtered by title match.
+ * @returns Options that match, all of them without a search text.
  */
 const filteredOptions = computed((): RadioOption[] =>
   localSearch.value

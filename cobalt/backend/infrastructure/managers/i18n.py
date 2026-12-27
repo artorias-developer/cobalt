@@ -16,7 +16,7 @@ _translator: ContextVar[NullTranslations] = ContextVar("translator", default=Nul
 
 class I18nManager(AbstractI18nManager):
     """
-    I18n service for per-request gettext translations via ContextVar.
+    Translations with gettext. The language is kept in a ContextVar, so every request has its own.
     """
     _locales_dir: Path
     _domain: str
@@ -46,10 +46,10 @@ class I18nManager(AbstractI18nManager):
         language: LanguageEnum
     ) -> None:
         """
-        Activates translations for the current async context.
+        Chooses the language of the current request. Other requests are not affected.
 
         Parameters:
-        - language: LanguageEnum object.
+        - language: Language to use.
 
         Returns:
         - None.
@@ -63,7 +63,7 @@ class I18nManager(AbstractI18nManager):
         message: str
     ) -> str:
         """
-        Translates a message using the current context translator.
+        Translates a message to the language chosen with :meth:`activate`.
 
         Parameters:
         - message: Message to translate.
@@ -75,7 +75,7 @@ class I18nManager(AbstractI18nManager):
 
     def get_default_language(self) -> LanguageEnum:
         """
-        Returns the default language.
+        Gets the language used for users who have not chosen one.
 
         Parameters:
         - None.

@@ -22,7 +22,8 @@ from presentation.ws.fastapi.v1.routers import BaseWsRouter
 
 class WsLogsEvents(AbstractWsLogsEvents, BaseWsRouter):
     """
-    Handles WebSockets events for logs operations.
+    WebSocket events of the logs. A subscription puts the connection into a room, the data is sent to the room by the
+    services and the jobs.
     """
     router: APIRouter
     events_manager: AbstractEventsManager
@@ -43,7 +44,7 @@ class WsLogsEvents(AbstractWsLogsEvents, BaseWsRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -104,10 +105,10 @@ class WsLogsEvents(AbstractWsLogsEvents, BaseWsRouter):
         connection_id: int
     ) -> None:
         """
-        Subscribes to host live logs.
+        Starts sending the new log lines of the host to a connection. See :meth:`AbstractLogsService.subscribe_host`.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -122,14 +123,17 @@ class WsLogsEvents(AbstractWsLogsEvents, BaseWsRouter):
         dto: LogsSubscribeServerDto
     ) -> None:
         """
-        Subscribes to server live logs.
+        Starts sending the new log lines of a server to a connection. See :meth:`AbstractLogsService.subscribe_server`.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: LogsSubscribeServerDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`LogsSubscribeServerDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
         """
         await self.logs_service.subscribe_server(
             connection_id=connection_id,
@@ -141,10 +145,10 @@ class WsLogsEvents(AbstractWsLogsEvents, BaseWsRouter):
         connection_id: int
     ) -> None:
         """
-        Unsubscribes from host live logs.
+        Stops sending the new log lines of the host to a connection. See :meth:`AbstractLogsService.unsubscribe_host`.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -159,11 +163,11 @@ class WsLogsEvents(AbstractWsLogsEvents, BaseWsRouter):
         dto: LogsUnsubscribeServerDto
     ) -> None:
         """
-         Unsubscribes from server live logs.
+        Stops sending the new log lines of a server to a connection. See :meth:`AbstractLogsService.unsubscribe_server`.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: LogsUnsubscribeServerDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`LogsUnsubscribeServerDto`.
 
         Returns:
         - None.

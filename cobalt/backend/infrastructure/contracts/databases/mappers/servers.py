@@ -15,7 +15,7 @@ from domain.entities import (
 
 class AbstractServersRepositoryMapper(ABC):
     """
-    Abstract servers repository mapper.
+    Converts the servers between database models and entities. Implemented by :class:`ServersRepositoryMapper`.
     """
 
     @abstractmethod
@@ -24,13 +24,13 @@ class AbstractServersRepositoryMapper(ABC):
         model: Any
     ) -> ServerEntity:
         """
-        Converts ORM model to ServerEntity object.
+        Converts a database row to :class:`ServerEntity`.
 
         Parameters:
-        - model: ORM model.
+        - model: Row loaded from the database.
 
         Returns:
-        - ServerEntity: ServerEntity object.
+        - ServerEntity: :class:`ServerEntity` with the same data.
         """
         ...
 
@@ -40,13 +40,13 @@ class AbstractServersRepositoryMapper(ABC):
         models: List[Any]
     ) -> List[ServerEntity]:
         """
-        Converts ORM models to ServerEntity objects.
+        Converts every database row to :class:`ServerEntity`.
 
         Parameters:
-        - models: List of ORM models.
+        - models: Rows loaded from the database.
 
         Returns:
-        - List: List of ServerEntity objects.
+        - List: :class:`ServerEntity` objects.
         """
         ...
 
@@ -56,13 +56,13 @@ class AbstractServersRepositoryMapper(ABC):
         entity: ServerCreateEntity
     ) -> Any:
         """
-        Converts ServerCreateEntity object to ORM model.
+        Creates a database row from :class:`ServerCreateEntity`.
 
         Parameters:
-        - entity: ServerCreateEntity object.
+        - entity: :class:`ServerCreateEntity` with the values of the new server.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...
 
@@ -73,13 +73,13 @@ class AbstractServersRepositoryMapper(ABC):
         entity: ServerUpdateEntity
     ) -> Any:
         """
-        Updates ORM model with data from ServerUpdateEntity object.
+        Writes the changed values of :class:`ServerUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: ORM model.
-        - entity: ServerUpdateEntity object.
+        - model: Row loaded from the database.
+        - entity: :class:`ServerUpdateEntity` with the changed values.
 
         Returns:
-        - Any: ORM model.
+        - Any: Row that is not saved yet.
         """
         ...

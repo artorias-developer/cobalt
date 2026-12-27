@@ -35,17 +35,26 @@ export const TEST_USER = {
   password: process.env.COBALT_PASSWORD ?? "admin",
 }
 
+/**
+ * Role created for a test.
+ */
 export interface RoleData {
   id: number
   name: string
 }
 
+/**
+ * User created for a test, with the password to sign in, see {@link newSignedInPage}.
+ */
 export interface UserData {
   id: number
   login: string
   password: string
 }
 
+/**
+ * Installed game server. `gameName` is a part of the address of its page.
+ */
 export interface ServerData {
   id: number
   name: string
@@ -57,11 +66,8 @@ type EntityKind = "roles" | "users" | "servers"
 /**
  * Generates a unique entity name so parallel tests never collide.
  *
- * Parameters:
- * - kind: Short entity kind used in the name (e.g. "role", "user").
- *
- * Returns:
- * - string: name in the "e2e_test_<kind>_<random>" format (at most 22 characters).
+ * @param kind - Short entity kind used in the name (e.g. "role", "user").
+ * @returns name in the "e2e_test_<kind>_<random>" format (at most 22 characters).
  */
 export function uniqueName(kind: string): string {
   return `e2e_test_${kind}_${randomBytes(4).toString("hex")}`
@@ -70,12 +76,9 @@ export function uniqueName(kind: string): string {
 /**
  * Asserts that an API response is successful and returns its JSON body.
  *
- * Parameters:
- * - response: Playwright API response.
- * - action: Human readable action name for the error message.
- *
- * Returns:
- * - Promise<any>: parsed JSON body, or null for empty responses.
+ * @param response - Playwright API response.
+ * @param action - Human readable action name for the error message.
+ * @returns parsed JSON body, or null for empty responses.
  */
 async function ensureOk(response: APIResponse, action: string): Promise<any> {
   if (!response.ok()) {
@@ -97,14 +100,11 @@ export class Api {
   constructor(private readonly request: APIRequestContext) {}
 
   /**
-   * Creates a role.
+   * Creates a role. It is deleted after the test by {@link Api.cleanup}.
    *
-   * Parameters:
-   * - name: Role name (unique name by default).
-   * - permissions: Role permissions.
-   *
-   * Returns:
-   * - Promise<RoleData>.
+   * @param name - Role name, unique by default.
+   * @param permissions - Names of the permissions, none by default.
+   * @returns The created role.
    */
   async createRole(name = uniqueName("role"), permissions: string[] = []): Promise<RoleData> {
     const body = await ensureOk(
@@ -116,15 +116,12 @@ export class Api {
   }
 
   /**
-   * Creates a user. A new empty role is created when no role id is given.
+   * Creates a user. Without a role it gets a new one that has no permissions. Both are deleted after the test.
    *
-   * Parameters:
-   * - login: User login (unique login by default).
-   * - roleId: Role id to assign.
-   * - password: User password.
-   *
-   * Returns:
-   * - Promise<UserData>.
+   * @param login - Login, unique by default.
+   * @param roleId - Role to give to the user.
+   * @param password - Password to sign in with.
+   * @returns The created user with the password.
    */
   async createUser(
     login = uniqueName("user"),
@@ -141,13 +138,37 @@ export class Api {
   }
 
   /**
-   * Creates a test server and waits until it is installed and running.
+   * Replaces the permissions of a role. Signed in users of the role get them at once.
    *
-   * Parameters:
-   * - name: Server name (unique name by default).
+   * @param roleId - Role ID.
+   * @param permissions - Names of all permissions the role has afterwards.
+   */
+  async updateRolePermissions(roleId: number, permissions: string[]): Promise<void> {
+    await ensureOk(
+      await this.request.patch(`${API}/roles/${roleId}`, { data: { permissions } }),
+      "Role update",
+    )
+  }
+
+  /**
+   * Gives another role to a user.
    *
-   * Returns:
-   * - Promise<ServerData>.
+   * @param userId - User ID.
+   * @param roleId - ID of the new role.
+   */
+  async updateUserRole(userId: number, roleId: number): Promise<void> {
+    await ensureOk(
+      await this.request.patch(`${API}/users/${userId}`, { data: { role_id: roleId } }),
+      "User update",
+    )
+  }
+
+  /**
+   * Installs a small test server and waits until it runs. The time limit of the current test grows by the time
+   * the installation may take.
+   *
+   * @param name - Server name, unique by default.
+   * @returns The running server.
    */
   async createServer(name = uniqueName("server")): Promise<ServerData> {
     const testInfo = currentTestInfo()
@@ -178,12 +199,8 @@ export class Api {
   /**
    * Waits until the server running status equals the expected value.
    *
-   * Parameters:
-   * - serverId: Server id.
-   * - running: Expected running status.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server id.
+   * @param running - Expected running status.
    */
   async waitForRunning(serverId: number, running: boolean): Promise<void> {
     await expect.poll(
@@ -195,11 +212,7 @@ export class Api {
   /**
    * Stops a server (if it is running) and waits until it is no longer running.
    *
-   * Parameters:
-   * - serverId: Server id.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server id.
    */
   async stopServer(serverId: number): Promise<void> {
     if (!(await this.isRunning(serverId))) return
@@ -211,11 +224,7 @@ export class Api {
   /**
    * Starts a server (if it is stopped) and waits until it is running.
    *
-   * Parameters:
-   * - serverId: Server id.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server id.
    */
   async startServer(serverId: number): Promise<void> {
     if (await this.isRunning(serverId)) return
@@ -225,13 +234,10 @@ export class Api {
   }
 
   /**
-   * Returns the current server running status.
+   * Asks for the container status of a server.
    *
-   * Parameters:
-   * - serverId: Server id.
-   *
-   * Returns:
-   * - Promise<boolean>.
+   * @param serverId - Server ID.
+   * @returns `true` if it is running.
    */
   private async isRunning(serverId: number): Promise<boolean> {
     return (await ensureOk(await this.request.get(`${API}/servers/${serverId}/status`), "Server status")).running
@@ -240,13 +246,9 @@ export class Api {
   /**
    * Creates a file or directory on a server.
    *
-   * Parameters:
-   * - serverId: Server id.
-   * - path: Absolute path of the entry (e.g. "/dir/file.txt").
-   * - type: "file" | "directory".
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server id.
+   * @param path - Absolute path of the entry (e.g. "/dir/file.txt").
+   * @param type - "file" | "directory".
    */
   async createFile(serverId: number, path: string, type: "file" | "directory" = "file"): Promise<void> {
     await ensureOk(
@@ -258,14 +260,10 @@ export class Api {
   /**
    * Uploads a file to a server directory.
    *
-   * Parameters:
-   * - serverId: Server id.
-   * - directory: Destination directory path.
-   * - name: File name.
-   * - buffer: File content.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server id.
+   * @param directory - Destination directory path.
+   * @param name - File name.
+   * @param buffer - File content.
    */
   async uploadFile(serverId: number, directory: string, name: string, buffer: Buffer): Promise<void> {
     await ensureOk(
@@ -280,12 +278,8 @@ export class Api {
   /**
    * Registers an entity created through the UI so it is removed after the test.
    *
-   * Parameters:
-   * - kind: Entity kind.
-   * - name: Role name, user login or server name.
-   *
-   * Returns:
-   * - void.
+   * @param kind - Entity kind.
+   * @param name - Role name, user login or server name.
    */
   track(kind: EntityKind, name: string): void {
     this.tracked[kind].push(name)
@@ -294,12 +288,6 @@ export class Api {
   /**
    * Removes every entity created or tracked during the test.
    * Users go first, because roles that are still assigned cannot be deleted.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>.
    */
   async cleanup(): Promise<void> {
     for (const kind of ["users", "servers", "roles"] as const) {
@@ -323,11 +311,7 @@ export class Api {
    * Deletes a server. A server that is still being installed cannot be
    * deleted, so its installation is canceled and the delete is retried.
    *
-   * Parameters:
-   * - serverId: Server id.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server id.
    */
   private async deleteServer(serverId: number): Promise<void> {
     const deadline = Date.now() + 60_000
@@ -344,12 +328,6 @@ export class Api {
   /**
    * Removes every test entity ("e2e_test_" prefix) left on the instance,
    * including servers shared by workers.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>.
    */
   async cleanupAll(): Promise<void> {
     for (const kind of ["users", "servers", "roles"] as const) {
@@ -379,14 +357,11 @@ export class Api {
   }
 
   /**
-   * Finds entity ids by exact name or login.
+   * Finds entities by their exact name. The search of the API also returns longer names, they are dropped.
    *
-   * Parameters:
-   * - kind: Entity kind.
-   * - name: Role name, user login or server name.
-   *
-   * Returns:
-   * - Promise<number[]>.
+   * @param kind - Kind of the entity.
+   * @param name - Role name, login or server name.
+   * @returns IDs, empty if there are none.
    */
   private async findIds(kind: EntityKind, name: string): Promise<number[]> {
     const response = await this.request.get(`${API}/${kind}/`, { params: { search: name, limit: 100 } })
@@ -403,13 +378,10 @@ export class Api {
  * Opens a new page in a fresh browser context signed in as the given user.
  * The session is independent of the shared storage state.
  *
- * Parameters:
- * - browser: Playwright browser instance.
- * - login: User login.
- * - password: User password.
- *
- * Returns:
- * - Promise<Page>: signed in page; its context is closed by the caller.
+ * @param browser - Playwright browser instance.
+ * @param login - User login.
+ * @param password - User password.
+ * @returns signed in page; its context is closed by the caller.
  */
 export async function newSignedInPage(browser: Browser, login: string, password: string): Promise<Page> {
   const context = await browser.newContext({
@@ -430,11 +402,7 @@ export async function newSignedInPage(browser: Browser, login: string, password:
  * Returns the info of the running test, or null outside of a test
  * (e.g. during worker fixture setup).
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - TestInfo | null.
+ * @returns TestInfo | null.
  */
 function currentTestInfo(): TestInfo | null {
   try {
@@ -447,11 +415,8 @@ function currentTestInfo(): TestInfo | null {
 /**
  * Generates a unique file or directory name for a test on a shared server.
  *
- * Parameters:
- * - name: Base name, optionally with an extension (e.g. "file.txt").
- *
- * Returns:
- * - string: name in the "e2e_test_<name>_<random>[.ext]" format.
+ * @param name - Base name, optionally with an extension (e.g. "file.txt").
+ * @returns name in the "e2e_test_<name>_<random>[.ext]" format.
  */
 export function uniqueFileName(name: string): string {
   const dot = name.lastIndexOf(".")

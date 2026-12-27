@@ -8,7 +8,7 @@
 import type { RoleEntity, SettingsEntity } from "@/types"
 
 /**
- * Represents a user object.
+ * User in the list of users, without the personal settings.
  */
 export interface UserEntity {
   id: number
@@ -19,7 +19,7 @@ export interface UserEntity {
 }
 
 /**
- * Represents the currently authenticated user object.
+ * Signed-in user with the settings, kept in {@link useUserStore}.
  */
 export interface UserMeEntity {
   id: number
@@ -31,7 +31,7 @@ export interface UserMeEntity {
 }
 
 /**
- * Represents a paginated users page object.
+ * One page of {@link UserEntity} with the total count.
  */
 export interface UsersPageEntity {
   users: UserEntity[]

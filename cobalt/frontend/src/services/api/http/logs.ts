@@ -9,8 +9,7 @@ import type { IHttpClient, IHttpLogsApiService } from "@/contracts"
 import type { LogEntity } from "@/types"
 
 /**
- * API service for logs endpoints.
- * Covers host and per-server logs.
+ * Requests of `/api/v1/logs`, see {@link IHttpLogsApiService}.
  */
 export class HttpLogsApiService implements IHttpLogsApiService {
   private readonly prefix = "/api/v1/logs"
@@ -20,28 +19,12 @@ export class HttpLogsApiService implements IHttpLogsApiService {
     this.client = client
   }
 
-  /**
-   * Gets all host log values.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<LogEntity[]>: List of host logs.
-   */
+  /** {@inheritDoc IHttpLogsApiService.getHostAll} */
   async getHostAll(): Promise<LogEntity[]> {
     return this.client.get<LogEntity[]>(`${this.prefix}/host`)
   }
 
-  /**
-   * Gets all log values for a specific server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<LogEntity[]>: List of server logs.
-   */
+  /** {@inheritDoc IHttpLogsApiService.getServerAll} */
   async getServerAll(serverId: number): Promise<LogEntity[]> {
     return this.client.get<LogEntity[]>(`${this.prefix}/servers/${serverId}`)
   }

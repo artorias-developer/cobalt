@@ -7,6 +7,9 @@ from pydantic import BaseModel, Field, ConfigDict
 
 
 class LogSchema(BaseModel):
+    """
+    One log line in a response.
+    """
     message: str = Field(
         ...,
         title="Message",

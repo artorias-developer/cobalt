@@ -8,7 +8,7 @@
 import type { LoaderEntity } from "@/types"
 
 /**
- * Represents a game object.
+ * Game that can be installed. `name` is the module name, the text for the user is in {@link GameModule}.
  */
 export interface GameEntity {
   id: number
@@ -19,7 +19,7 @@ export interface GameEntity {
 }
 
 /**
- * Represents a paginated games page object.
+ * One page of {@link GameEntity} with the total count.
  */
 export interface GamesPageEntity {
   games: GameEntity[]

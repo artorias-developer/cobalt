@@ -20,7 +20,7 @@ from application.dtos import (
 
 class AbstractLoadersServiceMapper(ABC):
     """
-    Abstract mapper for loaders service.
+    Converts the loaders between entities and DTOs. Implemented by :class:`LoadersServiceMapper`.
     """
 
     @abstractmethod
@@ -29,13 +29,13 @@ class AbstractLoadersServiceMapper(ABC):
         entity: LoaderEntity
     ) -> LoaderDto:
         """
-        Converts LoaderEntity object to LoaderDto object.
+        Converts :class:`LoaderEntity` to :class:`LoaderDto`.
 
         Parameters:
-        - entity: LoaderEntity object.
+        - entity: :class:`LoaderEntity`.
 
         Returns:
-        - LoaderDto: LoaderDto object.
+        - LoaderDto: :class:`LoaderDto` with the same data.
         """
         ...
 
@@ -45,13 +45,13 @@ class AbstractLoadersServiceMapper(ABC):
         entities: List[LoaderEntity]
     ) -> List[LoaderDto]:
         """
-        Converts LoaderEntity objects to LoaderDto objects.
+        Converts every :class:`LoaderEntity` to :class:`LoaderDto`.
 
         Parameters:
-        - entities: List of LoaderEntity objects.
+        - entities: :class:`LoaderEntity` objects.
 
         Returns:
-        - List: List of LoaderDto objects.
+        - List: :class:`LoaderDto` objects.
         """
         ...
 
@@ -61,13 +61,16 @@ class AbstractLoadersServiceMapper(ABC):
         dto: LoaderCreateDto
     ) -> LoaderCreateEntity:
         """
-        Converts LoaderCreateDto object to LoaderCreateEntity object.
+        Converts :class:`LoaderCreateDto` to :class:`LoaderCreateEntity`.
 
         Parameters:
-        - dto: LoaderCreateDto object.
+        - dto: :class:`LoaderCreateDto` with the values of the new loader.
 
         Returns:
-        - LoaderCreateEntity: LoaderCreateEntity object.
+        - LoaderCreateEntity: :class:`LoaderCreateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...
 
@@ -77,12 +80,15 @@ class AbstractLoadersServiceMapper(ABC):
         dto: LoaderUpdateDto
     ) -> LoaderUpdateEntity:
         """
-        Converts LoaderUpdateDto object to LoaderUpdateEntity object.
+        Converts :class:`LoaderUpdateDto` to :class:`LoaderUpdateEntity`.
 
         Parameters:
-        - dto: LoaderUpdateDto object.
+        - dto: :class:`LoaderUpdateDto` with the changed values.
 
         Returns:
-        - LoaderUpdateEntity: LoaderUpdateEntity object.
+        - LoaderUpdateEntity: :class:`LoaderUpdateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...

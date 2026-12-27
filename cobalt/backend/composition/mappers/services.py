@@ -30,13 +30,14 @@ from composition.dataclasses import ServicesMappersContainer
 
 def create_attributes_service_mapper() -> AbstractAttributesServiceMapper:
     """
-    Creates the attributes service mapper.
+    Creates the attributes service mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractAttributesServiceMapper: AbstractAttributesServiceMapper object.
+    - AbstractAttributesServiceMapper: :class:`AttributesServiceMapper` that is ready to use.
     """
     return AttributesServiceMapper()
 
@@ -44,13 +45,14 @@ def create_games_service_mapper(
     loaders_mapper: AbstractLoadersServiceMapper
 ) -> AbstractGamesServiceMapper:
     """
-    Creates the games service mapper.
+    Creates the games service mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - loaders_mapper: AbstractLoadersServiceMapper object.
+    - loaders_mapper: :class:`AbstractLoadersServiceMapper` for the conversions.
 
     Returns:
-    - AbstractGamesServiceMapper: AbstractGamesServiceMapper object.
+    - AbstractGamesServiceMapper: :class:`GamesServiceMapper` that is ready to use.
     """
     return GamesServiceMapper(
         loaders_mapper=loaders_mapper
@@ -58,49 +60,53 @@ def create_games_service_mapper(
 
 def create_loaders_service_mapper() -> AbstractLoadersServiceMapper:
     """
-    Creates the loaders service mapper.
+    Creates the loaders service mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractLoadersServiceMapper: AbstractLoadersServiceMapper object.
+    - AbstractLoadersServiceMapper: :class:`LoadersServiceMapper` that is ready to use.
     """
     return LoadersServiceMapper()
 
 def create_logs_service_mapper() -> AbstractLogsServiceMapper:
     """
-    Creates the logs service mapper.
+    Creates the logs service mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractLogsServiceMapper: AbstractLogsServiceMapper object.
+    - AbstractLogsServiceMapper: :class:`LogsServiceMapper` that is ready to use.
     """
     return LogsServiceMapper()
 
 def create_metrics_service_mapper() -> AbstractMetricsServiceMapper:
     """
-    Creates the metrics service mapper.
+    Creates the metrics service mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractMetricsServiceMapper: AbstractMetricsServiceMapper object.
+    - AbstractMetricsServiceMapper: :class:`MetricsServiceMapper` that is ready to use.
     """
     return MetricsServiceMapper()
 
 def create_roles_service_mapper() -> AbstractRolesServiceMapper:
     """
-    Creates the roles service mapper.
+    Creates the roles service mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractRolesServiceMapper: AbstractRolesServiceMapper object.
+    - AbstractRolesServiceMapper: :class:`RolesServiceMapper` that is ready to use.
     """
     return RolesServiceMapper()
 
@@ -110,15 +116,16 @@ def create_servers_service_mapper(
     loaders_mapper: AbstractLoadersServiceMapper
 ) -> AbstractServersServiceMapper:
     """
-    Creates the servers service mapper.
+    Creates the servers service mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - attributes_mapper: AbstractAttributesServiceMapper object.
-    - games_mapper: AbstractGamesServiceMapper object.
-    - loaders_mapper: AbstractLoadersServiceMapper object.
+    - attributes_mapper: :class:`AbstractAttributesServiceMapper` for the conversions.
+    - games_mapper: :class:`AbstractGamesServiceMapper` for the conversions.
+    - loaders_mapper: :class:`AbstractLoadersServiceMapper` for the conversions.
 
     Returns:
-    - AbstractServersServiceMapper: AbstractServersServiceMapper object.
+    - AbstractServersServiceMapper: :class:`ServersServiceMapper` that is ready to use.
     """
     return ServersServiceMapper(
         attributes_mapper=attributes_mapper,
@@ -128,13 +135,14 @@ def create_servers_service_mapper(
 
 def create_settings_service_mapper() -> AbstractSettingsServiceMapper:
     """
-    Creates the settings service mapper.
+    Creates the settings service mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractSettingsServiceMapper: AbstractSettingsServiceMapper object.
+    - AbstractSettingsServiceMapper: :class:`SettingsServiceMapper` that is ready to use.
     """
     return SettingsServiceMapper()
 
@@ -143,14 +151,15 @@ def create_users_service_mapper(
     settings_mapper: AbstractSettingsServiceMapper
 ) -> AbstractUsersServiceMapper:
     """
-    Creates the users service mapper.
+    Creates the users service mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - roles_mapper: AbstractRolesServiceMapper object.
-    - settings_mapper: AbstractSettingsServiceMapper object.
+    - roles_mapper: :class:`AbstractRolesServiceMapper` for the conversions.
+    - settings_mapper: :class:`AbstractSettingsServiceMapper` for the conversions.
 
     Returns:
-    - AbstractUsersServiceMapper: AbstractUsersServiceMapper object.
+    - AbstractUsersServiceMapper: :class:`UsersServiceMapper` that is ready to use.
     """
     return UsersServiceMapper(
         roles_mapper=roles_mapper,
@@ -159,13 +168,13 @@ def create_users_service_mapper(
 
 def create_services_mappers() -> ServicesMappersContainer:
     """
-    Creates the services mappers.
+    Creates the services mappers. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - ServicesMappersContainer: ServicesMappersContainer object.
+    - ServicesMappersContainer: :class:`ServicesMappersContainer` that is ready to use.
     """
     loaders_service_mapper = create_loaders_service_mapper()
 

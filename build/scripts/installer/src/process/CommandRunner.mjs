@@ -1,7 +1,7 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
@@ -13,19 +13,18 @@ import { OutputLineSplitter } from "./OutputLineSplitter.mjs";
 import { TerminalStyle } from "../ui/TerminalStyle.mjs";
 
 /**
- * Runs external commands, logs their output and reports lines to a handler.
+ * Runs external commands, writes their output to the log and reports the lines to a handler. The installer starts every
+ * command through it, so an interrupt can stop all of them with {@link CommandRunner.terminateAll}.
  */
 export class CommandRunner {
   static MAXIMUM_TAIL_LENGTH = 30;
+  static HIDDEN_OUTPUT_NOTICE = "[output hidden: it may contain secrets]";
 
   /**
    * Creates a runner that writes all output to a log stream.
    *
-   * Parameters:
-   * - logStream (WriteStream): Destination for the full command output.
-   *
-   * Returns:
-   * - CommandRunner: A new runner instance.
+   * @param {WriteStream} logStream - Destination for the full command output.
+   * @returns {CommandRunner} A new runner instance.
    */
   constructor(logStream) {
     this.logStream = logStream;
@@ -35,21 +34,26 @@ export class CommandRunner {
   }
 
   /**
-   * Runs a command and resolves when it exits successfully.
-   *
-   * Parameters:
-   * - command (string): Executable to run.
-   * - commandArguments (string[]): Arguments passed to the executable.
-   * - options (object): elevated (boolean), standardInput (string), environment (object), captureOutput (boolean), onLine (function).
-   *
-   * Returns:
-   * - Promise<string>: Captured standard output when captureOutput is set, otherwise an empty string.
+   * Runs a command and resolves when it exits successfully, otherwise it rejects with {@link CommandError}.
+   * @param {string} command - Executable to run.
+   * @param {string[]} commandArguments - Arguments passed to the executable.
+   * @param {object} options - elevated (boolean), standardInput (string), environment (object), captureOutput (boolean),
+   *   hideOutput (boolean, keeps the output out of the log, the error tail and onLine), onLine (function).
+   * @returns {Promise<string>} Captured standard output when captureOutput is set, otherwise an empty string.
    */
   run(command, commandArguments = [], options = {}) {
-    const { elevated = false, standardInput, environment, captureOutput = false, onLine } = options;
+    const {
+      elevated = false,
+      standardInput,
+      environment,
+      captureOutput = false,
+      hideOutput = false,
+      onLine,
+    } = options;
     const invocation = this.#buildInvocation(command, commandArguments, elevated);
 
     this.logStream.write(`\n$ ${[invocation.file, ...invocation.argumentList].join(" ")}\n`);
+    if (hideOutput) this.logStream.write(`${CommandRunner.HIDDEN_OUTPUT_NOTICE}\n`);
 
     return new Promise((resolve, reject) => {
       const lineSplitter = new OutputLineSplitter();
@@ -63,6 +67,8 @@ export class CommandRunner {
       this.activeProcesses.add(childProcess);
 
       const handleChunk = (chunk) => {
+        if (hideOutput) return;
+
         this.logStream.write(chunk);
         lineSplitter.push(chunk).forEach((line) => this.#handleLine(line, onLine));
       };
@@ -104,11 +110,7 @@ export class CommandRunner {
   /**
    * Terminates every command that is still running.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @returns {void} Nothing.
    */
   terminateAll() {
     for (const childProcess of this.activeProcesses) childProcess.kill("SIGTERM");
@@ -117,13 +119,10 @@ export class CommandRunner {
   /**
    * Builds the real executable and arguments, adding non-interactive sudo when needed.
    *
-   * Parameters:
-   * - command (string): Requested executable.
-   * - commandArguments (string[]): Requested arguments.
-   * - elevated (boolean): Whether the command needs administrator rights.
-   *
-   * Returns:
-   * - object: An object with file (string) and argumentList (string[]).
+   * @param {string} command - Requested executable.
+   * @param {string[]} commandArguments - Requested arguments.
+   * @param {boolean} elevated - Whether the command needs administrator rights.
+   * @returns {object} An object with file (string) and argumentList (string[]).
    */
   #buildInvocation(command, commandArguments, elevated) {
     if (elevated && !this.isRoot) {
@@ -135,12 +134,9 @@ export class CommandRunner {
   /**
    * Cleans a raw output line, stores it in the tail and forwards it to the handler.
    *
-   * Parameters:
-   * - rawLine (string): Raw output line.
-   * - onLine (function|undefined): Optional handler receiving the cleaned line.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @param {string} rawLine - Raw output line.
+   * @param {function|undefined} onLine - Optional handler receiving the cleaned line.
+   * @returns {void} Nothing.
    */
   #handleLine(rawLine, onLine) {
     const line = TerminalStyle.stripAnsi(rawLine).trim();

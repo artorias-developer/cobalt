@@ -42,7 +42,7 @@ from infrastructure.databases.shared import (
 
 class ServersRepository(AbstractServersRepository, BaseRepository):
     """
-    Repository for working with the 'servers' table.
+    Repository of the 'servers' table, see :class:`AbstractServersRepository`.
     """
     servers_mapper: AbstractServersRepositoryMapper
     logger: AbstractLogger
@@ -64,14 +64,20 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
         operation: RepositoryOperationsEnum
     ) -> None:
         """
-        Handles IntegrityError exceptions for server operations.
+        Turns an integrity error of Postgres into an error for the user. An unknown one is logged and hidden from the
+        user.
 
         Parameters:
-        - e: The IntegrityError exception.
-        - operation: The operation that caused the error.
+        - e: Error of the database.
+        - operation: Operation that failed.
 
         Returns:
         - None.
+
+        Raises:
+        - ConflictError: If the name is taken by another server.
+        - NotFoundError: If the game or the loader does not exist.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         sqlstate = getattr(e.orig, "sqlstate", None)
         details = self.parse_asyncpg_detail_to_dict(e)
@@ -105,14 +111,14 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> ServersPageEntity:
         """
-        Gets a paginated list of servers.
+        Gets one page of servers.
 
         Parameters:
-        - entity: ServersGetPageEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`ServersGetPageEntity` with the page, search and sorting.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - ServersPageEntity: ServersPageEntity object.
+        - ServersPageEntity: :class:`ServersPageEntity` with the rows and the total count.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -127,13 +133,13 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
                 search = entity.search.value
 
                 stmt = stmt.filter(
-                    ServerModel.name.ilike(f"%{search}%") |
-                    ServerModel.version.ilike(f"%{search}%") |
+                    ServerModel.name.icontains(search, autoescape=True) |
+                    ServerModel.version.icontains(search, autoescape=True) |
                     ServerModel.game.has(
-                        GameModel.name.ilike(f"%{search}%")
+                        GameModel.name.icontains(search, autoescape=True)
                     ) |
                     ServerModel.loader.has(
-                        LoaderModel.name.ilike(f"%{search}%")
+                        LoaderModel.name.icontains(search, autoescape=True)
                     )
                 )
 
@@ -151,7 +157,7 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
             records, total, page, pages = await self.paginate(
                 session=session,
                 stmt=stmt,
-                page=entity.page,
+                page=entity.page.value,
                 limit=entity.limit.value
             )
 
@@ -174,14 +180,14 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[ServerEntity]:
         """
-        Gets an existing server by ID.
+        Gets a server by the ID.
 
         Parameters:
-        - server_id: Server ID.
-        - session: AsyncSession object.
+        - server_id: ID of the server.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - ServerEntity: ServerEntity object.
+        - ServerEntity: :class:`ServerEntity` that was found, or None if it does not exist.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -213,11 +219,11 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
         Gets multiple existing servers by IDs.
 
         Parameters:
-        - server_ids: Batch of server IDs.
-        - session: AsyncSession object.
+        - server_ids: IDs of the servers.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of ServerEntity objects.
+        - List: :class:`ServerEntity` objects.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -243,14 +249,19 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> ServerEntity:
         """
-        Creates a new server.
+        Creates a server.
 
         Parameters:
-        - entity: ServerCreateEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`ServerCreateEntity` with the values of the new server.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - ServerEntity: ServerEntity object.
+        - ServerEntity: :class:`ServerEntity` that was created.
+
+        Raises:
+        - ConflictError: If the name is taken by another server.
+        - NotFoundError: If the game or the loader does not exist.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -298,14 +309,18 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[ServerEntity]:
         """
-        Updates an existing server.
+        Changes a server.
 
         Parameters:
-        - entity: ServerUpdateEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`ServerUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - ServerEntity: ServerEntity object.
+        - ServerEntity: :class:`ServerEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If the name is taken by another server.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -350,11 +365,45 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
                 model=record
             )
 
+    async def get_many_by_state(
+        self,
+        state: ServerStateEnum,
+        session: Optional[AsyncSession] = None
+    ) -> List[ServerEntity]:
+        """
+        Gets every existing server in the state.
+
+        Parameters:
+        - state: Server state.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
+
+        Returns:
+        - List: :class:`ServerEntity` objects.
+        """
+        async with self._get_session(session) as session:
+            stmt = select(
+                ServerModel
+            ).options(
+                joinedload(ServerModel.game),
+                joinedload(ServerModel.loader),
+                selectinload(ServerModel.attributes)
+            ).where(
+                ServerModel.state == state
+            )
+
+            result = await session.execute(stmt)
+            records = cast(List[ServerModel], result.scalars().all())
+
+            return self.servers_mapper.models_to_entities(
+                models=records
+            )
+
     async def update_many_states(
         self,
         from_states: List[ServerStateEnum],
         to_state: ServerStateEnum,
         updated_before: Optional[datetime] = None,
+        server_ids: Optional[Batch[int]] = None,
         session: Optional[AsyncSession] = None
     ) -> List[int]:
         """
@@ -366,7 +415,8 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
         - from_states: States of the servers to update.
         - to_state: New state.
         - updated_before: Only servers last updated before this moment (all when None).
-        - session: AsyncSession object.
+        - server_ids: Only these servers (all when None).
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
         - List: IDs of the updated servers.
@@ -390,13 +440,18 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
                     ServerModel.updated_at < updated_before
                 )
 
+            if server_ids is not None:
+                stmt = stmt.where(
+                    ServerModel.id.in_(server_ids.value)
+                )
+
             result = await session.execute(stmt)
-            server_ids = list(result.scalars().all())
+            updated_ids = list(result.scalars().all())
 
             if not session_provided:
                 await session.commit()
 
-            return server_ids
+            return updated_ids
 
     async def delete_one(
         self,
@@ -404,14 +459,14 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[ServerEntity]:
         """
-        Deletes an existing server.
+        Deletes a server.
 
         Parameters:
-        - server_id: Server ID.
-        - session: AsyncSession object.
+        - server_id: ID of the server.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - ServerEntity: ServerEntity object.
+        - ServerEntity: :class:`ServerEntity` that was deleted, or None if it does not exist.
         """
         session_provided = session is not None
 
@@ -448,51 +503,3 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
                 await session.commit()
 
             return entity
-
-    async def delete_many(
-        self,
-        server_ids: Batch[int],
-        session: Optional[AsyncSession] = None
-    ) -> List[ServerEntity]:
-        """
-        Deletes multiple existing servers.
-
-        Parameters:
-        - server_ids: Batch of server IDs.
-        - session: AsyncSession object.
-
-        Returns:
-        - List: List of ServerEntity objects.
-        """
-        session_provided = session is not None
-
-        async with self._get_session(session) as session:
-            stmt = select(
-                ServerModel
-            ).options(
-                joinedload(ServerModel.game),
-                joinedload(ServerModel.loader),
-                selectinload(ServerModel.attributes)
-            ).where(
-                ServerModel.id.in_(server_ids.value)
-            )
-
-            result = await session.execute(stmt)
-            records = cast(List[ServerModel], result.scalars().all())
-
-            entities = self.servers_mapper.models_to_entities(
-                models=records
-            )
-
-            stmt = delete(
-                ServerModel
-            ).where(
-                ServerModel.id.in_(server_ids.value)
-            )
-
-            await session.execute(stmt)
-
-            if not session_provided:
-                await session.commit()
-
-            return entities

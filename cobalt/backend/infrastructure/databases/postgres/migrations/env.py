@@ -49,16 +49,19 @@ target_metadata = BaseModel.metadata
 
 
 def run_migrations_offline() -> None:
-    """Run migrations in 'offline' mode.
+    """
+    Run migrations in 'offline' mode.
 
-    This configures the context with just a URL
-    and not an Engine, though an Engine is acceptable
-    here as well.  By skipping the Engine creation
-    we don't even need a DBAPI to be available.
+    This configures the context with just a URL and not an Engine, though an Engine is acceptable here as well.  By
+    skipping the Engine creation we don't even need a DBAPI to be available.
 
-    Calls to context.execute() here emit the given string to the
-    script output.
+    Calls to context.execute() here emit the given string to the script output.
 
+    Parameters:
+    - None.
+
+    Returns:
+    - None.
     """
     url = config.get_main_option("sqlalchemy.url")
     context.configure(
@@ -73,6 +76,15 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
+    """
+    Runs the migrations on an open connection.
+
+    Parameters:
+    - connection: Open database connection.
+
+    Returns:
+    - None.
+    """
     context.configure(connection=connection, target_metadata=target_metadata)
 
     with context.begin_transaction():
@@ -80,9 +92,14 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_async_migrations() -> None:
-    """In this scenario we need to create an Engine
-    and associate a connection with the context.
+    """
+    In this scenario we need to create an Engine and associate a connection with the context.
 
+    Parameters:
+    - None.
+
+    Returns:
+    - None.
     """
 
     connectable = async_engine_from_config(
@@ -98,7 +115,15 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
-    """Run migrations in 'online' mode."""
+    """
+    Run migrations in 'online' mode.
+
+    Parameters:
+    - None.
+
+    Returns:
+    - None.
+    """
 
     asyncio.run(run_async_migrations())
 

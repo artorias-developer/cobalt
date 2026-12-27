@@ -10,30 +10,8 @@ from typing import AsyncIterable, Optional, Any, List
 
 class AbstractArchivesManager(ABC):
     """
-    Abstract archives manager.
+    Packing and extracting of archives. Implemented by :class:`ArchivesManager`.
     """
-
-    @abstractmethod
-    async def create_zip(
-        self,
-        paths: List[Path],
-        destination: Path,
-        chunk_size: Optional[int] = None,
-        compression: Optional[Any] = None
-    ) -> Path:
-        """
-        Creates an archive from the given paths and writes it to destination.
-
-        Parameters:
-        - paths: List of resolved absolute paths to archive.
-        - destination: Path where the archive file will be written.
-        - chunk_size: File read chunk size in bytes.
-        - compression: Compression method.
-
-        Returns:
-        - Path: Path to the written archive file.
-        """
-        ...
 
     @abstractmethod
     async def stream_zip(
@@ -43,7 +21,7 @@ class AbstractArchivesManager(ABC):
         compression: Optional[Any] = None
     ) -> AsyncIterable[bytes]:
         """
-        Creates an archive from the given paths and streams it as byte chunks.
+        Packs files and directories into an archive and yields it while it is being created.
 
         Parameters:
         - paths: List of resolved absolute paths to archive.
@@ -62,7 +40,7 @@ class AbstractArchivesManager(ABC):
         destination: Path
     ) -> None:
         """
-        Extracts an archive to the destination path.
+        Extracts an archive.
 
         Parameters:
         - source: Absolute path to the archive file.
@@ -70,5 +48,11 @@ class AbstractArchivesManager(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - ConflictError: If the archive is damaged or is not a ZIP file, if the archive has too many entries, if the
+          path already exists, or if the content is too large.
+        - PermissionsError: If an entry of the archive points outside the destination, or if an entry of the archive has
+          a name that is not allowed.
         """
         ...

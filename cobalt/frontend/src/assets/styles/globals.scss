@@ -1,3 +1,10 @@
+/*!
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
 @use "@/assets/styles/variables/themes" as *;
 @use "@/assets/styles/variables/spacing" as *;
 @use "@/assets/styles/variables/fonts" as *;
@@ -18,7 +25,7 @@ body {
     $image: "@/assets/images/background.jpg"
   );
 
-  [data-theme="light"] & {
+  [data-theme="cobalt_light"] & {
     @include background-image(
       $opacity: 0.90,
       $image: "@/assets/images/background.jpg"

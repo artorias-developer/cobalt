@@ -20,8 +20,8 @@ class RedisClient(AbstractCacheClient):
     """
     Redis client.
 
-    Resource caching runs as Lua scripts, so every step is atomic and takes one round trip; nothing scans the
-    keyspace. Versions are random tokens, so a version that disappears (cache cleared, Redis restarted) is never
+    Resource caching runs as Lua scripts, so every step is atomic and takes one round trip; reads and writes never scan
+    the keyspace. Versions are random tokens, so a version that disappears (cache cleared, Redis restarted) is never
     replaced by a value an old page key was built with.
     """
     _VERSION_TOKEN_BYTES = 16
@@ -90,11 +90,38 @@ class RedisClient(AbstractCacheClient):
         return 1
     """
 
+    # Atomic, so a value written meanwhile never stays without the tag that invalidates it.
+    _CLEAR_SCRIPT = """
+        local cursor = "0"
+
+        repeat
+            local page = redis.call("SCAN", cursor, "COUNT", 1000)
+            cursor = page[1]
+
+            for _, key in ipairs(page[2]) do
+                local kept = false
+
+                for _, prefix in ipairs(ARGV) do
+                    if string.sub(key, 1, #prefix) == prefix then
+                        kept = true
+                    end
+                end
+
+                if not kept then
+                    redis.call("UNLINK", key)
+                end
+            end
+        until cursor == "0"
+
+        return 1
+    """
+
     _redis_client: Optional[Redis]
     _read_item_script: Optional[AsyncScript]
     _read_version_script: Optional[AsyncScript]
     _write_item_script: Optional[AsyncScript]
     _invalidate_script: Optional[AsyncScript]
+    _clear_script: Optional[AsyncScript]
 
     logger: AbstractLogger
     redis_url: str
@@ -112,12 +139,12 @@ class RedisClient(AbstractCacheClient):
         self._read_version_script = None
         self._write_item_script = None
         self._invalidate_script = None
+        self._clear_script = None
 
     async def initialize(self) -> None:
         """
-        Create the Redis client from the URL, check the connection, register the Lua scripts and prepare the
-        client for use. Should be called on application startup if the client isn't used as an async context
-        manager.
+        Create the Redis client from the URL, check the connection, register the Lua scripts and prepare the client for
+        use. Should be called on application startup if the client isn't used as an async context manager.
 
         Parameters:
         - None.
@@ -141,11 +168,12 @@ class RedisClient(AbstractCacheClient):
         self._read_version_script = client.register_script(self._READ_VERSION_SCRIPT)
         self._write_item_script = client.register_script(self._WRITE_ITEM_SCRIPT)
         self._invalidate_script = client.register_script(self._INVALIDATE_SCRIPT)
+        self._clear_script = client.register_script(self._CLEAR_SCRIPT)
 
     async def close(self) -> None:
         """
-        Close the connection to Redis and free its connection pool. Should be called on application shutdown
-        if the client wasn't used as an async context manager.
+        Close the connection to Redis and free its connection pool. Should be called on application shutdown if the
+        client wasn't used as an async context manager.
 
         Parameters:
         - None.
@@ -269,6 +297,7 @@ class RedisClient(AbstractCacheClient):
             )
         except Exception:
             self.logger.exception(f"Error while reading {key} from Redis:")
+            # Without a version nothing is cached for this entry, the value could be outdated.
             return CacheEntry(key=key, version_key=version_key, version=None, value=None)
 
         return CacheEntry(
@@ -290,10 +319,10 @@ class RedisClient(AbstractCacheClient):
         tags: Optional[Iterable[str]] = None
     ) -> None:
         """
-        Caches a loaded item if the resource version did not change since `get_item`, and registers it in tags.
+        Caches a loaded item if the resource version did not change since :meth:`get_item`, and registers it in tags.
 
         Parameters:
-        - entry: Entry returned by `get_item`.
+        - entry: Entry returned by :meth:`get_item`.
         - value: Loaded item.
         - expire: Expiration time in seconds.
         - tags: Tag keys the item is registered in.
@@ -344,6 +373,7 @@ class RedisClient(AbstractCacheClient):
             value = await self._redis_client.get(key)
         except Exception:
             self.logger.exception(f"Error while reading a page of {version_key} from Redis:")
+            # Without a version nothing is cached for this entry, the value could be outdated.
             return CacheEntry(key=None, version_key=version_key, version=None, value=None)
 
         return CacheEntry(
@@ -364,10 +394,10 @@ class RedisClient(AbstractCacheClient):
         expire: int
     ) -> None:
         """
-        Caches a loaded page if the resource version did not change since `get_page`.
+        Caches a loaded page if the resource version did not change since :meth:`get_page`.
 
         Parameters:
-        - entry: Entry returned by `get_page`.
+        - entry: Entry returned by :meth:`get_page`.
         - value: Loaded page.
         - expire: Expiration time in seconds.
 
@@ -395,10 +425,13 @@ class RedisClient(AbstractCacheClient):
         - keys: Item keys to delete.
         - tags: Tag keys whose items are deleted.
         - version_keys: Version keys to replace.
-        - raise_on_error: If True, raises UnexpectedError instead of logging it.
+        - raise_on_error: If True, raises :class:`UnexpectedError` instead of logging it.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         keys = list(keys or [])
         tags = list(tags or [])
@@ -430,10 +463,13 @@ class RedisClient(AbstractCacheClient):
 
         Parameters:
         - key: The Redis key to get.
-        - raise_on_error: If True, raises UnexpectedError instead of returning None on Redis errors.
+        - raise_on_error: If True, raises :class:`UnexpectedError` instead of returning None on Redis errors.
 
         Returns:
         - Any: The cached value, or None if not found or on error (when raise_on_error=False).
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         try:
             cached = await self._redis_client.get(key)
@@ -459,10 +495,13 @@ class RedisClient(AbstractCacheClient):
         - key: The key of the value.
         - value: The value to store.
         - expire: The expiration time in seconds.
-        - raise_on_error: If True, raises UnexpectedError instead of returning False on Redis errors.
+        - raise_on_error: If True, raises :class:`UnexpectedError` instead of returning False on Redis errors.
 
         Returns:
         - bool: True if the value was successfully set, False on error (when raise_on_error=False).
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         try:
             await self._redis_client.set(
@@ -490,10 +529,13 @@ class RedisClient(AbstractCacheClient):
         Parameters:
         - key: The Redis key.
         - seconds: Expiration time in seconds.
-        - raise_on_error: If True, raises UnexpectedError instead of returning None on Redis errors.
+        - raise_on_error: If True, raises :class:`UnexpectedError` instead of returning None on Redis errors.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         try:
             await self._redis_client.expire(key, seconds)
@@ -513,10 +555,13 @@ class RedisClient(AbstractCacheClient):
 
         Parameters:
         - keys: A single key or an iterable of keys.
-        - raise_on_error: If True, raises UnexpectedError instead of returning None on Redis errors.
+        - raise_on_error: If True, raises :class:`UnexpectedError` instead of returning None on Redis errors.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         keys = [keys] if isinstance(keys, str) else list(keys)
 
@@ -533,19 +578,26 @@ class RedisClient(AbstractCacheClient):
 
     async def clear(
         self,
+        kept_prefixes: Iterable[str] = (),
         raise_on_error: bool = False
     ) -> None:
         """
-        Clears all cached values from Redis.
+        Clears all values from Redis except the ones to keep. The only operation that scans the keyspace.
 
         Parameters:
-        - raise_on_error: If True, raises UnexpectedError instead of returning None on Redis errors.
+        - kept_prefixes: Prefixes of the keys that are not deleted.
+        - raise_on_error: If True, raises :class:`UnexpectedError` instead of returning None on Redis errors.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         try:
-            await self._redis_client.flushdb()
+            await self._clear_script(
+                args=list(kept_prefixes)
+            )
         except Exception as error:
             if raise_on_error:
                 raise UnexpectedError("Error while clearing cache") from error

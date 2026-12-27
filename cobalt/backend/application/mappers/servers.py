@@ -5,11 +5,11 @@
 
 from typing import List
 
-from domain.enums import ServerStateEnum
 from domain.value_objects import (
     ServerName,
     LoaderVersion,
     Search,
+    PageNumber,
     PageLimit
 )
 from domain.entities import (
@@ -32,14 +32,13 @@ from application.dtos import (
     ServersGetPageDto,
     ServerCreateDto,
     ServerUpdateDto,
-    ServerUpgradeDto,
     ServerStatusDto
 )
 
 
 class ServersServiceMapper(AbstractServersServiceMapper):
     """
-    Mapper for servers service.
+    Converts the servers between entities and DTOs.
     """
     attributes_mapper: AbstractAttributesServiceMapper
     games_mapper: AbstractGamesServiceMapper
@@ -60,13 +59,13 @@ class ServersServiceMapper(AbstractServersServiceMapper):
         entity: ServerEntity
     ) -> ServerDto:
         """
-        Converts ServerEntity object to ServerDto object.
+        Converts :class:`ServerEntity` to :class:`ServerDto`.
 
         Parameters:
-        - entity: ServerEntity object.
+        - entity: :class:`ServerEntity`.
 
         Returns:
-        - ServerDto: ServerDto object.
+        - ServerDto: :class:`ServerDto` with the same data.
         """
         return ServerDto(
             id=entity.id,
@@ -91,13 +90,13 @@ class ServersServiceMapper(AbstractServersServiceMapper):
         entities: List[ServerEntity]
     ) -> List[ServerDto]:
         """
-        Converts ServerEntity objects to ServerDto objects.
+        Converts every :class:`ServerEntity` to :class:`ServerDto`.
 
         Parameters:
-        - entities: List of ServerEntity objects.
+        - entities: :class:`ServerEntity` objects.
 
         Returns:
-        - List: List of ServerDto objects.
+        - List: :class:`ServerDto` objects.
         """
         return [
             self.entity_to_dto(entity)
@@ -109,13 +108,13 @@ class ServersServiceMapper(AbstractServersServiceMapper):
         entity: ServersPageEntity
     ) -> ServersPageDto:
         """
-        Converts ServersPageEntity object to ServersPageDto object.
+        Converts :class:`ServersPageEntity` to :class:`ServersPageDto`.
 
         Parameters:
-        - entity: ServersPageEntity object.
+        - entity: :class:`ServersPageEntity`.
 
         Returns:
-        - ServersPageDto: ServersPageDto object.
+        - ServersPageDto: :class:`ServersPageDto` with the same data.
         """
         return ServersPageDto(
             servers=self.entities_to_dtos(
@@ -131,13 +130,13 @@ class ServersServiceMapper(AbstractServersServiceMapper):
         dataclass: ContainerStatus
     ) -> ServerStatusDto:
         """
-        Converts ContainerStatus object to ServerStatusDto object.
+        Converts :class:`ContainerStatus` to :class:`ServerStatusDto`.
 
         Parameters:
-        - entity: ContainerStatus object.
+        - dataclass: :class:`ContainerStatus` of the container.
 
         Returns:
-        - ServerStatusDto: ServerStatusDto object.
+        - ServerStatusDto: :class:`ServerStatusDto` with the same data.
         """
         return ServerStatusDto(
             running=dataclass.running,
@@ -149,16 +148,19 @@ class ServersServiceMapper(AbstractServersServiceMapper):
         dto: ServersGetPageDto
     ) -> ServersGetPageEntity:
         """
-        Converts ServersGetPageDto object to ServersGetPageEntity object.
+        Converts :class:`ServersGetPageDto` to :class:`ServersGetPageEntity`.
 
         Parameters:
-        - dto: ServersGetPageDto object.
+        - dto: :class:`ServersGetPageDto` with the page, search and sorting.
 
         Returns:
-        - ServersGetPageEntity: ServersGetPageEntity object.
+        - ServersGetPageEntity: :class:`ServersGetPageEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         return ServersGetPageEntity(
-            page=dto.page,
+            page=PageNumber(dto.page),
             search=Search(dto.search) if dto.search is not None else None,
             sort_field=dto.sort_field,
             sort_direction=dto.sort_direction,
@@ -170,13 +172,16 @@ class ServersServiceMapper(AbstractServersServiceMapper):
         dto: ServerCreateDto
     ) -> ServerCreateEntity:
         """
-        Converts ServerCreateDto object to ServerCreateEntity object.
+        Converts :class:`ServerCreateDto` to :class:`ServerCreateEntity`.
 
         Parameters:
-        - dto: ServerCreateDto object.
+        - dto: :class:`ServerCreateDto` with the values of the new server.
 
         Returns:
-        - ServerCreateEntity: ServerCreateEntity object.
+        - ServerCreateEntity: :class:`ServerCreateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         return ServerCreateEntity(
             name=ServerName(dto.name),
@@ -191,39 +196,21 @@ class ServersServiceMapper(AbstractServersServiceMapper):
         dto: ServerUpdateDto
     ) -> ServerUpdateEntity:
         """
-        Converts ServerUpdateDto object to ServerUpdateEntity object.
+        Converts :class:`ServerUpdateDto` to :class:`ServerUpdateEntity`.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: ServerUpdateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`ServerUpdateDto` with the changed values.
 
         Returns:
-        - ServerUpdateEntity: ServerUpdateEntity object.
+        - ServerUpdateEntity: :class:`ServerUpdateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         return ServerUpdateEntity(
             id=server_id,
             name=ServerName(dto.name) if dto.name is not None else None,
             version=LoaderVersion(dto.version) if dto.version is not None else None,
             state=dto.state
-        )
-
-    def upgrade_dto_to_update_entity(
-        self,
-        server_id: int,
-        dto: ServerUpgradeDto
-    ) -> ServerUpdateEntity:
-        """
-        Converts ServerUpgradeDto object to ServerUpdateEntity object.
-
-        Parameters:
-        - server_id: Server ID.
-        - dto: ServerUpdateDto object.
-
-        Returns:
-        - ServerUpdateEntity: ServerUpdateEntity object.
-        """
-        return ServerUpdateEntity(
-            id=server_id,
-            version=LoaderVersion(dto.version),
-            state=ServerStateEnum.UPGRADING
         )

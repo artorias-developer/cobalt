@@ -17,7 +17,8 @@ from application.dtos import (
 
 class AbstractAttributesService(ABC):
     """
-    Abstract attributes service.
+    Extra values of the servers, such as a port or a password, saved by the game modules. Implemented by
+    :class:`AttributesService`.
     """
 
     @abstractmethod
@@ -27,14 +28,18 @@ class AbstractAttributesService(ABC):
         dto: AttributesGetPageDto
     ) -> AttributesPageDto:
         """
-        Gets a paginated list of attributes.
+        Gets one page of attributes.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: AttributesGetPageDto object.
+        - server_id: ID of the server.
+        - dto: :class:`AttributesGetPageDto` with the page, search and sorting.
 
         Returns:
-        - AttributesPageDto: AttributesPageDto object.
+        - AttributesPageDto: :class:`AttributesPageDto` with the rows and the total count.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         ...
 
@@ -45,14 +50,17 @@ class AbstractAttributesService(ABC):
         attribute_id: int
     ) -> AttributeDto:
         """
-        Gets an existing attribute by ID.
+        Gets an attribute by the ID.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_id: Attribute ID.
+        - server_id: ID of the server.
+        - attribute_id: ID of the attribute.
 
         Returns:
-        - AttributeDto: AttributeDto object.
+        - AttributeDto: :class:`AttributeDto` that was found.
+
+        Raises:
+        - NotFoundError: If the server or the attribute does not exist.
         """
         ...
 
@@ -63,14 +71,20 @@ class AbstractAttributesService(ABC):
         dto: AttributeCreateDto
     ) -> AttributeDto:
         """
-        Creates a new attribute.
+        Creates an attribute.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: AttributeCreateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`AttributeCreateDto` with the values of the new attribute.
 
         Returns:
-        - AttributeDto: AttributeDto object.
+        - AttributeDto: :class:`AttributeDto` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -81,14 +95,20 @@ class AbstractAttributesService(ABC):
         dtos: List[AttributeCreateDto]
     ) -> List[AttributeDto]:
         """
-        Creates the new attributes.
+        Creates several attributes at once: all of them, or none.
 
         Parameters:
-        - server_id: Server ID.
-        - dtos: List of AttributeCreateDto objects.
+        - server_id: ID of the server.
+        - dtos: :class:`AttributeCreateDto` objects.
 
         Returns:
-        - List: List of AttributeDto objects.
+        - List: :class:`AttributeDto` objects.
+
+        Raises:
+        - ValidationError: If the list is empty or too long, or if a value is not valid.
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -99,14 +119,20 @@ class AbstractAttributesService(ABC):
         dto: AttributeUpdateDto
     ) -> AttributeDto:
         """
-        Updates an existing attribute.
+        Changes an attribute.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: AttributeUpdateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`AttributeUpdateDto` with the changed values.
 
         Returns:
-        - AttributeDto: AttributeDto object.
+        - AttributeDto: :class:`AttributeDto` after the change.
+
+        Raises:
+        - ValidationError: If neither a key nor a value is given, or if a value is not valid.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server or the attribute does not exist.
         """
         ...
 
@@ -117,14 +143,20 @@ class AbstractAttributesService(ABC):
         dtos: List[AttributeUpdateDto]
     ) -> List[AttributeDto]:
         """
-        Updates an existing attributes.
+        Changes several attributes in one transaction.
 
         Parameters:
-        - server_id: Server ID.
-        - dtos: List of AttributeUpdateDto objects.
+        - server_id: ID of the server.
+        - dtos: :class:`AttributeUpdateDto` objects.
 
         Returns:
-        - List: List of AttributeDto objects.
+        - List: :class:`AttributeDto` objects.
+
+        Raises:
+        - ValidationError: If the list is empty or too long, or if a value is not valid.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server or an attribute does not exist.
         """
         ...
 
@@ -135,14 +167,17 @@ class AbstractAttributesService(ABC):
         attribute_id: int
     ) -> None:
         """
-        Deletes an existing attributes.
+        Deletes an attribute.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_id: Attribute ID.
+        - server_id: ID of the server.
+        - attribute_id: ID of the attribute.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server or the attribute does not exist.
         """
         ...
 
@@ -153,13 +188,17 @@ class AbstractAttributesService(ABC):
         attribute_ids: List[int]
     ) -> None:
         """
-        Deletes an existing attributes.
+        Deletes several attributes in one transaction.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_ids: List of attribute IDs.
+        - server_id: ID of the server.
+        - attribute_ids: IDs of the attributes.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If the server or an attribute does not exist.
         """
         ...

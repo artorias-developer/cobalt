@@ -3,9 +3,8 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from asyncio import gather
 from pathlib import Path
-from typing import Awaitable, Coroutine, Dict, List, Optional, Set
+from typing import Awaitable, Dict, List, Optional, Set
 
 from aioshutil import rmtree
 from aiofiles import os
@@ -29,6 +28,7 @@ from application.contracts.services import (
 from application.contracts.mappers import AbstractSettingsServiceMapper
 from application.clients.caches.shared import CacheConstants
 from application.clients.containers.shared import ContainerConstants
+from application.shared import gather_in_batches
 from application.dtos import (
     SettingsDto,
     SettingsUpdateDto,
@@ -38,7 +38,7 @@ from application.dtos import (
 
 class SettingsService(AbstractSettingsService):
     """
-    Settings service.
+    Settings of the users and the cleanup of the host, see :class:`AbstractSettingsService`.
     """
     cache_client: AbstractCacheClient
     settings_repository: AbstractSettingsRepository
@@ -75,29 +75,6 @@ class SettingsService(AbstractSettingsService):
         self.logger = logger
         self.app_containers_dir = app_containers_dir
 
-    @staticmethod
-    async def _gather_in_batches(
-        coroutines: List[Coroutine],
-        batch_size: int = 5
-    ) -> List:
-        """
-        Runs coroutines in batches.
-
-        Parameters:
-        - coroutines: List of coroutines.
-        - batch_size: Batch size.
-
-        Returns:
-        - List: List of results.
-        """
-        results = []
-
-        for item in range(0, len(coroutines), batch_size):
-            batch = coroutines[item:item + batch_size]
-            results.extend(await gather(*batch))
-
-        return results
-
     async def _get_all_servers(self) -> List:
         """
         Gets all servers by walking through all pages.
@@ -107,6 +84,9 @@ class SettingsService(AbstractSettingsService):
 
         Returns:
         - List: List of servers.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         servers = []
         current_page = 1
@@ -157,11 +137,11 @@ class SettingsService(AbstractSettingsService):
         container
     ) -> Optional[Dict]:
         """
-        Inspects a container. Returns None if the container cannot be inspected
-        (for example, it was removed in the meantime).
+        Inspects a container. Returns None if the container cannot be inspected (for example, it was removed in the
+        meantime).
 
         Parameters:
-        - container: Container object.
+        - container: Reference to the container, as `container_list` returns it.
 
         Returns:
         - Optional[Dict]: Container inspect data or None.
@@ -184,6 +164,9 @@ class SettingsService(AbstractSettingsService):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         containers = await self.containers_client.container_list(
             all_containers=True,
@@ -195,8 +178,8 @@ class SettingsService(AbstractSettingsService):
             }
         )
 
-        inspects = await self._gather_in_batches(
-            coroutines=[self._inspect_container(container) for container in containers]
+        inspects = await gather_in_batches(
+            awaitables=[self._inspect_container(container) for container in containers]
         )
 
         for container, inspect in zip(containers, inspects):
@@ -243,14 +226,17 @@ class SettingsService(AbstractSettingsService):
         protected_names: List[str]
     ) -> None:
         """
-        Performs the cleanup of unused containers, images, volumes and directories.
-        Every step runs independently: a failure in one does not stop the others.
+        Performs the cleanup of unused containers, images, volumes and directories. Every step runs independently: a
+        failure in one does not stop the others.
 
         Parameters:
         - protected_names: List of container names to protect from removal.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         protected = set(protected_names)
 
@@ -305,14 +291,17 @@ class SettingsService(AbstractSettingsService):
         dto: SettingsUpdateDto
     ) -> SettingsDto:
         """
-        Updates existing settings.
+        Changes the settings of a user.
 
         Parameters:
-        - user_id: User ID.
-        - dto: SettingsUpdateDto object.
+        - user_id: ID of the user.
+        - dto: :class:`SettingsUpdateDto` with the changed values.
 
         Returns:
-        - SettingsDto: SettingsDto object.
+        - SettingsDto: :class:`SettingsDto` after the change.
+
+        Raises:
+        - NotFoundError: If the user does not exist, or if the user has no settings.
         """
         previous_user = await self.users_service.get_one_by_id(
             user_id=user_id
@@ -343,8 +332,8 @@ class SettingsService(AbstractSettingsService):
         )
 
         if previous_user.settings.language.value != updated_entity.language.value:
-            await self.connections_manager.reconnect(
-                connection_id=previous_user.id
+            await self.connections_manager.reconnect_user(
+                user_id=user_id
             )
 
         return self.settings_mapper.entity_to_dto(
@@ -353,25 +342,37 @@ class SettingsService(AbstractSettingsService):
 
     async def clear_cache(self) -> None:
         """
-        Clears application cached data.
+        Clears application cached data. Sessions are stored next to it and stay valid.
 
         Parameters:
         - None.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached.
         """
-        await self.cache_client.clear()
+        await self.cache_client.clear(
+            kept_prefixes=[
+                CacheConstants.SESSION_KEYS_PREFIX
+            ],
+            raise_on_error=True
+        )
 
     async def clear_containers(self) -> None:
         """
-        Clears unused containers data.
+        Removes the containers, images and directories that belong to no server.
 
         Parameters:
         - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If a server is being installed, or if a server is being upgraded.
         """
         servers = await self._get_all_servers()
 

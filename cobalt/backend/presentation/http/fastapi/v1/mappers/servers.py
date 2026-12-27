@@ -35,7 +35,7 @@ from presentation.http.fastapi.v1.schemas import (
 
 class ServersRouterMapper(AbstractServersRouterMapper):
     """
-    Mapper for servers router.
+    Converts the servers between DTOs and schemas of the API.
     """
     attributes_mapper: AbstractAttributesRouterMapper
     games_mapper: AbstractGamesRouterMapper
@@ -56,13 +56,13 @@ class ServersRouterMapper(AbstractServersRouterMapper):
         dto: ServerDto
     ) -> ServerSchema:
         """
-        Converts ServerDto object to ServerSchema object.
+        Converts :class:`ServerDto` to :class:`ServerSchema`.
 
         Parameters:
-        - dto: ServerDto object.
+        - dto: :class:`ServerDto`.
 
         Returns:
-        - ServerSchema: ServerSchema object.
+        - ServerSchema: :class:`ServerSchema` with the same data.
         """
         return ServerSchema(
             id=dto.id,
@@ -87,13 +87,13 @@ class ServersRouterMapper(AbstractServersRouterMapper):
         dtos: List[ServerDto]
     ) -> List[ServerSchema]:
         """
-        Converts ServerDto objects to ServerSchema objects.
+        Converts every :class:`ServerDto` to :class:`ServerSchema`.
 
         Parameters:
-        - dtos: List of ServerDto objects.
+        - dtos: :class:`ServerDto` objects.
 
         Returns:
-        - List: List of ServerSchema objects.
+        - List: :class:`ServerSchema` objects.
         """
         return [
             self.dto_to_schema(dto)
@@ -105,13 +105,13 @@ class ServersRouterMapper(AbstractServersRouterMapper):
         dto: ServersPageDto
     ) -> ServersPageSchema:
         """
-        Converts ServersPageDto object to ServersPageSchema object.
+        Converts :class:`ServersPageDto` to :class:`ServersPageSchema`.
 
         Parameters:
-        - dto: ServersPageDto object.
+        - dto: :class:`ServersPageDto`.
 
         Returns:
-        - ServersPageSchema: ServersPageSchema object.
+        - ServersPageSchema: :class:`ServersPageSchema` with the same data.
         """
         return ServersPageSchema(
             servers=self.dtos_to_schemas(
@@ -127,13 +127,13 @@ class ServersRouterMapper(AbstractServersRouterMapper):
         dto: ServerStatusDto
     ) -> ServerStatusSchema:
         """
-        Converts ServerStatusDto object to ServerStatusSchema object.
+        Converts :class:`ServerStatusDto` to :class:`ServerStatusSchema`.
 
         Parameters:
-        - dto: ServerStatusDto object.
+        - dto: :class:`ServerStatusDto`.
 
         Returns:
-        - ServerStatusSchema: ServerStatusSchema object.
+        - ServerStatusSchema: :class:`ServerStatusSchema` with the same data.
         """
         return ServerStatusSchema(
             running=dto.running,
@@ -145,13 +145,13 @@ class ServersRouterMapper(AbstractServersRouterMapper):
         schema: ServersGetPageSchema
     ) -> ServersGetPageDto:
         """
-        Converts ServersGetPageSchema object to ServersGetPageDto object.
+        Converts :class:`ServersGetPageSchema` to :class:`ServersGetPageDto`.
 
         Parameters:
-        - schema: ServersGetPageSchema object.
+        - schema: :class:`ServersGetPageSchema` with the page, search and sorting.
 
         Returns:
-        - ServersGetPageDto: ServersGetPageDto object.
+        - ServersGetPageDto: :class:`ServersGetPageDto` with the same data.
         """
         return ServersGetPageDto(
             page=schema.page,
@@ -166,13 +166,13 @@ class ServersRouterMapper(AbstractServersRouterMapper):
         schema: ServerCreateSchema
     ) -> ServerCreateDto:
         """
-        Converts ServerCreateSchema object to ServerCreateDto object.
+        Converts :class:`ServerCreateSchema` to :class:`ServerCreateDto`.
 
         Parameters:
-        - schema: ServerCreateSchema object.
+        - schema: :class:`ServerCreateSchema` with the values of the new server.
 
         Returns:
-        - ServerCreateDto: ServerCreateDto object.
+        - ServerCreateDto: :class:`ServerCreateDto` with the same data.
         """
         return ServerCreateDto(
             name=schema.name,
@@ -186,13 +186,13 @@ class ServersRouterMapper(AbstractServersRouterMapper):
         schema: ServerUpdateSchema
     ) -> ServerUpdateDto:
         """
-        Converts ServerUpdateSchema object to ServerUpdateDto object.
+        Converts :class:`ServerUpdateSchema` to :class:`ServerUpdateDto`.
 
         Parameters:
-        - schema: ServerUpdateSchema object.
+        - schema: :class:`ServerUpdateSchema` with the changed values.
 
         Returns:
-        - ServerUpdateDto: ServerUpdateDto object.
+        - ServerUpdateDto: :class:`ServerUpdateDto` with the same data.
         """
         return ServerUpdateDto(
             name=schema.name
@@ -203,13 +203,13 @@ class ServersRouterMapper(AbstractServersRouterMapper):
         schema: ServerUpgradeSchema
     ) -> ServerUpgradeDto:
         """
-        Converts ServerUpgradeSchema object to ServerUpgradeDto object.
+        Converts :class:`ServerUpgradeSchema` to :class:`ServerUpgradeDto`.
 
         Parameters:
-        - schema: ServerUpgradeSchema object.
+        - schema: :class:`ServerUpgradeSchema`.
 
         Returns:
-        - ServerUpgradeDto: ServerUpgradeDto object.
+        - ServerUpgradeDto: :class:`ServerUpgradeDto` with the same data.
         """
         return ServerUpgradeDto(
             version=schema.version
@@ -220,13 +220,13 @@ class ServersRouterMapper(AbstractServersRouterMapper):
         schema: ServerExecuteSchema
     ) -> ServerExecuteDto:
         """
-        Converts ServerExecuteSchema object to ServerExecuteDto object.
+        Converts :class:`ServerExecuteSchema` to :class:`ServerExecuteDto`.
 
         Parameters:
-        - schema: ServerExecuteSchema object.
+        - schema: :class:`ServerExecuteSchema`.
 
         Returns:
-        - ServerExecuteDto: ServerExecuteDto object.
+        - ServerExecuteDto: :class:`ServerExecuteDto` with the same data.
         """
         return ServerExecuteDto(
             command=schema.command

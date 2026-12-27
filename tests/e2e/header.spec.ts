@@ -44,12 +44,12 @@ test.describe("Header", () => {
   for (const { path, crumb } of ROUTES) {
     test(`Should show ${crumb} crumb in breadcrumbs on ${crumb} page open`, async ({ page }) => {
       await gotoWithRetry(page, path)
-      await expect(page.locator(".header .breadcrumbs .crumb.current")).toHaveText(crumb)
+      await expect(page.locator(".header .breadcrumbs .crumb.current")).toHaveAttribute("data-route", crumb)
     })
   }
 
   test("Should show Not Found crumb in breadcrumbs on unknown page open", async ({ page }) => {
     await gotoWithRetry(page, "/e2e-unknown-page")
-    await expect(page.locator(".header .breadcrumbs .crumb.current")).toHaveText("Not Found")
+    await expect(page.locator(".header .breadcrumbs .crumb.current")).toHaveAttribute("data-route", "404")
   })
 })

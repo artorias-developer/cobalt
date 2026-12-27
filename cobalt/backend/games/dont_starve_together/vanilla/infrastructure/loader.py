@@ -13,7 +13,7 @@ from application.contracts.games import (
 
 class VanillaLoader(AbstractLoader):
     """
-    Don't Starve Together Vanilla loader.
+    Don't Starve Together Vanilla loader: its versions and download links.
     """
 
     def __init__(
@@ -31,13 +31,14 @@ class VanillaLoader(AbstractLoader):
 
     async def get_versions(self) -> List[str]:
         """
-        Gets all available versions.
+        Gets the versions that can be installed, the newest first. Unsupported ones are left out, see
+        :meth:`get_unsupported_versions`.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of available versions.
+        - List: Versions, the newest first.
         """
         return self.get_default_versions()
 
@@ -46,34 +47,43 @@ class VanillaLoader(AbstractLoader):
         version: str
     ) -> str:
         """
-        Don't Starve Together is distributed exclusively via SteamCMD (App ID 343050). There are no direct
-        download links. The installer Dockerfile handles the download using SteamCMD.
+        Don't Starve Together is distributed exclusively via SteamCMD (App ID 343050). There are no direct download
+        links. The installer Dockerfile handles the download using SteamCMD.
 
-        This method exists solely to satisfy the AbstractLoader interface.
+        This method exists solely to satisfy the :class:`AbstractLoader` interface.
+
+        Parameters:
+        - version: Version of the game, not used here.
+
+        Returns:
+        - None.
+
+        Raises:
+        - NotImplementedError: Always, the files come from SteamCMD.
         """
         raise NotImplementedError(f"DST does not support direct download links")
 
     def get_unsupported_versions(self) -> List[str]:
         """
-        Returns the list of unsupported versions.
+        Lists the versions the source offers but that do not work with the images of the dashboard.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of unsupported versions.
+        - List: Versions to leave out.
         """
         return []
 
     def get_default_versions(self) -> List[str]:
         """
-        Gets the default versions.
+        Gets the versions used while the source cannot be reached, for example on the first start without internet.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of available versions.
+        - List: Versions, the newest first.
         """
         return [
             "Latest"

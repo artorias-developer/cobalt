@@ -13,7 +13,7 @@ from presentation.shared import CookieConstants
 
 class WsLocaleMiddleware:
     """
-    Middleware for detecting language from user settings and activating gettext translations for WebSocket connections.
+    Activates the language of the user for the messages of a WebSocket connection.
     """
     app: ASGIApp
     i18n_manager: AbstractI18nManager
@@ -33,12 +33,12 @@ class WsLocaleMiddleware:
         send: Send
     ) -> None:
         """
-        Detects language from user settings and activates translations.
+        Activates the language of the user, or of the language cookie before the sign-in.
 
         Parameters:
-        - scope: ASGI scope.
-        - receive: ASGI receive channel.
-        - send: ASGI send channel.
+        - scope: Description of the connection from the ASGI server.
+        - receive: Function that reads the next ASGI message.
+        - send: Function that sends an ASGI message.
 
         Returns:
         - None.

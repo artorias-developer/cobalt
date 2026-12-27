@@ -14,7 +14,7 @@ from application.contracts.loggers import AbstractLogger
 
 class GithubClient(AbstractRepositoriesClient):
     """
-    Client for GitHub repositories.
+    Reads the releases of a repository from the GitHub API.
     """
     _GITHUB_API_URL = "https://api.github.com/repos/{repository}"
 
@@ -30,8 +30,8 @@ class GithubClient(AbstractRepositoriesClient):
 
     async def initialize(self) -> None:
         """
-        Open the underlying HTTP client session and prepare the client for use. Should be called on
-        application startup if the client isn't used as an async context manager.
+        Open the underlying HTTP client session and prepare the client for use. Should be called on application startup
+        if the client isn't used as an async context manager.
 
         Parameters:
         - None.
@@ -43,8 +43,8 @@ class GithubClient(AbstractRepositoriesClient):
 
     async def close(self) -> None:
         """
-        Close the underlying HTTP client session and free its connections. Should be called on application
-        shutdown if the client wasn't used as an async context manager.
+        Close the underlying HTTP client session and free its connections. Should be called on application shutdown if
+        the client wasn't used as an async context manager.
 
         Parameters:
         - None.

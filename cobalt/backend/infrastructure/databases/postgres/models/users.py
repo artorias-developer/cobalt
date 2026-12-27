@@ -10,6 +10,9 @@ from infrastructure.databases.postgres.models import BaseModel
 
 
 class UserModel(BaseModel):
+    """
+    Row of the 'users' table.
+    """
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True)

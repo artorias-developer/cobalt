@@ -45,15 +45,16 @@ def create_postgres_attributes_repository(
     logger: AbstractLogger
 ) -> AbstractAttributesRepository:
     """
-    Creates the attributes repository.
+    Creates the attributes repository. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - async_session: Async session factory.
-    - attributes_mapper: AbstractAttributesRepositoryMapper object.
-    - logger: AbstractLogger object.
+    - async_session: Factory of the database sessions.
+    - attributes_mapper: :class:`AbstractAttributesRepositoryMapper` for the conversions.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractAttributesRepository: AbstractAttributesRepository object.
+    - AbstractAttributesRepository: :class:`AttributesRepository` that is ready to use.
     """
     return AttributesRepository(
         async_session=async_session,
@@ -67,15 +68,15 @@ def create_postgres_games_repository(
     logger: AbstractLogger
 ) -> AbstractGamesRepository:
     """
-    Creates the games repository.
+    Creates the games repository. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - async_session: Async session factory.
-    - games_mapper: AbstractGamesRepositoryMapper object.
-    - logger: AbstractLogger object.
+    - async_session: Factory of the database sessions.
+    - games_mapper: :class:`AbstractGamesRepositoryMapper` for the conversions.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractGamesRepository: AbstractGamesRepository object.
+    - AbstractGamesRepository: :class:`GamesRepository` that is ready to use.
     """
     return GamesRepository(
         async_session=async_session,
@@ -89,15 +90,15 @@ def create_postgres_loaders_repository(
     logger: AbstractLogger
 ) -> AbstractLoadersRepository:
     """
-    Creates the loaders repository.
+    Creates the loaders repository. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - async_session: Async session factory.
-    - loaders_mapper: AbstractLoadersRepositoryMapper object.
-    - logger: AbstractLogger object.
+    - async_session: Factory of the database sessions.
+    - loaders_mapper: :class:`AbstractLoadersRepositoryMapper` for the conversions.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractLoadersRepository: AbstractLoadersRepository object.
+    - AbstractLoadersRepository: :class:`LoadersRepository` that is ready to use.
     """
     return LoadersRepository(
         async_session=async_session,
@@ -111,15 +112,15 @@ def create_postgres_roles_repository(
     logger: AbstractLogger
 ) -> AbstractRolesRepository:
     """
-    Creates the roles repository.
+    Creates the roles repository. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - async_session: Async session factory.
-    - roles_mapper: AbstractRolesRepositoryMapper object.
-    - logger: AbstractLogger object.
+    - async_session: Factory of the database sessions.
+    - roles_mapper: :class:`AbstractRolesRepositoryMapper` for the conversions.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractRolesRepository: AbstractRolesRepository object.
+    - AbstractRolesRepository: :class:`RolesRepository` that is ready to use.
     """
     return RolesRepository(
         async_session=async_session,
@@ -133,15 +134,15 @@ def create_postgres_servers_repository(
     logger: AbstractLogger
 ) -> AbstractServersRepository:
     """
-    Creates the servers repository.
+    Creates the servers repository. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - async_session: Async session factory.
-    - servers_mapper: AbstractServersRepositoryMapper object.
-    - logger: AbstractLogger object.
+    - async_session: Factory of the database sessions.
+    - servers_mapper: :class:`AbstractServersRepositoryMapper` for the conversions.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractServersRepository: AbstractServersRepository object.
+    - AbstractServersRepository: :class:`ServersRepository` that is ready to use.
     """
     return ServersRepository(
         async_session=async_session,
@@ -155,15 +156,16 @@ def create_postgres_settings_repository(
     logger: AbstractLogger
 ) -> AbstractSettingsRepository:
     """
-    Creates the settings repository.
+    Creates the settings repository. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - async_session: Async session factory.
-    - settings_mapper: AbstractSettingsRepositoryMapper object.
-    - logger: AbstractLogger object.
+    - async_session: Factory of the database sessions.
+    - settings_mapper: :class:`AbstractSettingsRepositoryMapper` for the conversions.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractSettingsRepository: AbstractSettingsRepository object.
+    - AbstractSettingsRepository: :class:`SettingsRepository` that is ready to use.
     """
     return SettingsRepository(
         async_session=async_session,
@@ -177,15 +179,15 @@ def create_postgres_users_repository(
     logger: AbstractLogger
 ) -> AbstractUsersRepository:
     """
-    Creates the users repository.
+    Creates the users repository. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - async_session: Async session factory.
-    - users_mapper: AbstractUsersRepositoryMapper object.
-    - logger: AbstractLogger object.
+    - async_session: Factory of the database sessions.
+    - users_mapper: :class:`AbstractUsersRepositoryMapper` for the conversions.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractUsersRepository: AbstractUsersRepository object.
+    - AbstractUsersRepository: :class:`UsersRepository` that is ready to use.
     """
     return UsersRepository(
         async_session=async_session,
@@ -199,15 +201,16 @@ def create_postgres_repositories(
     logger: AbstractLogger
 ) -> RepositoriesContainer:
     """
-    Creates the application repositories.
+    Creates the application repositories. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - session_factory: async_sessionmaker object.
-    - managers: ManagersContainer object.
-    - logger: AbstractLogger object.
+    - session_factory: Factory of the database sessions.
+    - mappers: :class:`RepositoriesMappersContainer` with the mappers.
+    - logger: Logger of the application.
 
     Returns:
-    - RepositoriesContainer: RepositoriesContainer object.
+    - RepositoriesContainer: :class:`RepositoriesContainer` that is ready to use.
     """
     attributes_repository = create_postgres_attributes_repository(
         async_session=session_factory,

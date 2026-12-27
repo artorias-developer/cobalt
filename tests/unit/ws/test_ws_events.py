@@ -94,8 +94,9 @@ def services(logs_service_mock, metrics_service_mock, servers_service_mock):
 class TestConnection:
     def test_without_session_is_rejected_with_4401(self, ws_client, connections_manager):
         with pytest.raises(WebSocketDisconnect) as exc_info:
-            with ws_client.websocket_connect(WS_URL):
-                pass
+            # Accepted first: a browser gets the close code only from an accepted connection.
+            with ws_client.websocket_connect(WS_URL) as websocket:
+                websocket.receive_json()
 
         assert exc_info.value.code == WebSocketStatusCodesEnum.WS_4401_UNAUTHORIZED
         connections_manager.register.assert_not_awaited()
@@ -105,13 +106,14 @@ class TestConnection:
         auth_service_mock.get_session_user.return_value = None
 
         with pytest.raises(WebSocketDisconnect) as exc_info:
-            with ws_client.websocket_connect(WS_URL):
-                pass
+            # Accepted first: a browser gets the close code only from an accepted connection.
+            with ws_client.websocket_connect(WS_URL) as websocket:
+                websocket.receive_json()
 
         assert exc_info.value.code == WebSocketStatusCodesEnum.WS_4401_UNAUTHORIZED
         auth_service_mock.get_session_user.assert_awaited_once_with(session_id="expired")
 
-    def test_auth_backend_failure_is_rejected_not_crashed(self, ws_client, auth_service_mock):
+    def test_auth_backend_failure_does_not_look_like_expired_session(self, ws_client, auth_service_mock):
         ws_client.cookies.set("session_id", "abc")
         auth_service_mock.get_session_user.side_effect = ConnectionError("redis down")
 
@@ -119,23 +121,32 @@ class TestConnection:
             with ws_client.websocket_connect(WS_URL):
                 pass
 
-        assert exc_info.value.code == WebSocketStatusCodesEnum.WS_4401_UNAUTHORIZED
+        assert exc_info.value.code == WebSocketStatusCodesEnum.WS_1011_INTERNAL_SERVER_ERROR
 
-    def test_registers_and_unregisters_connection_by_user_id(self, ws_client, ws_login_as, connections_manager):
+    def test_every_connection_of_user_has_its_own_id(self, ws_client, ws_login_as, connections_manager):
         ws_login_as(ws_client, user_id=USER_ID)
 
-        with ws_client.websocket_connect(WS_URL) as websocket:
-            sync(websocket)
-            connections_manager.register.assert_awaited_once()
-            assert connections_manager.register.await_args.kwargs["connection_id"] == USER_ID
-            connections_manager.unregister.assert_not_awaited()
+        with ws_client.websocket_connect(WS_URL) as first:
+            sync(first)
 
-        connections_manager.unregister.assert_awaited_once_with(connection_id=USER_ID)
+            with ws_client.websocket_connect(WS_URL) as second:
+                sync(second)
+
+            first_id, second_id = [
+                call.kwargs["connection_id"] for call in connections_manager.register.await_args_list
+            ]
+
+            assert first_id != second_id
+            connections_manager.unregister.assert_awaited_once_with(connection_id=second_id)
+
+        assert connections_manager.unregister.await_args.kwargs["connection_id"] == first_id
 
 
 class TestEventsDispatch:
     @pytest.mark.parametrize("case", EVENTS, ids=[case.id for case in EVENTS])
-    def test_event_calls_service_with_connection_id(self, ws_client, ws_login_as, services, case):
+    def test_event_calls_service_with_connection_id(
+        self, ws_client, ws_login_as, services, connections_manager, case
+    ):
         ws_login_as(ws_client, permissions=case.permissions, user_id=USER_ID)
         method = getattr(services[case.service], case.method)
 
@@ -143,7 +154,8 @@ class TestEventsDispatch:
             send_event(websocket, case.event, case.data)
             sync(websocket)
 
-        method.assert_awaited_once_with(connection_id=USER_ID, **case.extra_kwargs)
+        connection_id = connections_manager.register.await_args.kwargs["connection_id"]
+        method.assert_awaited_once_with(connection_id=connection_id, **case.extra_kwargs)
 
     @pytest.mark.parametrize("case", EVENTS, ids=[case.id for case in EVENTS])
     def test_event_without_permission_returns_4403(self, ws_client, ws_login_as, services, case):
@@ -190,6 +202,34 @@ class TestErrors:
 
         assert reply["code"] == WebSocketStatusCodesEnum.WS_4400_BAD_REQUEST
 
+    @pytest.mark.parametrize(
+        "message",
+        ["not json", "", "[]", "1", "null", '{"event": []}', '{"event": "x", "data": [1]}', "[" * 100_000, b"\x00"]
+    )
+    def test_malformed_message_returns_4400_and_keeps_connection(
+        self, ws_client, ws_login_as, servers_service_mock, logger, message
+    ):
+        ws_login_as(ws_client)
+
+        with ws_client.websocket_connect(WS_URL) as websocket:
+            if isinstance(message, bytes):
+                websocket.send_bytes(message)
+            else:
+                websocket.send_text(message)
+
+            [reply] = collect_replies(websocket)
+
+            send_event(websocket, ServerEventEnum.SUBSCRIBE_STATES)
+            sync(websocket)
+
+        assert reply == {
+            "type": "error",
+            "code": WebSocketStatusCodesEnum.WS_4400_BAD_REQUEST,
+            "data": "Invalid message format"
+        }
+        servers_service_mock.subscribe_states.assert_awaited_once()
+        logger.exception.assert_not_called()
+
     @pytest.mark.parametrize("data", [None, {}, {"server_id": "abc"}])
     def test_invalid_payload_returns_4400(self, ws_client, ws_login_as, logs_service_mock, data):
         ws_login_as(ws_client)
@@ -200,7 +240,7 @@ class TestErrors:
 
         assert reply["type"] == "error"
         assert reply["code"] == WebSocketStatusCodesEnum.WS_4400_BAD_REQUEST
-        assert "server_id" in reply["data"]
+        assert reply["data"] == 'Invalid value of the "server_id" field'
         logs_service_mock.subscribe_server.assert_not_awaited()
 
     @pytest.mark.parametrize(
@@ -247,4 +287,6 @@ class TestErrors:
             send_event(websocket, ServerEventEnum.SUBSCRIBE_STATES)
             collect_replies(websocket)
 
-        connections_manager.unregister.assert_awaited_once_with(connection_id=USER_ID)
+        connections_manager.unregister.assert_awaited_once_with(
+            connection_id=connections_manager.register.await_args.kwargs["connection_id"]
+        )

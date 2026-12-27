@@ -11,6 +11,9 @@ from infrastructure.databases.postgres.models import BaseModel
 
 
 class RoleModel(BaseModel):
+    """
+    Row of the 'users_roles' table.
+    """
     __tablename__ = "users_roles"
 
     id = Column(Integer, primary_key=True)

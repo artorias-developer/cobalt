@@ -13,6 +13,7 @@ from domain.enums import (
 )
 from domain.value_objects import (
     AttributeKey,
+    PageNumber,
     PageLimit,
     Search
 )
@@ -20,6 +21,9 @@ from domain.value_objects import (
 
 @dataclass(slots=True)
 class AttributeEntity:
+    """
+    Attribute of a server.
+    """
     id: int
     server_id: int
     key: AttributeKey
@@ -29,6 +33,9 @@ class AttributeEntity:
 
 @dataclass(slots=True)
 class AttributesPageEntity:
+    """
+    One page of attributes with the total count.
+    """
     attributes: List[AttributeEntity]
     total: int
     page: int
@@ -36,7 +43,10 @@ class AttributesPageEntity:
 
 @dataclass(slots=True)
 class AttributesGetPageEntity:
-    page: int = 1
+    """
+    Page, search and sorting of a page of attributes.
+    """
+    page: PageNumber = PageNumber(1)
     search: Optional[Search] = None
     sort_field: AttributeSortFieldEnum = AttributeSortFieldEnum.ID
     sort_direction: SortDirectionEnum = SortDirectionEnum.DESC
@@ -44,11 +54,17 @@ class AttributesGetPageEntity:
 
 @dataclass(slots=True)
 class AttributeCreateEntity:
+    """
+    Values of a new attribute of a server.
+    """
     key: AttributeKey
     value: str
 
 @dataclass(slots=True)
 class AttributeUpdateEntity:
+    """
+    Changed values of an attribute of a server. A value that is None does not change.
+    """
     id: int
     key: Optional[AttributeKey] = None
     value: Optional[str] = None

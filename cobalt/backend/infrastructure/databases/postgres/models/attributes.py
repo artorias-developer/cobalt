@@ -10,6 +10,9 @@ from infrastructure.databases.postgres.models import BaseModel
 
 
 class AttributeModel(BaseModel):
+    """
+    Row of the 'servers_attributes' table.
+    """
     __tablename__ = "servers_attributes"
     __table_args__ = (
         UniqueConstraint("server_id", "key", name="uq_server_id_key"),

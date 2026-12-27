@@ -9,15 +9,11 @@ import type { Page, Response } from "@playwright/test"
 import { expect } from "@playwright/test"
 
 /**
- * Navigates to a page with retries on transient network errors.
+ * Opens a page and tries again after a network error, the stack may still be starting.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - url: URL to navigate to.
- * - retries: Number of retry attempts on transient failures.
- *
- * Returns:
- * - Promise<void>.
+ * @param page - Playwright page.
+ * @param url - Address to open.
+ * @param retries - Number of attempts.
  */
 export async function gotoWithRetry(
   page: Page,
@@ -49,15 +45,13 @@ export async function gotoWithRetry(
 }
 
 /**
- * Waits for a specific API response matching a URL pattern and HTTP method.
+ * Waits for a response of the API. Call it before the action that sends the request, otherwise a fast response is missed;
+ * {@link clickAndWaitForApi} does it in the right order.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - urlMatch: Pattern to match against the response URL.
- * - method: HTTP method to match (e.g. "POST", "GET").
- *
- * Returns:
- * - Promise<Response>: the matched response.
+ * @param page - Playwright page.
+ * @param urlMatch - Pattern for the address of the response.
+ * @param method - HTTP method, for example `POST`.
+ * @returns The first matching response.
  */
 export function waitForApi(
   page: Page,
@@ -80,16 +74,13 @@ export function waitForApi(
 }
 
 /**
- * Clicks a locator and waits for the resulting API response.
+ * Clicks an element and waits for the response of the request it sends.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - locatorSelector: CSS selector for the element to click.
- * - urlMatch: Pattern to match against the response URL.
- * - method: HTTP method to match (e.g. "POST", "GET").
- *
- * Returns:
- * - Promise<Response>: the response triggered by the click.
+ * @param page - Playwright page.
+ * @param locatorSelector - CSS selector of the element.
+ * @param urlMatch - Pattern for the address of the response.
+ * @param method - HTTP method, for example `POST`.
+ * @returns The response to the click.
  */
 export async function clickAndWaitForApi(
   page: Page,
@@ -107,13 +98,23 @@ export async function clickAndWaitForApi(
 }
 
 /**
- * Builds a minimal ZIP archive (stored, no compression) in memory.
+ * Chooses an option of a select field by its value, the shown text depends on the language.
  *
- * Parameters:
- * - entries: Map of file names to their text content.
+ * @param page - Playwright page.
+ * @param name - Name of the field.
+ * @param value - Value of the option.
+ */
+export async function selectOption(page: Page, name: string, value: string): Promise<void> {
+  await page.locator(`.select[aria-label="${name}"]`).click()
+  await page.locator(`.select-dropdown .option .value[aria-label="${value}"]`).click()
+  await page.locator(".select-dropdown").waitFor({ state: "hidden" })
+}
+
+/**
+ * Builds a small ZIP archive in memory, without compression, for the upload and extraction tests.
  *
- * Returns:
- * - Buffer: ZIP archive bytes.
+ * @param entries - File names with their text.
+ * @returns Bytes of the archive.
  */
 export function createZip(entries: Record<string, string>): Buffer {
   const crcTable = Array.from({ length: 256 }, (_, n) => {
@@ -121,6 +122,12 @@ export function createZip(entries: Record<string, string>): Buffer {
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
     return c >>> 0
   })
+  /**
+   * Calculates the checksum every ZIP entry has to carry.
+   *
+   * @param data - Content of the entry.
+   * @returns CRC-32 as an unsigned number.
+   */
   const crc32 = (data: Buffer): number => {
     let crc = 0xffffffff
     for (const byte of data) crc = crcTable[(crc ^ byte) & 0xff]! ^ (crc >>> 8)

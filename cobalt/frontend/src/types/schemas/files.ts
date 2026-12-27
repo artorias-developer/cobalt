@@ -8,21 +8,21 @@
 import type { FileType } from "@/types"
 
 /**
- * Represents a files list request.
+ * Query of {@link IHttpFilesApiService.getList}.
  */
 export interface FilesListRequest {
   path: string
 }
 
 /**
- * Represents a file content request.
+ * Query of {@link IHttpFilesApiService.getContent}.
  */
 export interface FileGetContentRequest {
   path: string
 }
 
 /**
- * Represents a file save content request.
+ * Request body of {@link IHttpFilesApiService.saveContent}. `content` replaces the whole file.
  */
 export interface FileSaveContentRequest {
   path: string
@@ -30,7 +30,7 @@ export interface FileSaveContentRequest {
 }
 
 /**
- * Represents a files move request.
+ * Request body of {@link IHttpFilesApiService.move}.
  */
 export interface FilesMoveRequest {
   paths: string[]
@@ -38,7 +38,7 @@ export interface FilesMoveRequest {
 }
 
 /**
- * Represents a file rename request.
+ * Request body of {@link IHttpFilesApiService.rename}. `name` is a name and not a path.
  */
 export interface FileRenameRequest {
   path: string
@@ -46,28 +46,28 @@ export interface FileRenameRequest {
 }
 
 /**
- * Represents a files duplicate request.
+ * Request body of {@link IHttpFilesApiService.duplicate}.
  */
 export interface FilesDuplicateRequest {
   paths: string[]
 }
 
 /**
- * Represents a files delete request.
+ * Request body of {@link IHttpFilesApiService.delete}.
  */
 export interface FilesDeleteRequest {
   paths: string[]
 }
 
 /**
- * Represents a files download request.
+ * Request body of {@link IHttpFilesApiService.download}.
  */
 export interface FilesDownloadRequest {
   paths: string[]
 }
 
 /**
- * Represents a file create request.
+ * Request body of {@link IHttpFilesApiService.create}. `content` is only for files.
  */
 export interface FileCreateRequest {
   path: string
@@ -76,7 +76,7 @@ export interface FileCreateRequest {
 }
 
 /**
- * Represents a files upload request.
+ * Data of {@link IHttpFilesApiService.upload}, sent as a form and not as JSON.
  */
 export interface FilesUploadRequest {
   path: string
@@ -84,7 +84,7 @@ export interface FilesUploadRequest {
 }
 
 /**
- * Represents a files extract request.
+ * Request body of {@link IHttpFilesApiService.extract}. Without `destination_path` the backend chooses the folder.
  */
 export interface FilesExtractRequest {
   path: string

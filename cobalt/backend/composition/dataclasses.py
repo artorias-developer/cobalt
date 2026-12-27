@@ -87,12 +87,18 @@ from presentation.contracts.http.mappers import (
 
 @dataclass(slots=True)
 class SchedulerJob:
+    """
+    Job of the scheduler with the time it runs at.
+    """
     name: str
     instance: AbstractJob
     trigger: Any
 
 @dataclass(slots=True)
 class ManagersContainer:
+    """
+    Managers of the application.
+    """
     i18n: AbstractI18nManager
     events: AbstractEventsManager
     connections: AbstractConnectionsManager
@@ -100,6 +106,9 @@ class ManagersContainer:
 
 @dataclass(slots=True)
 class ClientsContainer:
+    """
+    Clients of the external systems.
+    """
     caches: AbstractCacheClient
     metrics: AbstractMetricsClient
     containers: AbstractContainersClient
@@ -109,6 +118,9 @@ class ClientsContainer:
 
 @dataclass(slots=True)
 class RoutersMappersContainer:
+    """
+    Mappers between the schemas of the API and the DTOs.
+    """
     attributes: AbstractAttributesRouterMapper
     auth: AbstractAuthRouterMapper
     files: AbstractFilesRouterMapper
@@ -123,6 +135,9 @@ class RoutersMappersContainer:
 
 @dataclass(slots=True)
 class ServicesMappersContainer:
+    """
+    Mappers between the entities and the DTOs.
+    """
     attributes: AbstractAttributesServiceMapper
     games: AbstractGamesServiceMapper
     loaders: AbstractLoadersServiceMapper
@@ -135,6 +150,9 @@ class ServicesMappersContainer:
 
 @dataclass(slots=True)
 class RepositoriesMappersContainer:
+    """
+    Mappers between the entities and the database models.
+    """
     attributes: AbstractAttributesRepositoryMapper
     games: AbstractGamesRepositoryMapper
     loaders: AbstractLoadersRepositoryMapper
@@ -145,12 +163,18 @@ class RepositoriesMappersContainer:
 
 @dataclass(slots=True)
 class MappersContainer:
+    """
+    All mappers, grouped by the layer that uses them.
+    """
     routers: RoutersMappersContainer
     services: ServicesMappersContainer
     repositories: RepositoriesMappersContainer
 
 @dataclass(slots=True)
 class ServicesContainer:
+    """
+    Services of the application.
+    """
     attributes: AbstractAttributesService
     auth: AbstractAuthService
     files: AbstractFilesService
@@ -165,6 +189,9 @@ class ServicesContainer:
 
 @dataclass(slots=True)
 class RepositoriesContainer:
+    """
+    Repositories of the application.
+    """
     attributes: AbstractAttributesRepository
     games: AbstractGamesRepository
     loaders: AbstractLoadersRepository
@@ -175,15 +202,22 @@ class RepositoriesContainer:
 
 @dataclass(slots=True)
 class DatabaseContainer:
+    """
+    Repositories and the transactions manager that ties their changes together.
+    """
     repositories: RepositoriesContainer
     transactions_manager: AbstractTransactionsManager
 
 @dataclass(slots=True)
 class ApplicationContainer:
+    """
+    Whole dependency graph of the application. It is built once at startup, and every object in it is shared.
+    """
     logger: AbstractLogger
     hasher: AbstractHasher
     scheduler: AbstractScheduler
     queue: AbstractQueue
+    deletion_queue: AbstractQueue
     managers: ManagersContainer
     clients: ClientsContainer
     mappers: MappersContainer

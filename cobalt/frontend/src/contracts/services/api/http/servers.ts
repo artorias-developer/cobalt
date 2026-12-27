@@ -17,154 +17,106 @@ import type {
 } from "@/types"
 
 /**
- * Interface for servers API service operations.
- * Defines contract for managing game servers.
- * Implementation-agnostic - not tied to any specific HTTP client.
+ * Game servers and their containers. Long operations (install, upgrade, delete) only start here: their progress
+ * comes through {@link IWsServersApiService}. Implemented by {@link HttpServersApiService}.
  */
 export interface IHttpServersApiService {
   /**
-   * Gets a paginated list of servers.
+   * Gets one page of servers.
    *
-   * Parameters:
-   * - params: ServersPageRequest object.
-   *
-   * Returns:
-   * - Promise<ServersPageResponse>: Paginated list of servers.
+   * @param params - Page, search and sorting.
+   * @returns Servers of the page and the page count.
    */
   getPage(params: ServersPageRequest): Promise<ServersPageEntity>
 
   /**
-   * Gets an existing server.
+   * Gets a server with its game, loader and attributes.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<ServerEntity>: Server entity.
+   * @param serverId - Server ID.
+   * @returns The server.
    */
   getOne(serverId: number): Promise<ServerEntity>
 
   /**
-   * Creates a new server.
+   * Creates a server and puts its installation into the queue.
    *
-   * Parameters:
-   * - data: ServerCreateRequest object.
-   *
-   * Returns:
-   * - Promise<ServerEntity>: Created server entity.
+   * @param data - Name, game, loader and version.
+   * @returns The created server, not installed yet.
    */
   createOne(data: ServerCreateRequest): Promise<ServerEntity>
 
   /**
-   * Updates an existing server.
+   * Changes a server. To change the version use {@link IHttpServersApiService.upgradeOne}.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: ServerUpdateRequest object.
-   *
-   * Returns:
-   * - Promise<ServerEntity>: Updated server entity.
+   * @param serverId - Server ID.
+   * @param data - New values; a value that is left out does not change.
+   * @returns The changed server.
    */
   updateOne(serverId: number, data: ServerUpdateRequest): Promise<ServerEntity>
 
   /**
-   * Upgrades an existing server to a specified version.
+   * Puts an upgrade of a server into the queue. A running server is stopped for the upgrade and started after it.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: ServerUpgradeRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
+   * @param data - Version to upgrade to.
    */
   upgradeOne(serverId: number, data: ServerUpgradeRequest): Promise<void>
 
   /**
-   * Deletes an existing server.
+   * Puts the deletion of a server with all its files into the queue.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
    */
   deleteOne(serverId: number): Promise<void>
 
   /**
-   * Deletes multiple existing servers.
+   * Puts the deletion of several servers into the queue.
    *
-   * Parameters:
-   * - ids: List of server IDs.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param ids - Server IDs.
    */
   deleteMany(ids: number[]): Promise<void>
 
   /**
-   * Cancels a running installation or upgrade of an existing server.
+   * Cancels a running installation or upgrade. A canceled installation leaves no files, a canceled upgrade keeps them.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
    */
   cancelOne(serverId: number): Promise<void>
 
   /**
-   * Starts an existing server.
+   * Starts the container of a server.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
    */
   start(serverId: number): Promise<void>
 
   /**
-   * Stops an existing server.
+   * Stops a server and waits until the game has saved the world, which may take up to a minute.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
    */
   stop(serverId: number): Promise<void>
 
   /**
-   * Restarts an existing server.
+   * Stops a server like {@link IHttpServersApiService.stop} and starts it again.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
    */
   restart(serverId: number): Promise<void>
 
   /**
-   * Executes a command inside the server container.
+   * Sends a command to the game console. The answer of the game appears in the logs.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: ServerExecuteRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
+   * @param data - Command text.
    */
   execute(serverId: number, data: ServerExecuteRequest): Promise<void>
 
   /**
-   * Gets the server container status.
+   * Gets the state of the container.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<ServerStatusEntity>: Server status entity.
+   * @param serverId - Server ID.
+   * @returns Whether the server is running and its port.
    */
   status(serverId: number): Promise<ServerStatusEntity>
 }

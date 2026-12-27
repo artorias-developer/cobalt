@@ -13,7 +13,7 @@ from domain.value_objects import AbstractValueObject
 @dataclass(frozen=True, slots=True)
 class RoleName(AbstractValueObject):
     """
-    Role name value object.
+    Name of a role.
     """
     value: str
 
@@ -26,10 +26,14 @@ class RoleName(AbstractValueObject):
         Validates the role name.
 
         Parameters:
-        - value: Value to validate.
+        - None.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the value is too short, if the value is too long, or if the value has characters that are
+          not allowed.
         """
         self._validate_length(
             value=self.value,

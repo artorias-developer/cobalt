@@ -16,6 +16,9 @@ from presentation.http.fastapi.v1.schemas.loaders import LoaderSchema
 
 
 class GameSchema(BaseModel):
+    """
+    Game in a response.
+    """
     id: int = Field(
         ...,
         title="Game id",
@@ -69,6 +72,9 @@ class GameSchema(BaseModel):
     )
 
 class GameShortSchema(BaseModel):
+    """
+    Game without its loaders in a response.
+    """
     id: int = Field(
         ...,
         title="Game id",
@@ -106,6 +112,9 @@ class GameShortSchema(BaseModel):
     )
 
 class GamesPageSchema(BaseModel):
+    """
+    One page of games with the total count in a response.
+    """
     games: List[GameSchema] = Field(
         ...,
         title="Games",
@@ -160,6 +169,9 @@ class GamesPageSchema(BaseModel):
     )
 
 class GamesGetPageSchema(BaseModel):
+    """
+    Query of a page of games with the page, search and sorting.
+    """
     page: int = Field(
         1,
         title="Page",

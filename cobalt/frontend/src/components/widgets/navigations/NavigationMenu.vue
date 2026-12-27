@@ -77,7 +77,7 @@ import { useRouter } from "vue-router"
 import { useNotification } from "@kyvg/vue3-notification"
 
 import { useUserStore } from "@/stores"
-import { HTTP_AUTH_API_SERVICE_KEY, WS_CLIENT_KEY } from "@/constants"
+import { HTTP_AUTH_API_SERVICE_KEY, WS_CLIENT_KEY, WS_URL } from "@/constants"
 import {
   type RouteMenuButton,
   type LinkMenuButton,
@@ -85,6 +85,7 @@ import {
   PermissionEnum,
   RouteEnum
 } from "@/types"
+import { getErrorMessage } from "@/helpers"
 
 import ButtonGhost from "@/components/ui/buttons/ButtonGhost.vue"
 import RouteGhost from "@/components/ui/routes/RouteGhost.vue"
@@ -116,6 +117,11 @@ const { notify } = useNotification()
 const { t } = useI18n()
 const router = useRouter()
 
+/**
+ * Links to the pages of the dashboard. A page the user may not open has no link.
+ *
+ * @returns Buttons for {@link RouteGhost}.
+ */
 const generalButtons = computed((): Array<RouteMenuButton> => [
   {
     type: "router-link",
@@ -169,6 +175,11 @@ const generalButtons = computed((): Array<RouteMenuButton> => [
   }
 ])
 
+/**
+ * Links to other sites and the sign-out button.
+ *
+ * @returns Buttons of both kinds, `type` tells which one it is.
+ */
 const otherButtons = computed((): Array<LinkMenuButton | ActionMenuButton> => [
   {
     type: "a",
@@ -192,79 +203,60 @@ const otherButtons = computed((): Array<LinkMenuButton | ActionMenuButton> => [
 ])
 
 /**
- * Handles the user logout action.
- * Calls the auth API to invalidate the session and redirects to the login page.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Ends the session, forgets the user and opens the login page.
  */
 async function handleLogout(): Promise<void> {
   try {
+    // First: the server closes the connections of this session, which must not look like an expired session here.
+    wsClient.disconnect()
+
     await httpAuthApiService.logout()
     userStore.clearUser()
-    wsClient.disconnect()
 
     await router.push({
       name: RouteEnum.LOGIN
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
+    wsClient.connect(WS_URL)
+
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("nav.menu.logout.error")
+      text: getErrorMessage(error, t("nav.menu.logout.error"))
     })
   }
 }
 
 /**
- * Checks whether the current user has access to view dashboard.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.DASHBOARD_VIEW}.
  */
 const hasDashboardViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.DASHBOARD_VIEW)
 )
 
 /**
- * Checks whether the current user has access to view servers.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVERS_VIEW}.
  */
 const hasServersViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVERS_VIEW)
 )
 
 /**
- * Checks whether the current user has access to view users.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.USERS_VIEW}.
  */
 const hasUsersViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.USERS_VIEW)
 )
 
 /**
- * Checks whether the current user has access to view roles.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.ROLES_VIEW}.
  */
 const hasRolesViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.ROLES_VIEW)

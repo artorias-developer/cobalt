@@ -6,19 +6,15 @@
  */
 
 /**
- * Interface for DOM document utility operations.
- * Defines contract for working with CSS variables and document properties.
- * Implementation-agnostic - not tied to any specific DOM API.
+ * Access to the styles of the page for code that cannot use CSS, such as the charts drawn on a canvas.
+ * Implemented by {@link DocumentHelper}.
  */
 export interface IDocumentHelper {
   /**
-   * Retrieves the value of a CSS variable from the root (`:root`) element.
+   * Reads a CSS variable of the current theme from the `:root` element.
    *
-   * Parameters:
-   * - key: The name of the CSS variable to retrieve, including the `--` prefix.
-   *
-   * Returns:
-   * - string: The trimmed value of the CSS variable.
+   * @param key - Name of the variable with the `--` prefix.
+   * @returns Value without surrounding spaces, an empty string if the variable does not exist.
    */
   getRootStyle(key: string): string
 }

@@ -26,13 +26,14 @@ from composition.dataclasses import RepositoriesMappersContainer
 
 def create_postgres_attributes_repository_mapper() -> AbstractAttributesRepositoryMapper:
     """
-    Creates the attributes repository mapper.
+    Creates the attributes repository mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractAttributesRepositoryMapper: AbstractAttributesRepositoryMapper object.
+    - AbstractAttributesRepositoryMapper: :class:`AttributesRepositoryMapper` that is ready to use.
     """
     return AttributesRepositoryMapper()
 
@@ -40,13 +41,14 @@ def create_postgres_games_repository_mapper(
     loaders_mapper: AbstractLoadersRepositoryMapper
 ) -> AbstractGamesRepositoryMapper:
     """
-    Creates the games repository mapper.
+    Creates the games repository mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - loaders_mapper: AbstractLoadersRepositoryMapper object.
+    - loaders_mapper: :class:`AbstractLoadersRepositoryMapper` for the conversions.
 
     Returns:
-    - AbstractGamesRepositoryMapper: AbstractGamesRepositoryMapper object.
+    - AbstractGamesRepositoryMapper: :class:`GamesRepositoryMapper` that is ready to use.
     """
     return GamesRepositoryMapper(
         loaders_mapper=loaders_mapper
@@ -54,25 +56,27 @@ def create_postgres_games_repository_mapper(
 
 def create_postgres_loaders_repository_mapper() -> AbstractLoadersRepositoryMapper:
     """
-    Creates the loaders repository mapper.
+    Creates the loaders repository mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractLoadersRepositoryMapper: AbstractLoadersRepositoryMapper object.
+    - AbstractLoadersRepositoryMapper: :class:`LoadersRepositoryMapper` that is ready to use.
     """
     return LoadersRepositoryMapper()
 
 def create_postgres_roles_repository_mapper() -> AbstractRolesRepositoryMapper:
     """
-    Creates the roles repository mapper.
+    Creates the roles repository mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractRolesRepositoryMapper: AbstractRolesRepositoryMapper object.
+    - AbstractRolesRepositoryMapper: :class:`RolesRepositoryMapper` that is ready to use.
     """
     return RolesRepositoryMapper()
 
@@ -82,15 +86,16 @@ def create_postgres_servers_repository_mapper(
     loaders_mapper: AbstractLoadersRepositoryMapper
 ) -> AbstractServersRepositoryMapper:
     """
-    Creates the servers repository mapper.
+    Creates the servers repository mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - attributes_mapper: AbstractAttributesRepositoryMapper object.
-    - games_mapper: AbstractGamesRepositoryMapper object.
-    - loaders_mapper: AbstractLoadersRepositoryMapper object.
+    - attributes_mapper: :class:`AbstractAttributesRepositoryMapper` for the conversions.
+    - games_mapper: :class:`AbstractGamesRepositoryMapper` for the conversions.
+    - loaders_mapper: :class:`AbstractLoadersRepositoryMapper` for the conversions.
 
     Returns:
-    - AbstractServersRepositoryMapper: AbstractServersRepositoryMapper object.
+    - AbstractServersRepositoryMapper: :class:`ServersRepositoryMapper` that is ready to use.
     """
     return ServersRepositoryMapper(
         attributes_mapper=attributes_mapper,
@@ -100,13 +105,14 @@ def create_postgres_servers_repository_mapper(
 
 def create_postgres_settings_repository_mapper() -> AbstractSettingsRepositoryMapper:
     """
-    Creates the settings repository mapper.
+    Creates the settings repository mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractSettingsRepositoryMapper: AbstractSettingsRepositoryMapper object.
+    - AbstractSettingsRepositoryMapper: :class:`SettingsRepositoryMapper` that is ready to use.
     """
     return SettingsRepositoryMapper()
 
@@ -115,14 +121,15 @@ def create_postgres_users_repository_mapper(
     settings_mapper: AbstractSettingsRepositoryMapper
 ) -> AbstractUsersRepositoryMapper:
     """
-    Creates the users repository mapper.
+    Creates the users repository mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - roles_mapper: AbstractRolesRepositoryMapper object.
-    - settings_mapper: AbstractSettingsRepositoryMapper object.
+    - roles_mapper: :class:`AbstractRolesRepositoryMapper` for the conversions.
+    - settings_mapper: :class:`AbstractSettingsRepositoryMapper` for the conversions.
 
     Returns:
-    - AbstractUsersRepositoryMapper: AbstractUsersRepositoryMapper object.
+    - AbstractUsersRepositoryMapper: :class:`UsersRepositoryMapper` that is ready to use.
     """
     return UsersRepositoryMapper(
         roles_mapper=roles_mapper,
@@ -131,13 +138,14 @@ def create_postgres_users_repository_mapper(
 
 def create_postgres_repositories_mappers() -> RepositoriesMappersContainer:
     """
-    Creates the repositories mappers.
+    Creates the repositories mappers. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - RepositoriesMappersContainer: RepositoriesMappersContainer object.
+    - RepositoriesMappersContainer: :class:`RepositoriesMappersContainer` that is ready to use.
     """
     loaders_repository_mapper = create_postgres_loaders_repository_mapper()
 

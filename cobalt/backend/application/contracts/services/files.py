@@ -25,7 +25,7 @@ from application.dtos import (
 
 class AbstractFilesService(ABC):
     """
-    Abstract files service.
+    Files of the game servers. Implemented by :class:`FilesService`.
     """
 
     @abstractmethod
@@ -35,14 +35,18 @@ class AbstractFilesService(ABC):
         dto: FilesGetListDto
     ) -> FilesListDto:
         """
-        Gets a list of files in the given directory.
+        Lists a directory, directories first.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesGetListDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesGetListDto`.
 
         Returns:
-        - FilesListDto: FilesListDto object.
+        - FilesListDto: :class:`FilesListDto` that was found.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - NotFoundError: If the path does not exist, or if the path is not a directory.
         """
         ...
 
@@ -53,14 +57,19 @@ class AbstractFilesService(ABC):
         dto: FileGetContentDto
     ) -> FileContentDto:
         """
-        Gets the content of a file.
+        Reads a text file for the editor.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FileGetContentDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FileGetContentDto`.
 
         Returns:
-        - FileContentDto: FileContentDto object.
+        - FileContentDto: :class:`FileContentDto` that was found.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - NotFoundError: If the file does not exist, or if the path is not a file.
+        - ConflictError: If the file is too large for the editor.
         """
         ...
 
@@ -71,14 +80,19 @@ class AbstractFilesService(ABC):
         dto: FileSaveContentDto
     ) -> None:
         """
-        Saves the content of a file.
+        Replaces the text of an existing file.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FileSaveContentDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FileSaveContentDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - NotFoundError: If the file does not exist, or if the path is not a file.
+        - ConflictError: If the file is not UTF-8 text, or if the file is too large for the editor.
         """
         ...
 
@@ -89,14 +103,18 @@ class AbstractFilesService(ABC):
         dto: FileCreateDto
     ) -> None:
         """
-        Creates a new file.
+        Creates a file or a directory.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FileCreateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FileCreateDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - ConflictError: If the path already exists.
         """
         ...
 
@@ -107,14 +125,20 @@ class AbstractFilesService(ABC):
         dto: FilesUploadDto
     ) -> None:
         """
-        Uploads one or multiple files to the given directory.
+        Uploads files to a directory. They are read in chunks and never held in memory as a whole.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesUploadDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesUploadDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path is not a directory, or if the path does not exist.
+        - ConflictError: If a directory has the name of an uploaded file.
         """
         ...
 
@@ -125,14 +149,19 @@ class AbstractFilesService(ABC):
         dto: FilesDownloadDto
     ) -> AsyncIterable[bytes]:
         """
-        Streams one or multiple files/directories as a zip archive.
+        Packs files and directories into a ZIP archive while it is being sent, so no temporary file is needed.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesDownloadDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesDownloadDto`.
 
         Returns:
         - AsyncIterable: Zip archive byte chunks.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path does not exist.
         """
         ...
 
@@ -143,14 +172,22 @@ class AbstractFilesService(ABC):
         dto: FilesMoveDto
     ) -> None:
         """
-        Moves one or multiple files/directories to the destination path.
+        Moves files and directories to another directory. It stops at the first name that is taken there, what was moved
+        before stays moved.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesMoveDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesMoveDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the destination does not exist, if the destination is not a directory, or if the path does
+          not exist.
+        - ConflictError: If a directory would be moved into itself, or if the name is taken.
         """
         ...
 
@@ -161,14 +198,20 @@ class AbstractFilesService(ABC):
         dto: FileRenameDto
     ) -> None:
         """
-        Renames a file or directory.
+        Renames a file or directory, it stays in its directory.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FileRenameDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FileRenameDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the name is not a plain file name, if the path is the server root itself, or if the path
+          is outside the server root.
+        - NotFoundError: If the path does not exist.
+        - ConflictError: If the name is taken, or if a directory would be overwritten.
         """
         ...
 
@@ -179,14 +222,19 @@ class AbstractFilesService(ABC):
         dto: FilesDuplicateDto
     ) -> None:
         """
-        Duplicates one or multiple files/directories.
+        Copies files and directories next to the originals.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesDuplicateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesDuplicateDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path does not exist.
         """
         ...
 
@@ -197,14 +245,22 @@ class AbstractFilesService(ABC):
         dto: FilesExtractDto
     ) -> None:
         """
-        Extracts a ZIP archive to the destination path.
+        Extracts a ZIP archive that is already on the server.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesExtractDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesExtractDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, if an entry
+          of the archive points outside the destination, or if an entry of the archive has a name that is not allowed.
+        - NotFoundError: If the file does not exist, if the path is not a file, or if the destination is not a
+          directory.
+        - ConflictError: If the archive is damaged or is not a ZIP file, if the archive has too many entries, if the
+          path already exists, or if the content is too large.
         """
         ...
 
@@ -215,13 +271,18 @@ class AbstractFilesService(ABC):
         dto: FilesDeleteDto
     ) -> None:
         """
-        Deletes one or multiple files/directories.
+        Deletes files and directories with everything inside.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesDeleteDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesDeleteDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path does not exist.
         """
         ...

@@ -7,6 +7,9 @@ from enum import StrEnum
 
 
 class ServerSortFieldEnum(StrEnum):
+    """
+    Fields the servers can be sorted by.
+    """
     ID = "id"
     NAME = "name"
     GAME_ID = "game_id"
@@ -17,7 +20,8 @@ class ServerSortFieldEnum(StrEnum):
 
 class ServerStateEnum(StrEnum):
     """
-    Server state enum.
+    Steps in the life of a server: installation, upgrade and deletion. Whether it runs is not a state, see
+    :class:`ContainerStatus`.
     """
     PENDING = "pending"
     INSTALLATION = "installation"
@@ -27,3 +31,5 @@ class ServerStateEnum(StrEnum):
     UPGRADING = "upgrading"
     UPGRADE_FAILED = "upgrade_failed"
     UPGRADE_CANCELED = "upgrade_canceled"
+    DELETING = "deleting"
+    DELETE_FAILED = "delete_failed"

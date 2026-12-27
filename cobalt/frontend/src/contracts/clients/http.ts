@@ -6,71 +6,55 @@
  */
 
 /**
- * Interface for HTTP client operations.
- * Defines contract for making HTTP requests.
- * Implementation-agnostic - not tied to any specific HTTP library.
+ * HTTP client the API services are built on. The services depend on this interface and not on a library,
+ * so the library can be replaced in one place. Implemented by {@link HttpAxiosClient}.
  */
 export interface IHttpClient {
   /**
-   * Perform a GET request.
+   * Performs a GET request.
    *
-   * Parameters:
-   * - url: Request URL path.
-   * - config: Optional request configuration.
-   *
-   * Returns:
-   * - Promise<T>: Promise resolving to response data of type T.
+   * @param url - Path of the endpoint, starting with `/api`.
+   * @param config - Extra request options, for example `params` with the query parameters.
+   * @returns Body of the response as `T`. The type is not checked at runtime.
    */
-  get<T = any>(url: string, config?: Record<string, any>): Promise<T>
+  get<T = unknown>(url: string, config?: Record<string, unknown>): Promise<T>
 
   /**
-   * Perform a POST request.
+   * Performs a POST request.
    *
-   * Parameters:
-   * - url: Request URL path.
-   * - data: Request body data.
-   * - config: Optional request configuration.
-   *
-   * Returns:
-   * - Promise<T>: Promise resolving to response data of type T.
+   * @param url - Path of the endpoint, starting with `/api`.
+   * @param data - Request body: an object is sent as JSON, a `FormData` as a file upload.
+   * @param config - Extra request options, for example `onUploadProgress` or `responseType`.
+   * @returns Body of the response as `T`. The type is not checked at runtime.
    */
-  post<T = any>(url: string, data?: any, config?: Record<string, any>): Promise<T>
+  post<T = unknown>(url: string, data?: unknown, config?: Record<string, unknown>): Promise<T>
 
   /**
-   * Perform a PUT request.
+   * Performs a PUT request.
    *
-   * Parameters:
-   * - url: Request URL path.
-   * - data: Request body data.
-   * - config: Optional request configuration.
-   *
-   * Returns:
-   * - Promise<T>: Promise resolving to response data of type T.
+   * @param url - Path of the endpoint, starting with `/api`.
+   * @param data - Request body, sent as JSON.
+   * @param config - Extra request options.
+   * @returns Body of the response as `T`. The type is not checked at runtime.
    */
-  put<T = any>(url: string, data?: any, config?: Record<string, any>): Promise<T>
+  put<T = unknown>(url: string, data?: unknown, config?: Record<string, unknown>): Promise<T>
 
   /**
-   * Perform a PATCH request.
+   * Performs a PATCH request.
    *
-   * Parameters:
-   * - url: Request URL path.
-   * - data: Request body data.
-   * - config: Optional request configuration.
-   *
-   * Returns:
-   * - Promise<T>: Promise resolving to response data of type T.
+   * @param url - Path of the endpoint, starting with `/api`.
+   * @param data - Request body, sent as JSON. The backend changes only the fields that are present.
+   * @param config - Extra request options.
+   * @returns Body of the response as `T`. The type is not checked at runtime.
    */
-  patch<T = any>(url: string, data?: any, config?: Record<string, any>): Promise<T>
+  patch<T = unknown>(url: string, data?: unknown, config?: Record<string, unknown>): Promise<T>
 
   /**
-   * Perform a DELETE request.
+   * Performs a DELETE request.
    *
-   * Parameters:
-   * - url: Request URL path.
-   * - config: Optional request configuration.
-   *
-   * Returns:
-   * - Promise<T>: Promise resolving to response data of type T.
+   * @param url - Path of the endpoint, starting with `/api`.
+   * @param config - Extra request options, for example `data` with the list of IDs to delete.
+   * @returns Body of the response as `T`. The type is not checked at runtime.
    */
-  delete<T = any>(url: string, config?: Record<string, any>): Promise<T>
+  delete<T = unknown>(url: string, config?: Record<string, unknown>): Promise<T>
 }

@@ -1,12 +1,12 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 /**
- * Counts completed Docker BuildKit steps from plain progress output.
+ * Counts completed BuildKit steps in the plain output of `docker build`, so {@link ComposeDeployer} can show real progress.
  */
 export class BuildStepCounter {
   static STEP_START_PATTERN = /^#(\d+)\s+\[([^\]]*?)\s*(\d+)\/(\d+)\]/;
@@ -16,11 +16,7 @@ export class BuildStepCounter {
   /**
    * Creates an empty counter.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - BuildStepCounter: A new counter instance.
+   * @returns {BuildStepCounter} A new counter instance.
    */
   constructor() {
     this.stageNameByStepId = new Map();
@@ -30,11 +26,8 @@ export class BuildStepCounter {
   /**
    * Processes one output line.
    *
-   * Parameters:
-   * - line (string): A cleaned line of build output.
-   *
-   * Returns:
-   * - boolean: True when the number of completed steps changed.
+   * @param {string} line - A cleaned line of build output.
+   * @returns {boolean} True when the number of completed steps changed.
    */
   handleLine(line) {
     const startMatch = line.match(BuildStepCounter.STEP_START_PATTERN);
@@ -61,11 +54,7 @@ export class BuildStepCounter {
   /**
    * Total number of known steps.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - number: The step count.
+   * @returns {number} The step count.
    */
   get totalSteps() {
     let total = 0;
@@ -76,11 +65,7 @@ export class BuildStepCounter {
   /**
    * Number of completed steps.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - number: The completed step count.
+   * @returns {number} The completed step count.
    */
   get completedSteps() {
     let completed = 0;
@@ -93,11 +78,7 @@ export class BuildStepCounter {
   /**
    * Completion fraction, capped so a build is never reported finished before it exits.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - number: A value between 0 and 0.99.
+   * @returns {number} A value between 0 and 0.99.
    */
   get fraction() {
     const total = this.totalSteps;

@@ -7,5 +7,8 @@ from enum import StrEnum
 
 
 class EnvironmentEnum(StrEnum):
+    """
+    Environment the application runs in.
+    """
     DEVELOPMENT = "dev"
     PRODUCTION = "prod"

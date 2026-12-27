@@ -17,7 +17,6 @@
           ref="menuRef"
           class="actions-button-items"
           :style="style"
-          @keydown.esc="close"
         >
           <button
             v-for="item in items"
@@ -56,13 +55,7 @@ const menuRef = ref<HTMLElement | null>(null)
 const style = ref<Record<string, string>>({})
 
 /**
- * Toggles the menu open or closed.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Opens the menu, or closes it if it is open.
  */
 function toggle(): void {
   isOpen.value = !isOpen.value
@@ -70,25 +63,15 @@ function toggle(): void {
 
 /**
  * Closes the menu.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
  */
 function close(): void {
   isOpen.value = false
 }
 
 /**
- * Closes the menu when clicking outside the component.
+ * Closes the menu after a click next to it.
  *
- * Parameters:
- * - event: Click event.
- *
- * Returns:
- * - void.
+ * @param event - Click anywhere on the page.
  */
 function handleClickOutside(event: MouseEvent): void {
   const target = event.target as Node
@@ -103,14 +86,23 @@ function handleClickOutside(event: MouseEvent): void {
 }
 
 /**
+ * Closes the open menu on Escape. It listens in the capture phase and stops the event, so it runs before
+ * {@link Popup} and the popup around the menu stays open.
+ *
+ * @param event - Key press anywhere on the page.
+ */
+function handleEscape(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || !isOpen.value) return
+
+  event.stopPropagation()
+  close()
+}
+
+/**
  * Computes menu position when it opens, opening upward if there is
  * insufficient space below.
  *
- * Parameters:
- * - value: Whether the menu is opening or closing.
- *
- * Returns:
- * - Promise<void>.
+ * @param value - Whether the menu is opening or closing.
  */
 watch(isOpen, async (value: boolean): Promise<void> => {
   if (!value || !triggerRef.value || !menuRef.value) return
@@ -144,10 +136,12 @@ watch(isOpen, async (value: boolean): Promise<void> => {
 
 onMounted(() => {
   document.addEventListener("click", handleClickOutside)
+  document.addEventListener("keydown", handleEscape, { capture: true })
 })
 
 onUnmounted(() => {
   document.removeEventListener("click", handleClickOutside)
+  document.removeEventListener("keydown", handleEscape, { capture: true })
 })
 </script>
 

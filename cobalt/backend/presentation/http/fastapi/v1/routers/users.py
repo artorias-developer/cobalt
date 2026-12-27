@@ -26,7 +26,8 @@ from presentation.http.fastapi.v1.schemas import (
 
 class HttpUsersRouter(AbstractHttpUsersRouter, HttpBaseRouter):
     """
-    Handles HTTP routes for users operations.
+    HTTP endpoints of the users. The router checks the permissions and converts the data, the work is done by
+    :class:`AbstractUsersService`.
     """
     router: APIRouter
     users_service: AbstractUsersService
@@ -47,7 +48,7 @@ class HttpUsersRouter(AbstractHttpUsersRouter, HttpBaseRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -161,13 +162,17 @@ class HttpUsersRouter(AbstractHttpUsersRouter, HttpBaseRouter):
         schema: UsersGetPageSchema = Depends()
     ) -> UsersPageSchema:
         """
-        Gets a paginated list of users.
+        Gets one page of users. See :meth:`AbstractUsersService.get_page`.
 
         Parameters:
-        - schema: UsersGetPageSchema object.
+        - schema: :class:`UsersGetPageSchema` with the page, search and sorting.
 
         Returns:
-        - UsersPageSchema: UsersPageSchema object.
+        - UsersPageSchema: :class:`UsersPageSchema` with the rows and the total count.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         request_dto = self.users_mapper.get_page_schema_to_dto(
             schema=schema
@@ -186,13 +191,13 @@ class HttpUsersRouter(AbstractHttpUsersRouter, HttpBaseRouter):
         request: Request
     ) -> UserMeSchema:
         """
-        Gets the currently authenticated user.
+        Gets the signed-in user with the settings.
 
         Parameters:
-        - request: Request object.
+        - request: Request of the client.
 
         Returns:
-        - UserMeSchema: UserMeSchema object.
+        - UserMeSchema: :class:`UserMeSchema` that was found.
         """
         return self.users_mapper.dto_to_me_schema(
             dto=request.state.user
@@ -203,13 +208,16 @@ class HttpUsersRouter(AbstractHttpUsersRouter, HttpBaseRouter):
         user_id: int
     ) -> UserSchema:
         """
-        Gets an existing user.
+        Gets a user by the ID. See :meth:`AbstractUsersService.get_one_by_id`.
 
         Parameters:
-        - user_id: User ID.
+        - user_id: ID of the user.
 
         Returns:
-        - UserSchema: UserSchema object.
+        - UserSchema: :class:`UserSchema` that was found.
+
+        Raises:
+        - NotFoundError: If the user does not exist.
         """
         response_dto = await self.users_service.get_one_by_id(
             user_id=user_id
@@ -224,13 +232,19 @@ class HttpUsersRouter(AbstractHttpUsersRouter, HttpBaseRouter):
         schema: UserCreateSchema = Body(...)
     ) -> UserSchema:
         """
-        Creates a new user.
+        Creates a user. See :meth:`AbstractUsersService.create_one`.
 
         Parameters:
-        - schema: UserCreateSchema object.
+        - schema: :class:`UserCreateSchema` with the values of the new user.
 
         Returns:
-        - UserSchema: UserSchema object.
+        - UserSchema: :class:`UserSchema` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the role does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         request_dto = self.users_mapper.create_schema_to_dto(
             schema=schema
@@ -250,14 +264,20 @@ class HttpUsersRouter(AbstractHttpUsersRouter, HttpBaseRouter):
         schema: UserUpdateSchema = Body(...)
     ) -> UserSchema:
         """
-        Updates an existing user.
+        Changes a user. See :meth:`AbstractUsersService.update_one`.
 
         Parameters:
-        - user_id: User ID.
-        - schema: UserUpdateSchema object.
+        - user_id: ID of the user.
+        - schema: :class:`UserUpdateSchema` with the changed values.
 
         Returns:
-        - UserSchema: UserSchema object.
+        - UserSchema: :class:`UserSchema` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the role does not exist, or if the user does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         request_dto = self.users_mapper.update_schema_to_dto(
             schema=schema
@@ -277,13 +297,16 @@ class HttpUsersRouter(AbstractHttpUsersRouter, HttpBaseRouter):
         user_id: int
     ) -> Response:
         """
-        Deletes an existing user.
+        Deletes a user. See :meth:`AbstractUsersService.delete_one`.
 
         Parameters:
-        - user_id: User ID.
+        - user_id: ID of the user.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - NotFoundError: If the user does not exist.
         """
         await self.users_service.delete_one(
             user_id=user_id
@@ -298,13 +321,18 @@ class HttpUsersRouter(AbstractHttpUsersRouter, HttpBaseRouter):
         schema: UsersDeleteSchema = Body(...)
     ) -> Response:
         """
-        Deletes multiple existing users.
+        Deletes several users with one statement. IDs that do not exist are skipped. See
+        :meth:`AbstractUsersService.delete_many`.
 
         Parameters:
-        - schema: UsersDeleteSchema object.
+        - schema: :class:`UsersDeleteSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If none of the users exists.
         """
         await self.users_service.delete_many(
             user_ids=schema.root

@@ -16,7 +16,7 @@ from application.dtos import (
 
 class AbstractAuthService(ABC):
     """
-    Abstract auth service.
+    Sign-in, sessions and own credentials. Implemented by :class:`AuthService`.
     """
 
     @abstractmethod
@@ -26,14 +26,20 @@ class AbstractAuthService(ABC):
         old_session_id: Optional[str] = None
     ) -> AuthSessionDto:
         """
-        Authenticates user and creates session.
+        Checks the login and the password and creates a session. The errors for an unknown login and a wrong password
+        are the same, so logins cannot be guessed.
 
         Parameters:
-        - dto: AuthLoginDto object.
+        - dto: :class:`AuthLoginDto`.
         - old_session_id: Old session ID.
 
         Returns:
-        - AuthSessionDto: AuthSessionDto object.
+        - AuthSessionDto: :class:`AuthSessionDto`.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - AuthenticationError: If the login or the password is wrong.
+        - UnexpectedError: If the cache cannot be reached.
         """
         ...
 
@@ -43,13 +49,16 @@ class AbstractAuthService(ABC):
         session_id: str
     ) -> None:
         """
-        Deletes user session.
+        Ends a session.
 
         Parameters:
-        - session_id: Session ID.
+        - session_id: ID from the session cookie.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached.
         """
         ...
 
@@ -61,16 +70,22 @@ class AbstractAuthService(ABC):
         session_id: Optional[str] = None
     ) -> None:
         """
-        Updates user login and/or password.
-        A new password ends every other session of the user; the given current session stays valid.
+        Updates user login and/or password. A new password ends every other session of the user; the given current
+        session stays valid.
 
         Parameters:
-        - user_id: User ID.
-        - dto: AuthUpdateCredentialsDto object.
+        - user_id: ID of the user.
+        - dto: :class:`AuthUpdateCredentialsDto`.
         - session_id: Current session ID.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the user does not exist, or if the role does not exist.
+        - ValidationError: If the new password comes without the current one, or if a value is not valid.
+        - ConflictError: If the current password is wrong, or if the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason, or if the cache cannot be reached.
         """
         ...
 
@@ -83,9 +98,12 @@ class AbstractAuthService(ABC):
         Gets session by ID.
 
         Parameters:
-        - session_id: Session ID.
+        - session_id: ID from the session cookie.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto` that was found, or None if it does not exist.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached.
         """
         ...

@@ -41,10 +41,10 @@ def create_apscheduler_jobs(
     Creates apscheduler jobs.
 
     Parameters:
-    - services: ServicesContainer object.
-    - managers: ManagersContainer object.
-    - logger: AbstractLogger object.
-    - game_modules: Game modules dictionary.
+    - services: Services of the application.
+    - managers: Managers of the application.
+    - logger: Logger of the application.
+    - game_modules: Enabled game modules by their names.
 
     Returns:
     - List: List of apscheduler jobs.
@@ -130,13 +130,14 @@ def create_apscheduler_scheduler(
     logger: AbstractLogger
 ) -> AbstractScheduler:
     """
-    Creates the Apscheduler scheduler.
+    Creates the Apscheduler scheduler. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - logger: AbstractLogger object.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractScheduler: AbstractScheduler object.
+    - AbstractScheduler: :class:`ApschedulerScheduler` that is ready to use.
     """
     apscheduler_client = AsyncIOScheduler()
 
