@@ -54,6 +54,7 @@ class CacheConstants:
 
     METRICS_HOST_DISK_KEY: str = "metrics:host:disk"
 
-    SESSION_KEY: str = "session:{session_id}"
+    SESSION_KEYS_PREFIX: str = "session:"
+    SESSION_KEY: str = "session:{session_hash}"
     SESSION_VALUE: str = "{user_id}:{sessions_version}"
     SESSION_VALUE_SEPARATOR: str = ":"

@@ -3,6 +3,9 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
+from pathlib import Path
+from re import search
+
 import pytest
 from fastapi import status
 
@@ -150,3 +153,16 @@ class TestUpdateCredentials:
 
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json() == {"message": "Invalid current password"}
+
+
+class TestLoginLimit:
+    @pytest.mark.parametrize("environment", ["dev", "prod"])
+    def test_nginx_limits_login_route(self, client, environment):
+        config = (Path(__file__).parents[3] / f"build/{environment}/nginx/configs/nginx.conf").read_text()
+
+        limited_path = search(r"map \$uri \$login_client \{\s*(\S+) \$binary_remote_addr;", config).group(1)
+
+        assert limited_path == f"{URL}/login"
+        assert client.post(limited_path).status_code != status.HTTP_404_NOT_FOUND
+        assert "limit_req_zone $login_client zone=login:" in config
+        assert "limit_req zone=login " in config

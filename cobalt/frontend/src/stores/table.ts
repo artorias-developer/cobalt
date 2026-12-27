@@ -1,7 +1,7 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
@@ -10,17 +10,19 @@ import { ref } from "vue"
 
 import type { SortState, TableState } from "@/types"
 
+/**
+ * Selected rows, sorting, page and search of every table. They live here because several components work with them:
+ * the table, its search field and the buttons for the selected rows. Every table has its own ID and forgets
+ * its state with {@link useTableStore.clear} when its page is closed.
+ */
 export const useTableStore = defineStore("table", () => {
   const tables = ref<Map<string, TableState>>(new Map())
 
   /**
-   * Returns existing table state or initializes a new one with defaults.
+   * Gets the state of a table. A new one has nothing selected and shows the first page without sorting.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   *
-   * Returns:
-   * - TableState.
+   * @param tableId - Table ID.
+   * @returns State that can be changed.
    */
   function ensure(tableId: string): TableState {
     if (!tables.value.has(tableId)) {
@@ -37,55 +39,43 @@ export const useTableStore = defineStore("table", () => {
   }
 
   /**
-   * Returns the set of selected row ids for a table.
+   * Gets the selected rows of all pages.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   *
-   * Returns:
-   * - Set<string | number>.
+   * @param tableId - Table ID.
+   * @returns Row IDs.
    */
   function getSelected(tableId: string): Set<string | number> {
     return ensure(tableId).selected
   }
 
   /**
-   * Returns current selection version (increments on every selection change).
-   * Use as a reactive dependency to track Set mutations.
+   * Gets a number that grows with every change of the selection. A `computed` reads it to notice
+   * changes inside the same `Set`.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   *
-   * Returns:
-   * - number.
+   * @param tableId - Table ID.
+   * @returns Number of changes.
    */
   function getSelectionVersion(tableId: string): number {
     return ensure(tableId).selectionVersion
   }
 
   /**
-   * Checks whether a specific row is selected.
+   * Checks whether a row is selected.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   * - id: string | number - unique identifier of the row.
-   *
-   * Returns:
-   * - boolean.
+   * @param tableId - Table ID.
+   * @param id - Row ID.
+   * @returns `true` if it is selected.
    */
   function isSelected(tableId: string, id: string | number): boolean {
     return ensure(tableId).selected.has(id)
   }
 
   /**
-   * Checks whether all provided rows are selected.
+   * Checks whether all given rows are selected.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   * - ids: Array<string | number> - list of row identifiers to check.
-   *
-   * Returns:
-   * - boolean.
+   * @param tableId - Table ID.
+   * @param ids - Row IDs, usually of the current page.
+   * @returns `true` if all are selected; `false` for an empty list.
    */
   function isAllSelected(tableId: string, ids: Array<string | number>): boolean {
     if (ids.length === 0) return false
@@ -95,14 +85,10 @@ export const useTableStore = defineStore("table", () => {
   }
 
   /**
-   * Toggles selection state for a single row.
+   * Selects a row, or removes it from the selection if it is selected.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   * - id: string | number - unique identifier of the row to toggle.
-   *
-   * Returns:
-   * - void.
+   * @param tableId - Table ID.
+   * @param id - Row ID.
    */
   function toggleItemSelection(tableId: string, id: string | number): void {
     const state = ensure(tableId)
@@ -111,15 +97,10 @@ export const useTableStore = defineStore("table", () => {
   }
 
   /**
-   * Toggles selection state for all provided rows.
-   * If all are selected, deselects all. Otherwise, selects all.
+   * Selects all given rows, or removes them from the selection if all are selected. Rows of other pages do not change.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   * - ids: Array<string | number> - list of row identifiers to toggle.
-   *
-   * Returns:
-   * - void.
+   * @param tableId - Table ID.
+   * @param ids - Row IDs, usually of the current page.
    */
   function toggleAllSelection(tableId: string, ids: Array<string | number>): void {
     const state = ensure(tableId)
@@ -131,13 +112,9 @@ export const useTableStore = defineStore("table", () => {
   }
 
   /**
-   * Clears all selected rows for a table.
+   * Removes all rows from the selection.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   *
-   * Returns:
-   * - void.
+   * @param tableId - Table ID.
    */
   function clearSelected(tableId: string): void {
     const state = ensure(tableId)
@@ -146,14 +123,10 @@ export const useTableStore = defineStore("table", () => {
   }
 
   /**
-   * Removes the provided rows from the selection of a table.
+   * Removes rows from the selection, for example after they were deleted.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   * - ids: Array<string | number> - list of row identifiers to deselect.
-   *
-   * Returns:
-   * - void.
+   * @param tableId - Table ID.
+   * @param ids - Row IDs.
    */
   function removeSelected(tableId: string, ids: Array<string | number>): void {
     const state = ensure(tableId)
@@ -162,27 +135,22 @@ export const useTableStore = defineStore("table", () => {
   }
 
   /**
-   * Returns current sort state for a table.
+   * Gets the sorting of a table.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   *
-   * Returns:
-   * - SortState | null.
+   * @param tableId - Table ID.
+   * @returns Field and direction, or `null` if the user has not chosen any.
    */
   function getSort(tableId: string): SortState | null {
     return ensure(tableId).sort
   }
 
   /**
-   * Toggles sort direction if the same field is clicked, or sets desc for a new field.
+   * Changes the sorting after a click on a column. The same column turns the direction around,
+   * a new one starts with descending.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   * - field: string - column field name to sort by.
-   *
-   * Returns:
-   * - SortState.
+   * @param tableId - Table ID.
+   * @param field - Field to sort by.
+   * @returns The new sorting.
    */
   function toggleSort(tableId: string, field: string): SortState {
     const state = ensure(tableId)
@@ -203,67 +171,49 @@ export const useTableStore = defineStore("table", () => {
   }
 
   /**
-   * Returns current page number for a table.
+   * Gets the opened page of a table.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   *
-   * Returns:
-   * - number.
+   * @param tableId - Table ID.
+   * @returns Page number, starts at 1.
    */
   function getPage(tableId: string): number {
     return ensure(tableId).page
   }
 
   /**
-   * Sets current page number for a table.
+   * Remembers the opened page of a table. It does not load anything.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   * - page: number - page number to set.
-   *
-   * Returns:
-   * - void.
+   * @param tableId - Table ID.
+   * @param page - Page number, starts at 1.
    */
   function setPage(tableId: string, page: number): void {
     ensure(tableId).page = page
   }
 
   /**
-   * Returns current search query for a table.
+   * Gets the search text of a table.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   *
-   * Returns:
-   * - string.
+   * @param tableId - Table ID.
+   * @returns The text, empty if there is no search.
    */
   function getSearch(tableId: string): string {
     return ensure(tableId).search
   }
 
   /**
-   * Sets search query for a table.
+   * Remembers the search text of a table. It does not load anything.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   * - search: string - search query to set.
-   *
-   * Returns:
-   * - void.
+   * @param tableId - Table ID.
+   * @param search - The text, empty to stop searching.
    */
   function setSearch(tableId: string, search: string): void {
     ensure(tableId).search = search
   }
 
   /**
-   * Removes all state for a table.
+   * Forgets everything about a table.
    *
-   * Parameters:
-   * - tableId: string - unique identifier of the table.
-   *
-   * Returns:
-   * - void.
+   * @param tableId - Table ID.
    */
   function clear(tableId: string): void {
     tables.value.delete(tableId)

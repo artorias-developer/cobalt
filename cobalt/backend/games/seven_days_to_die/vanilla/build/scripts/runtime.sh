@@ -63,8 +63,13 @@ function connect_telnet() {
 }
 
 function stop_server() {
-    if [ -n "$TELNET_IN" ] && [ -p "$TELNET_IN" ]; then
-        echo "shutdown" > "$TELNET_IN" 2>/dev/null
+    if [ -n "$SERVER_PID" ]; then
+        if [ -p "$TELNET_IN" ]; then
+            echo "shutdown" > "$TELNET_IN" 2>/dev/null
+        else
+            # The server is still starting: Telnet is not available yet.
+            kill "$SERVER_PID" 2>/dev/null
+        fi
 
         for i in {1..60}; do
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then
@@ -119,6 +124,12 @@ function start_server() {
 function wait_for_telnet() {
     echo "Waiting for Telnet to become available..."
     until nc -z 127.0.0.1 8081 2>/dev/null; do
+        if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+            echo "Server stopped before Telnet became available."
+            wait "$SERVER_PID"
+            exit $?
+        fi
+
         sleep 2
     done
     echo "Telnet is available, connecting..."

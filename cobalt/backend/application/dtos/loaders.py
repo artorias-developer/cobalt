@@ -10,6 +10,9 @@ from application.dtos.base import BaseDto
 
 
 class LoaderDto(BaseDto):
+    """
+    Loader of a game.
+    """
     id: int
     game_id: int
     name: str
@@ -18,10 +21,16 @@ class LoaderDto(BaseDto):
     updated_at: datetime
 
 class LoaderCreateDto(BaseDto):
+    """
+    Values of a new loader of a game.
+    """
     name: str
     versions: List[str]
 
 class LoaderUpdateDto(BaseDto):
+    """
+    Changed values of a loader of a game. A value that is None does not change.
+    """
     id: int
     name: Optional[str] = None
     versions: Optional[List[str]] = None

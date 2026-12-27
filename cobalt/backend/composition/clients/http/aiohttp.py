@@ -1,6 +1,6 @@
-#  Copyright (C) 2026 ArtoriasCode
-#  Author: ArtoriasCode
-#  Repository: https://github.com/ArtoriasCode/cobalt
+#  Copyright (C) 2026 Artorias
+#  Author: Artorias
+#  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from application.contracts.loggers import AbstractLogger
@@ -12,13 +12,13 @@ def create_aiohttp_client(
     logger: AbstractLogger
 ) -> AbstractHttpClient:
     """
-    Creates a Aiohttp client.
+    Creates the Aiohttp client. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - logger: AbstractLogger object.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractHttpClient: AbstractHttpClient object.
+    - AbstractHttpClient: :class:`AiohttpClient` that is ready to use.
     """
     return AiohttpClient(
         logger=logger

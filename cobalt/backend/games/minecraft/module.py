@@ -19,7 +19,7 @@ from games.minecraft.paper.infrastructure import PaperLoader
 
 class MinecraftGameModule(AbstractGameModule):
     """
-    Minecraft game module.
+    Minecraft with its loaders.
     """
     app_environment: EnvironmentEnum
     game_module_root_dir: Path
@@ -44,13 +44,13 @@ class MinecraftGameModule(AbstractGameModule):
 
     def get_loaders(self) -> List:
         """
-        Gets list of loaders for the game module.
+        Creates the loaders of the game. :meth:`AbstractGameModule.setup_loaders` registers them.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of loader instances.
+        - List: Loaders of the game.
         """
         fabric_build_dir = self.game_module_root_dir / "fabric" / "build"
         forge_build_dir = self.game_module_root_dir / "forge" / "build"

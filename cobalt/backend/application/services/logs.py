@@ -30,7 +30,7 @@ from application.dtos import (
 
 class LogsService(AbstractLogsService):
     """
-    Logs service.
+    Logs from the containers, see :class:`AbstractLogsService`.
     """
     _FLUSH_INTERVAL_SECONDS: ClassVar[float] = 0.3
     _RECONNECT_DELAY_SECONDS: ClassVar[float] = 1
@@ -73,12 +73,11 @@ class LogsService(AbstractLogsService):
         """
         Moves room cursor forward after a batch was sent.
 
-        The cursor is a pair of the latest sent timestamp and the number of sent
-        lines with exactly this timestamp. The count is needed to skip duplicates,
-        because Docker's since filter is inclusive.
+        The cursor is a pair of the latest sent timestamp and the number of sent lines with exactly this timestamp. The
+        count is needed to skip duplicates, because Docker's since filter is inclusive.
 
         Parameters:
-        - room_name: Room name.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
         - timestamps_nanoseconds: Docker timestamps (nanoseconds) of sent logs, in order.
 
         Returns:
@@ -93,6 +92,7 @@ class LogsService(AbstractLogsService):
             if cursor and timestamp_nanoseconds < cursor[0]:
                 continue
 
+            # Lines can share a timestamp: with their number a reconnect skips exactly the ones already sent.
             if cursor and timestamp_nanoseconds == cursor[0]:
                 cursor = (timestamp_nanoseconds, cursor[1] + 1)
             else:
@@ -111,13 +111,12 @@ class LogsService(AbstractLogsService):
         """
         Sends batch to room and advances room cursor.
 
-        Must be called while holding the batch lock. A batch for a room without
-        subscribers is dropped.
+        Must be called while holding the batch lock. A batch for a room without subscribers is dropped.
 
         Parameters:
-        - room_name: Room name.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
         - batch: List of (log data, timestamp in nanoseconds) tuples.
-        - event: Event name.
+        - event: Name of the event.
         - server_id: Server ID (only for server logs).
 
         Returns:
@@ -163,7 +162,7 @@ class LogsService(AbstractLogsService):
         Checks if a live stream is registered for a room and has not finished.
 
         Parameters:
-        - room_name: Room name.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
 
         Returns:
         - bool: True if the room has a running stream, False otherwise.
@@ -180,17 +179,17 @@ class LogsService(AbstractLogsService):
         """
         Removes the stream of a room from the registry, together with its cursor.
 
-        Runs synchronously right after the check that found the room empty, so a
-        subscriber that joins afterwards never sees a stream that is about to stop
-        and starts a new one instead.
+        Runs synchronously right after the check that found the room empty, so a subscriber that joins afterwards never
+        sees a stream that is about to stop and starts a new one instead.
 
         Parameters:
-        - room_name: Room name.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
         - stream_task: Stream task that is being stopped.
 
         Returns:
         - None.
         """
+        # A newer stream has already taken over the room, its cursor must stay.
         if self._streaming_tasks.get(room_name) is not stream_task:
             return
 
@@ -210,17 +209,16 @@ class LogsService(AbstractLogsService):
         """
         Periodically flushes batch to room and stops the stream once the room is empty.
 
-        The stream waits for the next log line, which never comes for a silent
-        server, so the flusher is the one that notices the last unsubscribe and
-        cancels the stream.
+        The stream waits for the next log line, which never comes for a silent server, so the flusher is the one that
+        notices the last unsubscribe and cancels the stream.
 
         Parameters:
-        - room_name: Room name.
+        - room_name: Name of the room, see :class:`RoomsConstants`.
         - batch: Batch list.
         - batch_lock: Batch lock.
         - stream_task: Stream task to cancel when the room is empty.
         - stop_requested: Event set before the flusher cancels the stream.
-        - event: Event name.
+        - event: Name of the event.
         - server_id: Server ID (optional, only for server logs).
 
         Returns:
@@ -253,14 +251,13 @@ class LogsService(AbstractLogsService):
         """
         Background task for streaming logs to a room.
 
-        After a container restart the stream is reconnected from the room cursor,
-        so logs printed while the stream was down are not lost. The stream ends
-        when the room has no subscribers left.
+        After a container restart the stream is reconnected from the room cursor, so logs printed while the stream was
+        down are not lost. The stream ends when the room has no subscribers left.
 
         Parameters:
         - room_name: Room name to stream logs to.
         - container_name: Container name to stream logs from.
-        - event: Event name.
+        - event: Name of the event.
         - server_id: Server ID (optional, only for server logs).
         - timestamps: Whether to include containers timestamps in logs.
 
@@ -299,6 +296,7 @@ class LogsService(AbstractLogsService):
 
                     async with aclosing(logs):
                         async for log in logs:
+                            # Docker returns the lines with the timestamp of the cursor once more.
                             if lines_to_skip > 0 and log.timestamp_nanoseconds == since_nanoseconds:
                                 lines_to_skip -= 1
                                 continue
@@ -315,6 +313,7 @@ class LogsService(AbstractLogsService):
                                 if len(batch) >= self._BATCH_SIZE:
                                     await self._flush(room_name, batch, event, server_id)
                 except (NotFoundError, UnexpectedError):
+                    # The container is stopped or is being replaced: the stream is opened again after the delay.
                     pass
 
                 async with batch_lock:
@@ -322,6 +321,7 @@ class LogsService(AbstractLogsService):
 
                 await sleep(self._RECONNECT_DELAY_SECONDS)
         except CancelledError:
+            # Canceled from outside, for example on shutdown, and not because the room is empty.
             if not stop_requested.is_set():
                 raise
 
@@ -347,13 +347,17 @@ class LogsService(AbstractLogsService):
 
     async def host_all(self) -> List[LogDto]:
         """
-        Gets a list of all host logs.
+        Gets the latest log lines of the dashboard.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of LogDto objects.
+        - List: :class:`LogDto` objects, from old to new.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist, or if the dashboard has not written any logs.
         """
         logs = await self.containers_client.container_logs(
             container_name=self._HOST_CONTAINER
@@ -371,13 +375,18 @@ class LogsService(AbstractLogsService):
         server_id: int
     ) -> List[LogDto]:
         """
-        Gets a list of all server logs.
+        Gets the latest console lines of a server.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - List: List of LogDto objects.
+        - List: :class:`LogDto` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If the server does not exist, if the container does not exist, or if the server has not written
+          any logs.
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
         server = await self.servers_service.get_one_by_id(
             server_id=server_id
@@ -411,10 +420,10 @@ class LogsService(AbstractLogsService):
         connection_id: int
     ) -> None:
         """
-        Subscribes to host live logs.
+        Starts sending the new log lines of the host to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -448,14 +457,17 @@ class LogsService(AbstractLogsService):
         dto: LogsSubscribeServerDto
     ) -> None:
         """
-        Subscribes to server live logs.
+        Starts sending the new log lines of a server to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: LogsServerSubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`LogsSubscribeServerDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
         """
         room_name = RoomsConstants.SERVER_LOGS_KEY.format(
             server_id=dto.server_id
@@ -505,10 +517,10 @@ class LogsService(AbstractLogsService):
         connection_id: int
     ) -> None:
         """
-        Unsubscribes from host live logs.
+        Stops sending the new log lines of the host to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -524,11 +536,11 @@ class LogsService(AbstractLogsService):
         dto: LogsUnsubscribeServerDto
     ) -> None:
         """
-        Unsubscribes from server live logs.
+        Stops sending the new log lines of a server to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
-        - dto: LogsServerUnsubscribeDto object.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
+        - dto: :class:`LogsUnsubscribeServerDto`.
 
         Returns:
         - None.

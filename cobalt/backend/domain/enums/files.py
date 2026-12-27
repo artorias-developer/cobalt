@@ -7,5 +7,8 @@ from enum import StrEnum
 
 
 class FileTypeEnum(StrEnum):
+    """
+    Kinds of entries in the file manager.
+    """
     FILE = "file"
     DIRECTORY = "directory"

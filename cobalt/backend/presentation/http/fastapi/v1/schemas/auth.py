@@ -9,6 +9,9 @@ from pydantic import BaseModel, Field, ConfigDict
 
 
 class AuthLoginSchema(BaseModel):
+    """
+    Request body of a sign-in.
+    """
     login: str = Field(
         ...,
         title="Login",
@@ -32,6 +35,9 @@ class AuthLoginSchema(BaseModel):
     )
 
 class AuthChangeCredentialsSchema(BaseModel):
+    """
+    Request body with a new login or password. A new password needs the current one in `old_password`.
+    """
     login: Optional[str] = Field(
         None,
         title="Login",

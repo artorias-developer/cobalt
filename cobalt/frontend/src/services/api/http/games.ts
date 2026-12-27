@@ -9,7 +9,7 @@ import type { IHttpClient, IHttpGamesApiService } from "@/contracts"
 import type { GameEntity, GamesPageEntity, GamesPageRequest } from "@/types"
 
 /**
- * API service for games endpoints.
+ * Requests of `/api/v1/games`, see {@link IHttpGamesApiService}.
  */
 export class HttpGamesApiService implements IHttpGamesApiService {
   private readonly prefix = "/api/v1/games"
@@ -19,28 +19,12 @@ export class HttpGamesApiService implements IHttpGamesApiService {
     this.client = client
   }
 
-  /**
-   * Gets a paginated list of games.
-   *
-   * Parameters:
-   * - params: GamesPageRequest object.
-   *
-   * Returns:
-   * - Promise<GamesPageEntity>: Paginated list of games.
-   */
+  /** {@inheritDoc IHttpGamesApiService.getPage} */
   async getPage(params: GamesPageRequest): Promise<GamesPageEntity> {
     return this.client.get<GamesPageEntity>(`${this.prefix}/`, { params })
   }
 
-  /**
-   * Gets an existing game by ID.
-   *
-   * Parameters:
-   * - gameId: Game ID.
-   *
-   * Returns:
-   * - Promise<GameEntity>: Game entity.
-   */
+  /** {@inheritDoc IHttpGamesApiService.getOne} */
   async getOne(gameId: number): Promise<GameEntity> {
     return this.client.get<GameEntity>(`${this.prefix}/${gameId}`)
   }

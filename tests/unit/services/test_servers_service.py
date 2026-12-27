@@ -3,19 +3,21 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
+from asyncio import CancelledError
 from datetime import datetime, timezone
 from shutil import which
 from subprocess import run
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, call, sentinel
+from unittest.mock import AsyncMock, MagicMock, call, create_autospec, sentinel
 
 import pytest
 from orjson import loads
 
 from domain.enums import ServerStateEnum
-from domain.exceptions import ConflictError, NotFoundError, ValidationError
+from domain.exceptions import ConflictError, NotFoundError, UnexpectedError, ValidationError
 from domain.value_objects import Batch, LoaderVersion, ServerName
 from domain.entities import ServerCreateEntity, ServerUpdateEntity, ServersPageEntity
+from application.contracts.queues import AbstractQueue
 from application.mappers import (
     AttributesServiceMapper,
     GamesServiceMapper,
@@ -44,7 +46,7 @@ def loader() -> MagicMock:
     loader = MagicMock()
     loader.get_download_link = AsyncMock(return_value="https://example.test/server.jar")
     loader.servers_service = SimpleNamespace(
-        create=AsyncMock(), upgrade=AsyncMock(), delete=AsyncMock(), cancel=AsyncMock()
+        is_upgrade_supported=True, create=AsyncMock(), upgrade=AsyncMock(), delete=AsyncMock(), cancel=AsyncMock()
     )
     return loader
 
@@ -59,9 +61,14 @@ def game_module(loader, containers_client) -> SimpleNamespace:
 
 
 @pytest.fixture
+def deletion_queue() -> MagicMock:
+    return create_autospec(AbstractQueue, instance=True)
+
+
+@pytest.fixture
 def service(
     cache_client, connections_manager, servers_repository, games_service_mock, loaders_service_mock,
-    transactions_manager, queue, logger, game_module
+    transactions_manager, queue, deletion_queue, game_module
 ) -> ServersService:
     loaders_mapper = LoadersServiceMapper()
     games_service_mock.get_one_by_id.return_value = make_game_dto()
@@ -79,7 +86,7 @@ def service(
         loaders_service=loaders_service_mock,
         transactions_manager=transactions_manager,
         queue=queue,
-        logger=logger,
+        deletion_queue=deletion_queue,
         game_modules={"minecraft": game_module}
     )
 
@@ -273,12 +280,13 @@ class TestUpgrade:
 
     async def test_upgrades_to_newer_version(self, service, server_on, servers_repository, queue, loader, cache_client):
         server_on("1.0.0")
-        servers_repository.update_one.return_value = make_server_entity(version="1.2.0")
+        servers_repository.update_one.return_value = make_server_entity(version="1.0.0")
 
         await service.upgrade_one(1, ServerUpgradeDto(version="1.2.0"))
 
         entity = servers_repository.update_one.await_args.kwargs["entity"]
-        assert entity.version == LoaderVersion("1.2.0")
+        # The upgrade task writes the new version after it succeeds.
+        assert entity.version is None
         assert entity.state == ServerStateEnum.UPGRADING
         assert servers_repository.update_one.await_args.kwargs["session"] is sentinel.session
         cache_client.invalidate.assert_awaited_once_with(
@@ -310,6 +318,25 @@ class TestUpgrade:
 
         servers_repository.update_one.assert_not_awaited()
 
+    async def test_rejects_game_without_upgrade(self, service, server_on, servers_repository, queue, loader):
+        server_on("1.0.0")
+        loader.servers_service.is_upgrade_supported = False
+
+        with pytest.raises(ConflictError):
+            await service.upgrade_one(1, ServerUpgradeDto(version="1.2.0"))
+
+        servers_repository.update_one.assert_not_awaited()
+        queue.enqueue.assert_not_awaited()
+
+    async def test_server_deleted_during_request(self, service, server_on, servers_repository, queue):
+        server_on("1.0.0")
+        servers_repository.update_one.return_value = None
+
+        with pytest.raises(NotFoundError):
+            await service.upgrade_one(1, ServerUpgradeDto(version="1.2.0"))
+
+        queue.enqueue.assert_not_awaited()
+
     async def test_server_on_removed_version_can_upgrade_to_any_listed(self, service, server_on, servers_repository):
         server_on("0.9.0")
         servers_repository.update_one.return_value = make_server_entity(version="1.0.0")
@@ -328,7 +355,14 @@ class TestUpgrade:
             await service.upgrade_one(1, ServerUpgradeDto(version="1.0.0"))
 
     @pytest.mark.parametrize(
-        "state", [ServerStateEnum.PENDING, ServerStateEnum.INSTALLATION, ServerStateEnum.UPGRADING]
+        "state",
+        [
+            ServerStateEnum.PENDING,
+            ServerStateEnum.INSTALLATION,
+            ServerStateEnum.UPGRADING,
+            ServerStateEnum.DELETING,
+            ServerStateEnum.DELETE_FAILED
+        ]
     )
     async def test_busy_server_cannot_upgrade(self, service, server_on, servers_repository, state):
         server_on("1.0.0", state=state)
@@ -404,30 +438,76 @@ class TestFailStuck:
 
 
 class TestDelete:
-    async def test_delete_one_enqueues_cleanup(self, service, servers_repository, cache_client, queue, loader):
-        servers_repository.get_one_by_id.return_value = make_server_entity()
+    @pytest.fixture(autouse=True)
+    def changed_states(self, servers_repository):
+        async def update_many_states(server_ids, **_):
+            return list(server_ids.value)
+
+        servers_repository.update_many_states.side_effect = update_many_states
+
+    async def test_delete_one_marks_server_and_keeps_row(
+        self, service, servers_repository, cache_client, connections_manager, deletion_queue
+    ):
+        server = make_server_entity()
+        servers_repository.get_one_by_id.return_value = server
 
         await service.delete_one(1)
 
-        servers_repository.delete_one.assert_awaited_once_with(server_id=1)
+        arguments = servers_repository.update_many_states.await_args.kwargs
+        assert arguments["to_state"] == ServerStateEnum.DELETING
+        assert arguments["server_ids"] == Batch([1])
+        assert arguments["session"] is sentinel.session
+        servers_repository.delete_one.assert_not_awaited()
         cache_client.invalidate.assert_awaited_once_with(
-            keys=["servers:item:id:1"],
-            tags=["attributes:tag:server:1"],
-            version_keys=["servers:version", "attributes:version:1"]
+            keys=["servers:item:id:1"], tags=[], version_keys=["servers:version"]
         )
-        queue.enqueue.assert_awaited_once_with(loader.servers_service.delete, server_id=1)
+        assert connections_manager.send_to_room.await_args.kwargs["data"]["data"] == {
+            "server_id": 1, "state": ServerStateEnum.DELETING
+        }
+        deletion_queue.enqueue.assert_awaited_once_with(service._delete_server, server=server)
+
+    async def test_failed_deletion_can_be_started_again(self, service, servers_repository, deletion_queue):
+        servers_repository.get_one_by_id.return_value = make_server_entity(state=ServerStateEnum.DELETE_FAILED)
+
+        await service.delete_one(1)
+
+        assert ServerStateEnum.DELETE_FAILED in servers_repository.update_many_states.await_args.kwargs["from_states"]
+        deletion_queue.enqueue.assert_awaited_once()
 
     @pytest.mark.parametrize(
-        "state", [ServerStateEnum.PENDING, ServerStateEnum.INSTALLATION, ServerStateEnum.UPGRADING]
+        "state",
+        [
+            ServerStateEnum.PENDING,
+            ServerStateEnum.INSTALLATION,
+            ServerStateEnum.UPGRADING,
+            ServerStateEnum.DELETING
+        ]
     )
-    async def test_busy_server_cannot_be_deleted(self, service, servers_repository, queue, state):
-        servers_repository.get_one_by_id.return_value = make_server_entity(state=state)
+    async def test_busy_server_cannot_be_deleted(self, service, servers_repository, deletion_queue, state):
+        servers_repository.get_one_by_id.return_value = make_server_entity(server_id=2, state=state)
+        servers_repository.get_many_by_ids.return_value = [
+            make_server_entity(server_id=1),
+            make_server_entity(server_id=2, state=state)
+        ]
+
+        with pytest.raises(ConflictError):
+            await service.delete_one(2)
+
+        with pytest.raises(ConflictError):
+            await service.delete_many([1, 2])
+
+        servers_repository.update_many_states.assert_not_awaited()
+        deletion_queue.enqueue.assert_not_awaited()
+
+    async def test_state_changed_in_the_meantime(self, service, servers_repository, deletion_queue):
+        servers_repository.get_one_by_id.return_value = make_server_entity()
+        servers_repository.update_many_states.side_effect = None
+        servers_repository.update_many_states.return_value = []
 
         with pytest.raises(ConflictError):
             await service.delete_one(1)
 
-        servers_repository.delete_one.assert_not_awaited()
-        queue.enqueue.assert_not_awaited()
+        deletion_queue.enqueue.assert_not_awaited()
 
     async def test_delete_one_missing(self, service, servers_repository):
         servers_repository.get_one_by_id.return_value = None
@@ -435,36 +515,29 @@ class TestDelete:
         with pytest.raises(NotFoundError):
             await service.delete_one(1)
 
-    async def test_delete_many_skips_unknown_modules_with_warning(
-        self, service, servers_repository, cache_client, queue, loader, logger
-    ):
-        servers_repository.get_many_by_ids.return_value = [
-            make_server_entity(server_id=1),
-            make_server_entity(server_id=2, game_name="terraria"),
-            make_server_entity(server_id=3, loader_name="paper")
-        ]
+    async def test_delete_many_enqueues_every_server(self, service, servers_repository, deletion_queue):
+        servers = [make_server_entity(server_id=1), make_server_entity(server_id=2)]
+        servers_repository.get_many_by_ids.return_value = servers
 
-        await service.delete_many([1, 2, 3])
+        await service.delete_many([1, 2])
 
-        servers_repository.delete_many.assert_awaited_once_with(server_ids=Batch([1, 2, 3]))
-        arguments = cache_client.invalidate.await_args.kwargs
-        assert arguments["keys"] == ["servers:item:id:1", "servers:item:id:2", "servers:item:id:3"]
-        assert "attributes:tag:server:3" in arguments["tags"]
-        assert "attributes:version:3" in arguments["version_keys"]
-        queue.enqueue.assert_awaited_once_with(loader.servers_service.delete, server_id=1)
-        assert logger.warning.call_count == 2
+        assert servers_repository.update_many_states.await_args.kwargs["server_ids"] == Batch([1, 2])
+        assert [enqueued.kwargs["server"] for enqueued in deletion_queue.enqueue.await_args_list] == servers
 
-    async def test_delete_many_is_all_or_nothing_when_one_is_busy(self, service, servers_repository, queue):
-        servers_repository.get_many_by_ids.return_value = [
-            make_server_entity(server_id=1),
-            make_server_entity(server_id=2, state=ServerStateEnum.UPGRADING)
-        ]
+    @pytest.mark.parametrize("unknown", [{"game_name": "terraria"}, {"loader_name": "paper"}])
+    async def test_nothing_is_deleted_without_game_module(self, service, servers_repository, deletion_queue, unknown):
+        server = make_server_entity(server_id=2, **unknown)
+        servers_repository.get_one_by_id.return_value = server
+        servers_repository.get_many_by_ids.return_value = [make_server_entity(server_id=1), server]
 
-        with pytest.raises(ConflictError):
+        with pytest.raises(NotFoundError):
+            await service.delete_one(2)
+
+        with pytest.raises(NotFoundError):
             await service.delete_many([1, 2])
 
-        servers_repository.delete_many.assert_not_awaited()
-        queue.enqueue.assert_not_awaited()
+        servers_repository.update_many_states.assert_not_awaited()
+        deletion_queue.enqueue.assert_not_awaited()
 
     async def test_delete_many_none_found(self, service, servers_repository):
         servers_repository.get_many_by_ids.return_value = []
@@ -477,6 +550,61 @@ class TestDelete:
             await service.delete_many([])
 
         servers_repository.get_many_by_ids.assert_not_awaited()
+
+
+class TestDeletionTask:
+    async def test_row_is_deleted_after_cleanup(
+        self, service, servers_repository, cache_client, connections_manager, loader
+    ):
+        async def delete(server_id):
+            servers_repository.delete_one.assert_not_awaited()
+
+        loader.servers_service.delete.side_effect = delete
+
+        await service._delete_server(server=make_server_entity())
+
+        loader.servers_service.delete.assert_awaited_once_with(server_id=1)
+        servers_repository.delete_one.assert_awaited_once_with(server_id=1)
+        cache_client.invalidate.assert_awaited_once_with(
+            keys=["servers:item:id:1"],
+            tags=["attributes:tag:server:1"],
+            version_keys=["servers:version", "attributes:version:1"]
+        )
+        assert connections_manager.send_to_room.await_args.kwargs["data"]["data"] == {"server_id": 1, "deleted": True}
+
+    async def test_failed_cleanup_keeps_row(self, service, servers_repository, connections_manager, loader):
+        loader.servers_service.delete.side_effect = UnexpectedError("docker is down")
+        servers_repository.update_one.return_value = make_server_entity(state=ServerStateEnum.DELETE_FAILED)
+
+        with pytest.raises(UnexpectedError):
+            await service._delete_server(server=make_server_entity())
+
+        assert servers_repository.update_one.await_args.kwargs["entity"].state == ServerStateEnum.DELETE_FAILED
+        servers_repository.delete_one.assert_not_awaited()
+        assert connections_manager.send_to_room.await_args.kwargs["data"]["data"] == {
+            "server_id": 1, "state": ServerStateEnum.DELETE_FAILED
+        }
+
+    async def test_restart_during_deletion_is_resumed(self, service, servers_repository, loader):
+        server = make_server_entity(state=ServerStateEnum.DELETING)
+        loader.servers_service.delete.side_effect = CancelledError()
+
+        with pytest.raises(CancelledError):
+            await service._delete_server(server=server)
+
+        # The row is still DELETING, so the next start finds it.
+        servers_repository.update_one.assert_not_awaited()
+        servers_repository.delete_one.assert_not_awaited()
+
+        loader.servers_service.delete.side_effect = None
+        servers_repository.get_many_by_state.return_value = [server]
+
+        await service.resume_deletions()
+
+        servers_repository.get_many_by_state.assert_awaited_once_with(state=ServerStateEnum.DELETING)
+        enqueued = service.deletion_queue.enqueue.await_args
+        await enqueued.args[0](**enqueued.kwargs)
+        servers_repository.delete_one.assert_awaited_once_with(server_id=1)
 
 
 class TestCancel:
@@ -532,6 +660,42 @@ class TestContainerControl:
             await service.start(1)
 
         containers_client.container_start.assert_not_awaited()
+
+    @pytest.mark.parametrize("state", [
+        state for state in ServerStateEnum
+        if state not in (
+            ServerStateEnum.INSTALLED, ServerStateEnum.UPGRADE_FAILED, ServerStateEnum.UPGRADE_CANCELED
+        )
+    ])
+    async def test_busy_or_not_installed_server_is_not_controlled(
+        self, service, servers_repository, containers_client, state
+    ):
+        servers_repository.get_one_by_id.return_value = make_server_entity(state=state)
+
+        for control in (service.start, service.stop, service.restart):
+            with pytest.raises(ConflictError):
+                await control(1)
+
+        with pytest.raises(ConflictError):
+            await service.execute(1, ServerExecuteDto(command="say hello"))
+
+        assert containers_client.mock_calls == []
+
+    @pytest.mark.parametrize("state", [ServerStateEnum.UPGRADE_FAILED, ServerStateEnum.UPGRADE_CANCELED])
+    async def test_server_is_controlled_after_unfinished_upgrade(
+        self, service, servers_repository, containers_client, state
+    ):
+        servers_repository.get_one_by_id.return_value = make_server_entity(state=state)
+
+        await service.start(1)
+
+        containers_client.container_start.assert_awaited_once_with(container_name=RUNTIME)
+
+    async def test_command_to_stopped_server_conflicts(self, service, containers_client):
+        containers_client.container_execute.side_effect = ConflictError("Container is not running")
+
+        with pytest.raises(ConflictError, match="Server"):
+            await service.execute(1, ServerExecuteDto(command="say hello"))
 
     async def test_status(self, service, containers_client):
         containers_client.container_status.return_value = ContainerStatus(running=True, port=25565)

@@ -14,7 +14,7 @@ from infrastructure.schedulers.apscheduler.jobs import BaseApschedulerJob
 
 class HostRamMetricsStreamingJob(BaseApschedulerJob):
     """
-    Job for streaming host RAM live metrics.
+    Sends the current memory usage of the host to the subscribed connections.
     """
     metrics_service: AbstractMetricsService
     connections_manager: AbstractConnectionsManager

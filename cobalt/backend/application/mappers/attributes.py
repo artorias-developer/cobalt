@@ -8,6 +8,7 @@ from typing import List
 from domain.value_objects import (
     AttributeKey,
     Search,
+    PageNumber,
     PageLimit,
     Batch
 )
@@ -30,7 +31,7 @@ from application.dtos import (
 
 class AttributesServiceMapper(AbstractAttributesServiceMapper):
     """
-    Mapper for attributes service.
+    Converts the attributes between entities and DTOs.
     """
 
     def entity_to_dto(
@@ -38,13 +39,13 @@ class AttributesServiceMapper(AbstractAttributesServiceMapper):
         entity: AttributeEntity
     ) -> AttributeDto:
         """
-        Converts AttributeEntity object to AttributeDto object.
+        Converts :class:`AttributeEntity` to :class:`AttributeDto`.
 
         Parameters:
-        - entity: AttributeEntity object.
+        - entity: :class:`AttributeEntity`.
 
         Returns:
-        - AttributeDto: AttributeDto object.
+        - AttributeDto: :class:`AttributeDto` with the same data.
         """
         return AttributeDto(
             id=entity.id,
@@ -60,13 +61,13 @@ class AttributesServiceMapper(AbstractAttributesServiceMapper):
         entities: List[AttributeEntity]
     ) -> List[AttributeDto]:
         """
-        Converts AttributeEntity objects to AttributeDto objects.
+        Converts every :class:`AttributeEntity` to :class:`AttributeDto`.
 
         Parameters:
-        - entities: List of AttributeEntity objects.
+        - entities: :class:`AttributeEntity` objects.
 
         Returns:
-        - List: List of AttributeDto objects.
+        - List: :class:`AttributeDto` objects.
         """
         return [
             self.entity_to_dto(entity)
@@ -78,13 +79,13 @@ class AttributesServiceMapper(AbstractAttributesServiceMapper):
         entity: AttributesPageEntity
     ) -> AttributesPageDto:
         """
-        Converts AttributesPageEntity object to AttributesPageDto object.
+        Converts :class:`AttributesPageEntity` to :class:`AttributesPageDto`.
 
         Parameters:
-        - entity: AttributesPageEntity object.
+        - entity: :class:`AttributesPageEntity`.
 
         Returns:
-        - AttributesPageDto: AttributesPageDto object.
+        - AttributesPageDto: :class:`AttributesPageDto` with the same data.
         """
         return AttributesPageDto(
             attributes=self.entities_to_dtos(
@@ -100,16 +101,19 @@ class AttributesServiceMapper(AbstractAttributesServiceMapper):
         dto: AttributesGetPageDto
     ) -> AttributesGetPageEntity:
         """
-        Converts AttributesGetPageDto object to AttributesGetPageEntity object.
+        Converts :class:`AttributesGetPageDto` to :class:`AttributesGetPageEntity`.
 
         Parameters:
-        - dto: AttributesGetPageDto object.
+        - dto: :class:`AttributesGetPageDto` with the page, search and sorting.
 
         Returns:
-        - AttributesGetPageEntity: AttributesGetPageEntity object.
+        - AttributesGetPageEntity: :class:`AttributesGetPageEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         return AttributesGetPageEntity(
-            page=dto.page,
+            page=PageNumber(dto.page),
             search=Search(dto.search) if dto.search is not None else None,
             sort_field=dto.sort_field,
             sort_direction=dto.sort_direction,
@@ -121,13 +125,16 @@ class AttributesServiceMapper(AbstractAttributesServiceMapper):
         dto: AttributeCreateDto
     ) -> AttributeCreateEntity:
         """
-        Converts AttributeCreateDto object to AttributeCreateEntity object.
+        Converts :class:`AttributeCreateDto` to :class:`AttributeCreateEntity`.
 
         Parameters:
-        - dto: AttributeCreateDto object.
+        - dto: :class:`AttributeCreateDto` with the values of the new attribute.
 
         Returns:
-        - AttributeCreateEntity: AttributeCreateEntity object.
+        - AttributeCreateEntity: :class:`AttributeCreateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         return AttributeCreateEntity(
             key=AttributeKey(dto.key),
@@ -139,13 +146,16 @@ class AttributesServiceMapper(AbstractAttributesServiceMapper):
         dtos: List[AttributeCreateDto]
     ) -> Batch[AttributeCreateEntity]:
         """
-        Converts AttributeCreateDto objects to AttributeCreateEntity objects.
+        Converts every :class:`AttributeCreateDto` to :class:`AttributeCreateEntity`.
 
         Parameters:
-        - dtos: List of AttributeCreateDto objects.
+        - dtos: :class:`AttributeCreateDto` objects.
 
         Returns:
-        - Batch: Batch of AttributeCreateEntity objects.
+        - Batch: Batch of :class:`AttributeCreateEntity` objects.
+
+        Raises:
+        - ValidationError: If the list is empty or too long, or if a value is not valid.
         """
         return Batch([
             self.create_dto_to_entity(dto)
@@ -157,13 +167,16 @@ class AttributesServiceMapper(AbstractAttributesServiceMapper):
         dto: AttributeUpdateDto
     ) -> AttributeUpdateEntity:
         """
-        Converts AttributeUpdateDto object to AttributeUpdateEntity object.
+        Converts :class:`AttributeUpdateDto` to :class:`AttributeUpdateEntity`.
 
         Parameters:
-        - dto: AttributeUpdateDto object.
+        - dto: :class:`AttributeUpdateDto` with the changed values.
 
         Returns:
-        - AttributeUpdateEntity: AttributeUpdateEntity object.
+        - AttributeUpdateEntity: :class:`AttributeUpdateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         return AttributeUpdateEntity(
             id=dto.id,
@@ -176,13 +189,16 @@ class AttributesServiceMapper(AbstractAttributesServiceMapper):
         dtos: List[AttributeUpdateDto]
     ) -> Batch[AttributeUpdateEntity]:
         """
-        Converts AttributeUpdateDto objects to AttributeUpdateEntity objects.
+        Converts every :class:`AttributeUpdateDto` to :class:`AttributeUpdateEntity`.
 
         Parameters:
-        - dtos: List of AttributeUpdateDto objects.
+        - dtos: :class:`AttributeUpdateDto` objects.
 
         Returns:
-        - Batch: Batch of AttributeUpdateEntity objects.
+        - Batch: Batch of :class:`AttributeUpdateEntity` objects.
+
+        Raises:
+        - ValidationError: If the list is empty or too long, or if a value is not valid.
         """
         return Batch([
             self.update_dto_to_entity(dto)

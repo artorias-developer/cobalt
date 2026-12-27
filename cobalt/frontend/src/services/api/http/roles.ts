@@ -15,7 +15,7 @@ import type {
 } from "@/types"
 
 /**
- * API service for roles endpoints.
+ * Requests of `/api/v1/roles`, see {@link IHttpRolesApiService}.
  */
 export class HttpRolesApiService implements IHttpRolesApiService {
   private readonly prefix = "/api/v1/roles"
@@ -25,81 +25,32 @@ export class HttpRolesApiService implements IHttpRolesApiService {
     this.client = client
   }
 
-  /**
-   * Gets a paginated list of roles.
-   *
-   * Parameters:
-   * - params: RolesPageRequest object.
-   *
-   * Returns:
-   * - Promise<RolesPageEntity>: Paginated list of roles.
-   */
+  /** {@inheritDoc IHttpRolesApiService.getPage} */
   async getPage(params: RolesPageRequest): Promise<RolesPageEntity> {
     return this.client.get<RolesPageEntity>(`${this.prefix}/`, { params })
   }
 
-  /**
-   * Gets an existing role.
-   *
-   * Parameters:
-   * - roleId: Role ID.
-   *
-   * Returns:
-   * - Promise<RoleEntity>: Role entity.
-   */
+  /** {@inheritDoc IHttpRolesApiService.getOne} */
   async getOne(roleId: number): Promise<RoleEntity> {
     return this.client.get<RoleEntity>(`${this.prefix}/${roleId}`)
   }
 
-  /**
-   * Creates a new role.
-   *
-   * Parameters:
-   * - data: RoleCreateRequest object.
-   *
-   * Returns:
-   * - Promise<RoleEntity>: Created role entity.
-   */
+  /** {@inheritDoc IHttpRolesApiService.createOne} */
   async createOne(data: RoleCreateRequest): Promise<RoleEntity> {
     return this.client.post<RoleEntity>(`${this.prefix}/`, data)
   }
 
-  /**
-   * Updates an existing role.
-   *
-   * Parameters:
-   * - roleId: Role ID.
-   * - data: RoleUpdateRequest object.
-   *
-   * Returns:
-   * - Promise<RoleEntity>: Updated role entity.
-   */
+  /** {@inheritDoc IHttpRolesApiService.updateOne} */
   async updateOne(roleId: number, data: RoleUpdateRequest): Promise<RoleEntity> {
     return this.client.patch<RoleEntity>(`${this.prefix}/${roleId}`, data)
   }
 
-  /**
-   * Deletes an existing role.
-   *
-   * Parameters:
-   * - roleId: Role ID.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpRolesApiService.deleteOne} */
   async deleteOne(roleId: number): Promise<void> {
     return this.client.delete<void>(`${this.prefix}/${roleId}`)
   }
 
-  /**
-   * Deletes multiple existing roles.
-   *
-   * Parameters:
-   * - ids: List of role IDs.
-   *
-   * Returns:
-   * - Promise<void>.
-   */
+  /** {@inheritDoc IHttpRolesApiService.deleteMany} */
   async deleteMany(ids: number[]): Promise<void> {
     return this.client.delete<void>(`${this.prefix}/batch`, { data: ids })
   }

@@ -24,7 +24,7 @@ from presentation.http.fastapi.v1.schemas import (
 
 class RolesRouterMapper(AbstractRolesRouterMapper):
     """
-    Mapper for roles router.
+    Converts the roles between DTOs and schemas of the API.
     """
 
     def dto_to_schema(
@@ -32,13 +32,13 @@ class RolesRouterMapper(AbstractRolesRouterMapper):
         dto: RoleDto
     ) -> RoleSchema:
         """
-        Converts RoleDto object to RoleSchema object.
+        Converts :class:`RoleDto` to :class:`RoleSchema`.
 
         Parameters:
-        - dto: RoleDto object.
+        - dto: :class:`RoleDto`.
 
         Returns:
-        - RoleSchema: RoleSchema object.
+        - RoleSchema: :class:`RoleSchema` with the same data.
         """
         return RoleSchema(
             id=dto.id,
@@ -53,13 +53,13 @@ class RolesRouterMapper(AbstractRolesRouterMapper):
         dtos: List[RoleDto]
     ) -> List[RoleSchema]:
         """
-        Converts RoleDto objects to RoleSchema objects.
+        Converts every :class:`RoleDto` to :class:`RoleSchema`.
 
         Parameters:
-        - dtos: List of RoleDto objects.
+        - dtos: :class:`RoleDto` objects.
 
         Returns:
-        - List: List of RoleSchema objects.
+        - List: :class:`RoleSchema` objects.
         """
         return [
             self.dto_to_schema(dto)
@@ -71,13 +71,13 @@ class RolesRouterMapper(AbstractRolesRouterMapper):
         dto: RolesPageDto
     ) -> RolesPageSchema:
         """
-        Converts RolesPageDto object to RolesPageSchema object.
+        Converts :class:`RolesPageDto` to :class:`RolesPageSchema`.
 
         Parameters:
-        - dto: RolesPageDto object.
+        - dto: :class:`RolesPageDto`.
 
         Returns:
-        - RolesPageSchema: RolesPageSchema object.
+        - RolesPageSchema: :class:`RolesPageSchema` with the same data.
         """
         return RolesPageSchema(
             roles=self.dtos_to_schemas(
@@ -93,13 +93,13 @@ class RolesRouterMapper(AbstractRolesRouterMapper):
         schema: RolesGetPageSchema
     ) -> RolesGetPageDto:
         """
-        Converts RolesGetPageSchema object to RolesGetPageDto object.
+        Converts :class:`RolesGetPageSchema` to :class:`RolesGetPageDto`.
 
         Parameters:
-        - schema: RolesGetPageSchema object.
+        - schema: :class:`RolesGetPageSchema` with the page, search and sorting.
 
         Returns:
-        - RolesGetPageDto: RolesGetPageDto object.
+        - RolesGetPageDto: :class:`RolesGetPageDto` with the same data.
         """
         return RolesGetPageDto(
             page=schema.page,
@@ -114,13 +114,13 @@ class RolesRouterMapper(AbstractRolesRouterMapper):
         schema: RoleCreateSchema
     ) -> RoleCreateDto:
         """
-        Converts RoleCreateSchema object to RoleCreateDto object.
+        Converts :class:`RoleCreateSchema` to :class:`RoleCreateDto`.
 
         Parameters:
-        - schema: RoleCreateSchema object.
+        - schema: :class:`RoleCreateSchema` with the values of the new role.
 
         Returns:
-        - RoleCreateDto: RoleCreateDto object.
+        - RoleCreateDto: :class:`RoleCreateDto` with the same data.
         """
         return RoleCreateDto(
             name=schema.name,
@@ -132,13 +132,13 @@ class RolesRouterMapper(AbstractRolesRouterMapper):
         schema: RoleUpdateSchema
     ) -> RoleUpdateDto:
         """
-        Converts RoleUpdateSchema object to RoleUpdateDto object.
+        Converts :class:`RoleUpdateSchema` to :class:`RoleUpdateDto`.
 
         Parameters:
-        - schema: RoleUpdateSchema object.
+        - schema: :class:`RoleUpdateSchema` with the changed values.
 
         Returns:
-        - RoleUpdateDto: RoleUpdateDto object.
+        - RoleUpdateDto: :class:`RoleUpdateDto` with the same data.
         """
         return RoleUpdateDto(
             name=schema.name,

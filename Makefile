@@ -31,7 +31,8 @@ LOCAL_VERSION      := local
 	locales-update l\:u \
 	locales-compile l\:c \
 	tests-unit t\:u \
-	tests-e2e t\:e
+	tests-e2e t\:e \
+	tests-installer t\:i
 
 docker-build-dev:
 	docker compose --all-resources -f $(COMPOSE_DEV) up -d
@@ -123,3 +124,7 @@ t\:u: tests-unit
 tests-e2e:
 	cd tests && npm run test:e2e
 t\:e: tests-e2e
+
+tests-installer:
+	node --test tests/installer/*.test.mjs
+t\:i: tests-installer

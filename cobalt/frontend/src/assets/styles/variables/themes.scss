@@ -21,7 +21,7 @@
   --color-blue-soft: #{map.get($variables, blue-soft)};
   --color-green-soft: #{map.get($variables, green-soft)};
   --color-yellow-soft: #{map.get($variables, yellow-soft)};
-  --color-red-soft: #{map.get($variables, yellow-soft)};
+  --color-red-soft: #{map.get($variables, red-soft)};
 
   --color-blue-background: #{map.get($variables, blue-background)};
   --color-green-background: #{map.get($variables, green-background)};
@@ -87,42 +87,42 @@ $cobalt-dark: (
 );
 
 $cobalt-light: (
-  primary: #5672cd,
+  primary: #2f6fdf,
 
-  blue: #407cd8,
-  green: #3dac71,
-  yellow: #b3a541,
-  red: #ca5d5d,
-  gray: #5f6377,
+  blue: #2f6fdf,
+  green: #23875a,
+  yellow: #a06f0c,
+  red: #c94a4a,
+  gray: #596178,
   white: #ffffff,
 
-  blue-soft: #4784e1,
-  green-soft: #41c17d,
-  yellow-soft: #dac94a,
-  red-soft: #d36161,
+  blue-soft: #4a86ea,
+  green-soft: #3fb37f,
+  yellow-soft: #e2b24a,
+  red-soft: #dc6666,
 
-  blue-background: rgba(#407cd8, 0.16),
-  green-background: rgba(#3dac71, 0.16),
-  yellow-background: rgba(#b3a541, 0.16),
-  red-background: rgba(#ca5d5d, 0.16),
-  gray-background: rgba(#7e8dbc, 0.16),
+  blue-background: rgba(#2f6fdf, 0.12),
+  green-background: rgba(#2f9e6b, 0.14),
+  yellow-background: rgba(#dba32f, 0.18),
+  red-background: rgba(#d45454, 0.13),
+  gray-background: rgba(#6f7fa6, 0.14),
 
-  notification-success-background: #a1e4ba,
-  notification-warning-background: #ede09c,
-  notification-error-background: #ea9e9e,
+  notification-success-background: #b9e6cf,
+  notification-warning-background: #f6e0a8,
+  notification-error-background: #f4bcbc,
 
-  background: #ecf0f6,
+  background: #eef2f8,
   block: #ffffff,
-  block-alt: #f2f5fa,
+  block-alt: #f5f7fb,
 
-  title: #28282c,
-  description: #646777,
-  description-muted: #878CAA,
+  title: #1f2433,
+  description: #596178,
+  description-muted: #7f879d,
 
-  border: #daddef,
-  border-alt: rgba(#b9bfdd, 0.35),
+  border: #d6dce9,
+  border-alt: rgba(#aab5ce, 0.35),
 
-  shadow-soft: 0 1px 6px rgba(0, 0, 0, 0.1),
+  shadow-soft: 0 1px 6px rgba(31, 36, 51, 0.08),
 );
 
 :root,

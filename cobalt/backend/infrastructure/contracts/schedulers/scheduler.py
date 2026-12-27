@@ -11,7 +11,7 @@ from infrastructure.contracts.schedulers import AbstractJob
 
 class AbstractScheduler(ABC):
     """
-    Abstract scheduler for managing cron jobs.
+    Scheduler of the jobs. Implemented by :class:`ApschedulerScheduler`.
     """
 
     @abstractmethod
@@ -24,6 +24,9 @@ class AbstractScheduler(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the scheduler cannot be started.
         """
         ...
 
@@ -40,6 +43,9 @@ class AbstractScheduler(ABC):
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the scheduler cannot be stopped.
         """
         ...
 

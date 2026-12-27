@@ -34,7 +34,7 @@ from application.dtos import (
 
 class UsersService(AbstractUsersService):
     """
-    Users service.
+    Users with a cache in front of the database, see :class:`AbstractUsersService`.
     """
     _SESSIONS_VERSION_BYTES: ClassVar[int] = 16
 
@@ -63,8 +63,8 @@ class UsersService(AbstractUsersService):
 
     def _generate_sessions_version(self) -> str:
         """
-        Generates a new random version of a user's sessions; a session is valid only while it
-        carries the current version, so replacing it ends every session of the user.
+        Generates a new random version of a user's sessions; a session is valid only while it carries the current
+        version, so replacing it ends every session of the user.
 
         Parameters:
         - None.
@@ -73,30 +73,6 @@ class UsersService(AbstractUsersService):
         - str: Sessions version.
         """
         return token_urlsafe(self._SESSIONS_VERSION_BYTES)
-
-    async def _reconnect_user_connections(
-        self,
-        user_id: int
-    ) -> None:
-        """
-        Tells every WebSocket connection of the user to reconnect, so each one is authenticated
-        again with its session.
-
-        Parameters:
-        - user_id: User ID.
-
-        Returns:
-        - None.
-        """
-        connections = await self.connections_manager.get_connections()
-
-        for connection_id, connection in connections.items():
-            if connection.state.user.id != user_id:
-                continue
-
-            await self.connections_manager.reconnect(
-                connection_id=connection_id
-            )
 
     async def _hash_password(
         self,
@@ -130,7 +106,7 @@ class UsersService(AbstractUsersService):
         Returns the cache tags of a user: its own (all keys of the user) and its role's.
 
         Parameters:
-        - user: UserDto object.
+        - user: :class:`UserDto`.
 
         Returns:
         - List[str]: Tag keys.
@@ -154,7 +130,7 @@ class UsersService(AbstractUsersService):
         Drops the cached items of the given users and all cached users pages.
 
         Parameters:
-        - user_ids: User IDs.
+        - user_ids: IDs of the users.
 
         Returns:
         - None.
@@ -177,15 +153,16 @@ class UsersService(AbstractUsersService):
         dto: UsersGetPageDto
     ) -> UsersPageDto:
         """
-        Gets a page of users.
+        Gets one page of users, from the cache if it is there.
 
         Parameters:
-        - dto: UsersGetPageDto object.
+        - dto: :class:`UsersGetPageDto` with the page, search and sorting.
 
         Returns:
-        - UsersPageDto: UsersPageDto object.
+        - UsersPageDto: :class:`UsersPageDto` with the rows and the total count.
 
         Raises:
+        - ValidationError: If a value is not valid.
         - NotFoundError: If the page is empty.
         """
         cache_entry = await self.cache_client.get_page(
@@ -232,13 +209,13 @@ class UsersService(AbstractUsersService):
         user_id: int
     ) -> UserDto:
         """
-        Gets an existing user by ID.
+        Gets a user by the ID.
 
         Parameters:
-        - user_id: User ID.
+        - user_id: ID of the user.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto` that was found.
 
         Raises:
         - NotFoundError: If the user does not exist.
@@ -282,13 +259,13 @@ class UsersService(AbstractUsersService):
         login: str
     ) -> UserDto:
         """
-        Gets an existing user by login.
+        Gets a user by the login.
 
         Parameters:
         - login: User login.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto` that was found.
 
         Raises:
         - AuthenticationError: If the user does not exist.
@@ -335,10 +312,10 @@ class UsersService(AbstractUsersService):
         Gets the password hash and salt of a user by ID. Never cached.
 
         Parameters:
-        - user_id: User ID.
+        - user_id: ID of the user.
 
         Returns:
-        - UserCredentialsDto: UserCredentialsDto object.
+        - UserCredentialsDto: :class:`UserCredentialsDto` that was found.
 
         Raises:
         - NotFoundError: If the user does not exist.
@@ -365,7 +342,7 @@ class UsersService(AbstractUsersService):
         - login: User login.
 
         Returns:
-        - UserCredentialsDto: UserCredentialsDto object.
+        - UserCredentialsDto: :class:`UserCredentialsDto` that was found.
 
         Raises:
         - AuthenticationError: If the user does not exist (the login's existence is not revealed).
@@ -386,13 +363,19 @@ class UsersService(AbstractUsersService):
         dto: UserCreateDto
     ) -> UserDto:
         """
-        Creates a new user.
+        Creates a user.
 
         Parameters:
-        - dto: UserCreateDto object.
+        - dto: :class:`UserCreateDto` with the values of the new user.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the role does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         password = Password(dto.password)
 
@@ -424,20 +407,28 @@ class UsersService(AbstractUsersService):
     async def update_one(
         self,
         user_id: int,
-        dto: UserUpdateDto
+        dto: UserUpdateDto,
+        with_reconnect: bool = True
     ) -> UserDto:
         """
         Updates an existing user.
 
-        A new password ends every session of the user (the sessions version is replaced) and makes
-        the user's WebSocket connections reconnect.
+        A new password ends every session of the user (the sessions version is replaced) and makes the user's WebSocket
+        connections reconnect.
 
         Parameters:
-        - user_id: User ID.
-        - dto: UserUpdateDto object.
+        - user_id: ID of the user.
+        - dto: :class:`UserUpdateDto` with the changed values.
+        - with_reconnect: Reconnect the user after a password change; False if the caller does it.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the role does not exist, or if the user does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         if dto.password is not None:
             password = Password(dto.password)
@@ -501,8 +492,8 @@ class UsersService(AbstractUsersService):
                     connection_id=connection_id
                 )
 
-        if sessions_version is not None:
-            await self._reconnect_user_connections(
+        if sessions_version is not None and with_reconnect:
+            await self.connections_manager.reconnect_user(
                 user_id=user_id
             )
 
@@ -513,13 +504,17 @@ class UsersService(AbstractUsersService):
         user_id: int
     ) -> None:
         """
-        Deletes an existing user.
+        Deletes an existing user and closes their WebSocket connections: they are told to reconnect and the session
+        check rejects them.
 
         Parameters:
-        - user_id: User ID.
+        - user_id: ID of the user.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the user does not exist.
         """
         deleted_entity = await self.users_repository.delete_one(
             user_id=user_id
@@ -532,18 +527,26 @@ class UsersService(AbstractUsersService):
             user_ids=[user_id]
         )
 
+        await self.connections_manager.reconnect_user(
+            user_id=user_id
+        )
+
     async def delete_many(
         self,
         user_ids: List[int]
     ) -> None:
         """
-        Deletes multiple existing users.
+        Deletes multiple existing users and closes their WebSocket connections.
 
         Parameters:
-        - user_ids: List of user IDs.
+        - user_ids: IDs of the users.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If none of the users exists.
         """
         deleted_entities = await self.users_repository.delete_many(
             user_ids=Batch(user_ids)
@@ -555,3 +558,8 @@ class UsersService(AbstractUsersService):
         await self._invalidate_users(
             user_ids=[entity.id for entity in deleted_entities]
         )
+
+        for entity in deleted_entities:
+            await self.connections_manager.reconnect_user(
+                user_id=entity.id
+            )

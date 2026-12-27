@@ -12,9 +12,10 @@ from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
-from domain.enums import ThemeEnum
-from domain.exceptions import NotFoundError
+from domain.enums import LanguageEnum, ThemeEnum
+from domain.exceptions import NotFoundError, UnexpectedError
 from domain.repositories import AbstractSettingsRepository
+from application.clients.caches.shared import CacheConstants
 from application.mappers import SettingsServiceMapper
 from application.services import SettingsService
 from application.dtos import SettingsUpdateDto
@@ -57,6 +58,26 @@ class TestUpdateOne:
             version_keys=["users:version"]
         )
 
+    async def test_language_change_reconnects_every_connection_of_user(
+        self, service, settings_repository, users_service_mock, connections_manager
+    ):
+        users_service_mock.get_one_by_id.return_value = make_user_dto(user_id=2, language=LanguageEnum.EN)
+        settings_repository.update_one.return_value = make_settings_entity(user_id=2, language=LanguageEnum.UK)
+
+        await service.update_one(2, SettingsUpdateDto(language=LanguageEnum.UK))
+
+        connections_manager.reconnect_user.assert_awaited_once_with(user_id=2)
+
+    async def test_same_language_does_not_reconnect(
+        self, service, settings_repository, users_service_mock, connections_manager
+    ):
+        users_service_mock.get_one_by_id.return_value = make_user_dto(user_id=2)
+        settings_repository.update_one.return_value = make_settings_entity(user_id=2)
+
+        await service.update_one(2, SettingsUpdateDto(theme=ThemeEnum.COBALT_DARK))
+
+        connections_manager.reconnect_user.assert_not_awaited()
+
     async def test_missing_settings_keep_cache(self, service, cache_client, settings_repository, users_service_mock):
         users_service_mock.get_one_by_id.return_value = make_user_dto(user_id=2)
         settings_repository.update_one.return_value = None
@@ -65,3 +86,14 @@ class TestUpdateOne:
             await service.update_one(2, SettingsUpdateDto(theme=ThemeEnum.COBALT_DARK))
 
         cache_client.invalidate.assert_not_awaited()
+
+
+class TestClearCache:
+    async def test_keeps_sessions_and_reports_errors(self, service, cache_client):
+        cache_client.clear.side_effect = UnexpectedError("Error while clearing cache")
+
+        with pytest.raises(UnexpectedError):
+            await service.clear_cache()
+
+        cache_client.clear.assert_awaited_once_with(kept_prefixes=["session:"], raise_on_error=True)
+        assert CacheConstants.SESSION_KEY.startswith(CacheConstants.SESSION_KEYS_PREFIX)

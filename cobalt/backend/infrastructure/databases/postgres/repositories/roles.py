@@ -34,7 +34,7 @@ from infrastructure.databases.shared import (
 
 class RolesRepository(AbstractRolesRepository, BaseRepository):
     """
-    Repository for working with the 'users_roles' table.
+    Repository of the 'users_roles' table, see :class:`AbstractRolesRepository`.
     """
     roles_mapper: AbstractRolesRepositoryMapper
     logger: AbstractLogger
@@ -56,14 +56,19 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
         operation: RepositoryOperationsEnum
     ) -> None:
         """
-        Handles IntegrityError exceptions for role operations.
+        Turns an integrity error of Postgres into an error for the user. An unknown one is logged and hidden from the
+        user.
 
         Parameters:
-        - e: The IntegrityError exception.
-        - operation: The operation that caused the error.
+        - e: Error of the database.
+        - operation: Operation that failed.
 
         Returns:
         - None.
+
+        Raises:
+        - ConflictError: If the name is taken by another role, or if a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         sqlstate = getattr(e.orig, "sqlstate", None)
         details = self.parse_asyncpg_detail_to_dict(e)
@@ -92,21 +97,21 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> RolesPageEntity:
         """
-        Gets a paginated list of roles.
+        Gets one page of roles.
 
         Parameters:
-        - entity: RolesGetPageEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`RolesGetPageEntity` with the page, search and sorting.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - RolesPageEntity: RolesPageEntity object.
+        - RolesPageEntity: :class:`RolesPageEntity` with the rows and the total count.
         """
         async with self._get_session(session) as session:
             stmt = select(RoleModel)
 
             if entity.search:
                 search = entity.search.value
-                stmt = stmt.filter(RoleModel.name.ilike(f"%{search}%"))
+                stmt = stmt.filter(RoleModel.name.icontains(search, autoescape=True))
 
             if entity.sort_field:
                 sort_col = getattr(RoleModel, entity.sort_field)
@@ -118,7 +123,7 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
             records, total, page, pages = await self.paginate(
                 session=session,
                 stmt=stmt,
-                page=entity.page,
+                page=entity.page.value,
                 limit=entity.limit.value
             )
 
@@ -141,14 +146,14 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[RoleEntity]:
         """
-        Gets an existing role by ID.
+        Gets a role by the ID.
 
         Parameters:
-        - role_id: Role ID.
-        - session: AsyncSession object.
+        - role_id: ID of the role.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - RoleEntity: RoleEntity object.
+        - RoleEntity: :class:`RoleEntity` that was found, or None if it does not exist.
         """
         async with self._get_session(session) as session:
             stmt = select(
@@ -173,14 +178,18 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> RoleEntity:
         """
-        Creates a new role.
+        Creates a role.
 
         Parameters:
-        - entity: RoleCreateEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`RoleCreateEntity` with the values of the new role.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - RoleEntity: RoleEntity object.
+        - RoleEntity: :class:`RoleEntity` that was created.
+
+        Raises:
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -216,14 +225,18 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[RoleEntity]:
         """
-        Updates an existing role.
+        Changes a role.
 
         Parameters:
-        - entity: RoleUpdateEntity object.
-        - session: AsyncSession object.
+        - entity: :class:`RoleUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - RoleEntity: RoleEntity object.
+        - RoleEntity: :class:`RoleEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -270,14 +283,18 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> Optional[RoleEntity]:
         """
-        Deletes an existing role.
+        Deletes a role.
 
         Parameters:
-        - role_id: Role ID.
-        - session: AsyncSession object.
+        - role_id: ID of the role.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - RoleEntity: RoleEntity object.
+        - RoleEntity: :class:`RoleEntity` that was deleted, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 
@@ -321,14 +338,18 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
         session: Optional[AsyncSession] = None
     ) -> List[RoleEntity]:
         """
-        Deletes multiple existing roles.
+        Deletes several roles with one statement. IDs that do not exist are skipped.
 
         Parameters:
-        - role_ids: Batch of role IDs.
-        - session: AsyncSession object.
+        - role_ids: IDs of the roles.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - List: List of RoleEntity objects.
+        - List: :class:`RoleEntity` objects.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         session_provided = session is not None
 

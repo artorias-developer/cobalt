@@ -3,11 +3,13 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
+from hashlib import sha256
 from secrets import token_urlsafe
-from typing import Optional
+from typing import Optional, Tuple, Union
 
 from domain.exceptions import (
     ConflictError,
+    NotFoundError,
     AuthenticationError,
     ValidationError
 )
@@ -17,6 +19,7 @@ from application.contracts.services import (
     AbstractUsersService,
     AbstractAuthService
 )
+from application.contracts.managers import AbstractConnectionsManager
 from application.contracts.hashers import AbstractHasher
 from application.clients.caches.shared import CacheConstants
 from application.dtos import (
@@ -30,21 +33,75 @@ from application.dtos import (
 
 class AuthService(AbstractAuthService):
     """
-    Auth service for session-based authentication using Redis.
+    Sign-in and sessions. A session is a key in Redis with the user ID and the version of the user's sessions, see
+    :class:`AbstractAuthService`.
     """
     cache_client: AbstractCacheClient
     users_service: AbstractUsersService
     hasher: AbstractHasher
+    connections_manager: AbstractConnectionsManager
 
     def __init__(
         self,
         cache_client: AbstractCacheClient,
         users_service: AbstractUsersService,
-        hasher: AbstractHasher
+        hasher: AbstractHasher,
+        connections_manager: AbstractConnectionsManager
     ):
         self.cache_client = cache_client
         self.users_service = users_service
         self.hasher = hasher
+        self.connections_manager = connections_manager
+
+    def _get_session_key(
+        self,
+        session_id: str
+    ) -> str:
+        """
+        Builds the cache key of a session.
+
+        The key holds a hash of the session ID: keys get into logs and database dumps, and the ID itself is enough to
+        act as the user.
+
+        Parameters:
+        - session_id: ID from the session cookie.
+
+        Returns:
+        - str: Cache key.
+        """
+        return self.cache_client.format_key(
+            template=CacheConstants.SESSION_KEY,
+            session_hash=sha256(session_id.encode()).hexdigest()
+        )
+
+    @staticmethod
+    def _parse_session_value(
+        value: Optional[Union[str, bytes]]
+    ) -> Tuple[Optional[int], Optional[str]]:
+        """
+        Splits a stored session value into the user ID and the sessions version.
+
+        Parameters:
+        - value: Value of the session key.
+
+        Returns:
+        - Tuple: User ID and sessions version, both None if the value is missing or in an old format.
+        """
+        if not value:
+            return None, None
+
+        # Redis returns raw bytes; str(bytes) would give "b'...'" and break the parsing below.
+        if isinstance(value, bytes):
+            value = value.decode()
+
+        user_id, separator, sessions_version = str(value).partition(
+            CacheConstants.SESSION_VALUE_SEPARATOR
+        )
+
+        if not separator or not user_id.isdigit():
+            return None, None
+
+        return int(user_id), sessions_version
 
     async def login(
         self,
@@ -52,14 +109,20 @@ class AuthService(AbstractAuthService):
         old_session_id: Optional[str] = None
     ) -> AuthSessionDto:
         """
-        Authenticates user and creates session.
+        Checks the login and the password and creates a session. The errors for an unknown login and a wrong password
+        are the same, so logins cannot be guessed.
 
         Parameters:
-        - dto: AuthLoginDto object.
+        - dto: :class:`AuthLoginDto`.
         - old_session_id: Old session ID.
 
         Returns:
-        - AuthSessionDto: AuthSessionDto object.
+        - AuthSessionDto: :class:`AuthSessionDto`.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - AuthenticationError: If the login or the password is wrong.
+        - UnexpectedError: If the cache cannot be reached.
         """
         login = Login(dto.login)
         password = Password(dto.password)
@@ -75,9 +138,9 @@ class AuthService(AbstractAuthService):
         ):
             raise AuthenticationError("Invalid login or password")
 
+        # The new session replaces the old one, a forgotten session must not stay valid.
         if old_session_id:
-            old_key = self.cache_client.format_key(
-                template=CacheConstants.SESSION_KEY,
+            old_key = self._get_session_key(
                 session_id=old_session_id
             )
 
@@ -87,11 +150,11 @@ class AuthService(AbstractAuthService):
 
         session_id = token_urlsafe(32)
 
-        key = self.cache_client.format_key(
-            template=CacheConstants.SESSION_KEY,
+        key = self._get_session_key(
             session_id=session_id
         )
 
+        # An error is shown here: without the session in Redis the cookie would be useless.
         await self.cache_client.set(
             key=key,
             value=CacheConstants.SESSION_VALUE.format(
@@ -111,22 +174,38 @@ class AuthService(AbstractAuthService):
         session_id: str
     ) -> None:
         """
-        Deletes user session.
+        Deletes user session and makes the user's WebSocket connections reconnect, so the ones opened with this session
+        are closed.
 
         Parameters:
         - session_id: Session id.
 
         Returns:
         - None.
+
+        Raises:
+        - UnexpectedError: If the session could not be deleted and is still valid.
         """
-        key = self.cache_client.format_key(
-            template=CacheConstants.SESSION_KEY,
+        key = self._get_session_key(
             session_id=session_id
         )
 
-        await self.cache_client.delete(
-            keys=key
+        user_id, _ = self._parse_session_value(
+            value=await self.cache_client.get(
+                key=key,
+                raise_on_error=True
+            )
         )
+
+        await self.cache_client.delete(
+            keys=key,
+            raise_on_error=True
+        )
+
+        if user_id is not None:
+            await self.connections_manager.reconnect_user(
+                user_id=user_id
+            )
 
     async def update_credentials(
         self,
@@ -135,17 +214,22 @@ class AuthService(AbstractAuthService):
         session_id: Optional[str] = None
     ) -> None:
         """
-        Updates user login and/or password.
-        A new password ends every other session of the user; the given current session is written
-        again with the new sessions version, so it stays valid.
+        Updates user login and/or password. A new password ends every other session of the user; the given current
+        session is written again with the new sessions version, so it stays valid.
 
         Parameters:
-        - user_id: User ID.
-        - dto: AuthUpdateCredentialsDto object.
+        - user_id: ID of the user.
+        - dto: :class:`AuthUpdateCredentialsDto`.
         - session_id: Current session ID.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the user does not exist, or if the role does not exist.
+        - ValidationError: If the new password comes without the current one, or if a value is not valid.
+        - ConflictError: If the current password is wrong, or if the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason, or if the cache cannot be reached.
         """
         credentials = await self.users_service.get_credentials_by_id(
             user_id=user_id
@@ -173,13 +257,14 @@ class AuthService(AbstractAuthService):
 
         updated_user = await self.users_service.update_one(
             user_id=user_id,
-            dto=user_update_dto
+            dto=user_update_dto,
+            with_reconnect=False
         )
 
+        # The new password has ended every session of the user, the current one is written again.
         if dto.new_password and session_id:
             await self.cache_client.set(
-                key=self.cache_client.format_key(
-                    template=CacheConstants.SESSION_KEY,
+                key=self._get_session_key(
                     session_id=session_id
                 ),
                 value=CacheConstants.SESSION_VALUE.format(
@@ -190,6 +275,12 @@ class AuthService(AbstractAuthService):
                 raise_on_error=True
             )
 
+        # Only now: a connection that reconnects before the session is written again would be rejected.
+        if dto.new_password:
+            await self.connections_manager.reconnect_user(
+                user_id=user_id
+            )
+
     async def get_session_user(
         self,
         session_id: str
@@ -197,17 +288,19 @@ class AuthService(AbstractAuthService):
         """
         Gets the user of a session.
 
-        The session is valid only while it carries the user's current sessions version; a session
-        from before a password change (or in an old format) is deleted.
+        The session is valid only while it carries the user's current sessions version; a session from before a password
+        change (or in an old format) is deleted.
 
         Parameters:
-        - session_id: Session ID.
+        - session_id: ID from the session cookie.
 
         Returns:
-        - UserDto: UserDto object, or None if the session is missing or no longer valid.
+        - UserDto: :class:`UserDto` object, or None if the session is missing or no longer valid.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached.
         """
-        key = self.cache_client.format_key(
-            template=CacheConstants.SESSION_KEY,
+        key = self._get_session_key(
             session_id=session_id
         )
 
@@ -219,20 +312,20 @@ class AuthService(AbstractAuthService):
         if not cached:
             return None
 
-        # Redis returns raw bytes; str(bytes) would give "b'...'" and break the parsing below.
-        if isinstance(cached, bytes):
-            cached = cached.decode()
-
-        user_id, separator, sessions_version = str(cached).partition(
-            CacheConstants.SESSION_VALUE_SEPARATOR
+        user_id, sessions_version = self._parse_session_value(
+            value=cached
         )
 
         received_user = None
 
-        if separator and user_id.isdigit():
-            received_user = await self.users_service.get_one_by_id(
-                user_id=int(user_id)
-            )
+        if user_id is not None:
+            try:
+                received_user = await self.users_service.get_one_by_id(
+                    user_id=user_id
+                )
+            except NotFoundError:
+                # The user was deleted: the session is no longer valid.
+                pass
 
         if received_user is None or received_user.sessions_version != sessions_version:
             await self.cache_client.delete(

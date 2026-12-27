@@ -13,7 +13,7 @@ from application.contracts.managers import AbstractI18nManager
 
 class HttpValidationMiddleware:
     """
-    Handles Pydantic validation errors and returns the first human-readable error message.
+    Turns the validation errors of Pydantic into one readable message.
     """
     i18n_manager: AbstractI18nManager
     logger: AbstractLogger
@@ -31,7 +31,7 @@ class HttpValidationMiddleware:
         exc: RequestValidationError
     ) -> str:
         """
-        Extracts a human-readable message from the first validation error.
+        Turns the first validation error into a message for the user.
 
         Parameters:
         - exc: RequestValidationError exception.
@@ -161,7 +161,7 @@ class HttpValidationMiddleware:
         Dispatches Pydantic validation errors and returns the first human-readable error message.
 
         Parameters:
-        - request: Request object.
+        - request: Request of the client.
         - exc: RequestValidationError exception.
 
         Returns:

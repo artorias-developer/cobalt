@@ -1,32 +1,31 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { parseEnv } from "node:util";
 
 /**
- * Generates .env files and alembic.ini from their templates.
+ * Generates the `.env` files and `alembic.ini` from their templates and fills in random secrets.
  */
 export class ConfigGenerator {
   static PHASE_ID = "configs";
+  static ADMIN_PASSWORD_BYTE_COUNT = 12;
 
   /**
    * Creates a generator.
    *
-   * Parameters:
-   * - tracker (ProgressTracker): Progress tracker.
-   * - environmentName (string): "dev" or "prod".
-   * - host (string): IP address or domain.
-   * - useBasePath (boolean): Whether to generate a random admin base path.
-   * - repositoryRoot (string): Absolute path of the repository root.
-   *
-   * Returns:
-   * - ConfigGenerator: A new generator instance.
+   * @param {ProgressTracker} tracker - Progress tracker.
+   * @param {string} environmentName - "dev" or "prod".
+   * @param {string} host - IP address or domain.
+   * @param {boolean} useBasePath - Whether to generate a random admin base path.
+   * @param {string} repositoryRoot - Absolute path of the repository root.
+   * @returns {SslGenerator} A new generator instance.
    */
   constructor(tracker, environmentName, host, useBasePath, repositoryRoot) {
     this.tracker = tracker;
@@ -37,19 +36,23 @@ export class ConfigGenerator {
   }
 
   /**
-   * Generates all configuration files.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<object>: An object with appBasePath (string, empty when disabled).
+   * Generates all configuration files. Secrets of an existing installation are kept: the database volume and the
+   * password hashes depend on them.
+   * @returns {Promise<object>} An object with appBasePath (string, empty when disabled), isExistingInstallation (boolean)
+   *   and adminPassword (string, or null when the installation is older than the generated admin password).
    */
   async generate() {
     const sourceDirectory = path.join(this.repositoryRoot, "build", this.environmentName);
     const outputDirectory = path.join(this.repositoryRoot, "generated", this.environmentName, "build");
-    const appBasePath = this.useBasePath ? this.#generateSecret(16) : "";
-    const serviceReplacements = this.#buildServiceReplacements(appBasePath);
+    const existingBackend = this.#readEnvironmentFile("backend", outputDirectory);
+    const existingNginx = this.#readEnvironmentFile("nginx", outputDirectory);
+    const isExistingInstallation = Boolean(existingBackend.APP_PEPPER);
+
+    const appBasePath = this.useBasePath ? existingNginx.APP_BASE_URL || this.#generateSecret(16) : "";
+    const adminPassword =
+      existingBackend.APP_ADMIN_PASSWORD || this.#generateSecret(ConfigGenerator.ADMIN_PASSWORD_BYTE_COUNT);
+    const isAdminPasswordKnown = !isExistingInstallation || Boolean(existingBackend.APP_ADMIN_PASSWORD);
+    const serviceReplacements = this.#buildServiceReplacements(appBasePath, adminPassword, existingBackend);
 
     this.tracker.setTotal(ConfigGenerator.PHASE_ID, Object.keys(serviceReplacements).length + 1);
 
@@ -63,39 +66,54 @@ export class ConfigGenerator {
     this.#generateAlembicConfiguration(serviceReplacements.backend);
     this.tracker.advance(ConfigGenerator.PHASE_ID);
 
-    return { appBasePath };
+    return {
+      appBasePath,
+      isExistingInstallation,
+      adminPassword: isAdminPasswordKnown ? adminPassword : null,
+    };
   }
 
   /**
    * Generates a random hexadecimal secret.
    *
-   * Parameters:
-   * - byteCount (number): Number of random bytes.
-   *
-   * Returns:
-   * - string: The hexadecimal secret.
+   * @param {number} byteCount - Number of random bytes.
+   * @returns {string} The hexadecimal secret.
    */
   #generateSecret(byteCount) {
     return crypto.randomBytes(byteCount).toString("hex");
   }
 
   /**
+   * Reads the variables of an already generated service `.env` file.
+   * @param {string} serviceName - Service name.
+   * @param {string} outputDirectory - Directory with generated files.
+   * @returns {object} Map of variable name to value, empty when the file does not exist.
+   */
+  #readEnvironmentFile(serviceName, outputDirectory) {
+    const environmentPath = path.join(outputDirectory, serviceName, ".env");
+
+    if (!fs.existsSync(environmentPath)) return {};
+
+    return parseEnv(fs.readFileSync(environmentPath, "utf8"));
+  }
+
+  /**
    * Builds the placeholder replacements for each service.
    *
-   * Parameters:
-   * - appBasePath (string): Admin base path (may be empty).
-   *
-   * Returns:
-   * - object: Map of service name to a list of [placeholder, value] pairs.
+   * @param {string} appBasePath - Admin base path (may be empty).
+   * @param {string} adminPassword - Password of the admin user created on the first start.
+   * @param {object} existingBackend - Variables of the existing backend .env file (may be empty).
+   * @returns {object} Map of service name to a list of [placeholder, value] pairs.
    */
-  #buildServiceReplacements(appBasePath) {
-    const pepper = this.#generateSecret(32);
-    const postgresPassword = this.#generateSecret(24);
-    const redisPassword = this.#generateSecret(24);
+  #buildServiceReplacements(appBasePath, adminPassword, existingBackend) {
+    const pepper = existingBackend.APP_PEPPER || this.#generateSecret(32);
+    const postgresPassword = existingBackend.POSTGRES_PASSWORD || this.#generateSecret(24);
+    const redisPassword = existingBackend.REDIS_PASSWORD || this.#generateSecret(24);
 
     return {
       backend: [
         ["{{pepper}}", pepper],
+        ["{{admin_password}}", adminPassword],
         ["{{postgres_password}}", postgresPassword],
         ["{{redis_password}}", redisPassword],
         ["{{domain}}", this.host],
@@ -116,14 +134,11 @@ export class ConfigGenerator {
   /**
    * Renders one service .env file from its template.
    *
-   * Parameters:
-   * - serviceName (string): Service name.
-   * - replacements (string[][]): List of [placeholder, value] pairs.
-   * - sourceDirectory (string): Directory with .env.example templates.
-   * - outputDirectory (string): Directory for generated files.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @param {string} serviceName - Service name.
+   * @param {string[][]} replacements - List of [placeholder, value] pairs.
+   * @param {string} sourceDirectory - Directory with .env.example templates.
+   * @param {string} outputDirectory - Directory for generated files.
+   * @returns {void} Nothing.
    */
   #generateEnvironmentFile(serviceName, replacements, sourceDirectory, outputDirectory) {
     const sourcePath = path.join(sourceDirectory, serviceName, ".env.example");
@@ -139,11 +154,8 @@ export class ConfigGenerator {
   /**
    * Renders cobalt/backend/alembic.ini from build/shared/backend/alembic.ini.example.
    *
-   * Parameters:
-   * - replacements (string[][]): List of [placeholder, value] pairs.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @param {string[][]} replacements - List of [placeholder, value] pairs.
+   * @returns {void} Nothing.
    */
   #generateAlembicConfiguration(replacements) {
     const sourcePath = path.join(this.repositoryRoot, "build", "shared", "backend", "alembic.ini.example");
@@ -157,12 +169,9 @@ export class ConfigGenerator {
   /**
    * Replaces the first occurrence of each placeholder on every line.
    *
-   * Parameters:
-   * - text (string): Template text.
-   * - replacements (string[][]): List of [placeholder, value] pairs.
-   *
-   * Returns:
-   * - string: The rendered text.
+   * @param {string} text - Template text.
+   * @param {string[][]} replacements - List of [placeholder, value] pairs.
+   * @returns {string} The rendered text.
    */
   #substitute(text, replacements) {
     return text

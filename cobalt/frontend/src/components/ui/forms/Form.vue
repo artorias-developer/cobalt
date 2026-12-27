@@ -39,32 +39,17 @@ const { t } = useI18n()
 const fields = ref<Map<symbol, FormField>>(new Map())
 
 /**
- * Handles the native form submit event (submit button click).
- * Calls the onSubmit callback if provided.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Runs `onSubmit` after a click on the submit button.
  */
 function handleSubmit(): void {
   props.onSubmit?.()
 }
 
 /**
- * Handles the Enter key press event.
- * Calls the onSubmit callback if provided.
- * Shift+Enter is ignored. Enter on buttons and links is ignored too,
- * because it already triggers a click (and a native submit for submit buttons).
- * The default action is prevented so the browser's implicit submission
- * does not call onSubmit a second time.
+ * Runs `onSubmit` on Enter. Shift+Enter is left for a new line, and on buttons and links the key is already
+ * a click. The default action is prevented, otherwise the browser would submit the form a second time.
  *
- * Parameters:
- * - event: KeyboardEvent object.
- *
- * Returns:
- * - void.
+ * @param event - Key press inside the form.
  */
 function handleEnter(event: KeyboardEvent): void {
   if (event.shiftKey) {
@@ -80,41 +65,28 @@ function handleEnter(event: KeyboardEvent): void {
 }
 
 /**
- * Registers a form field for validation.
+ * Adds a required field to the check. The fields call it themselves through {@link FORM_KEY}.
  *
- * Parameters:
- * - id: symbol - unique identifier of the field.
- * - field: FormField - field metadata and value getter.
- *
- * Returns:
- * - void.
+ * @param id - Unique key of the field.
+ * @param field - Name for the message and a way to read the value.
  */
 function register(id: symbol, field: FormField): void {
   fields.value.set(id, field)
 }
 
 /**
- * Unregisters a form field by its identifier.
+ * Removes a field from the check when it leaves the page.
  *
- * Parameters:
- * - id: symbol - unique identifier of the field to remove.
- *
- * Returns:
- * - void.
+ * @param id - Key used in {@link register}.
  */
 function unregister(id: symbol): void {
   fields.value.delete(id)
 }
 
 /**
- * Validates all registered fields sequentially.
- * Shows a warning notification for the first empty required field.
+ * Checks that all required fields are filled. It stops at the first empty one and shows a notification with its name.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - true if all fields are filled, false if any field is empty.
+ * @returns `true` if the form can be sent.
  */
 function validate(): boolean {
   for (const field of fields.value.values()) {

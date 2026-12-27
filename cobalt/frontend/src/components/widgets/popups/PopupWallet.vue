@@ -78,13 +78,9 @@ const selectedWalletName = ref<string>("")
 const selectedNetworkName = ref<string>("")
 
 /**
- * Opens the popup with the given wallet preselected.
+ * Opens the popup.
  *
- * Parameters:
- * - walletName: Name of the wallet to preselect.
- *
- * Returns:
- * - void.
+ * @param walletName - Currency to show first.
  */
 function open(walletName: string): void {
   selectedWalletName.value = walletName
@@ -93,13 +89,9 @@ function open(walletName: string): void {
 }
 
 /**
- * Copies the provided address string to the system clipboard.
+ * Copies an address to the clipboard.
  *
- * Parameters:
- * - address: The text string to be copied to clipboard.
- *
- * Returns:
- * - Promise<void>.
+ * @param address - Address of the wallet.
  */
 async function copyAddress(address: string): Promise<void> {
   try {
@@ -117,39 +109,27 @@ async function copyAddress(address: string): Promise<void> {
 }
 
 /**
- * Returns the currently selected wallet object.
+ * Finds the chosen currency.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - WalletButton | undefined: The matched wallet or undefined.
+ * @returns The currency, or `undefined` if none is chosen.
  */
 const selectedWallet = computed((): WalletButton | undefined =>
   props.wallets.find(wallet => wallet.name === selectedWalletName.value)
 )
 
 /**
- * Returns the currently selected network object.
+ * Finds the chosen network of the currency.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - WalletNetwork | undefined: The matched network or undefined.
+ * @returns The network, or `undefined` if none is chosen.
  */
 const selectedNetwork = computed((): WalletNetwork | undefined =>
   selectedWallet.value?.networks.find(network => network.name === selectedNetworkName.value)
 )
 
 /**
- * Maps wallets to select options.
+ * Lists the currencies.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - SelectOption[]: List of select options derived from the wallets list.
+ * @returns Options for the select field.
  */
 const walletOptions = computed((): SelectOption[] =>
   props.wallets.map(wallet => ({
@@ -160,13 +140,9 @@ const walletOptions = computed((): SelectOption[] =>
 )
 
 /**
- * Maps networks of the selected wallet to select options.
+ * Lists the networks of the chosen currency.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - SelectOption[]: List of select options derived from the selected wallet's networks.
+ * @returns Options for the select field.
  */
 const networkOptions = computed((): SelectOption[] =>
   selectedWallet.value?.networks.map(network => ({

@@ -19,7 +19,7 @@ from presentation.ws.shared import WebSocketStatusCodesEnum
 
 class BaseWsRouter:
     """
-    Base WebSockets router.
+    Base of the WebSocket routers with the checks of the session and the permissions.
     """
     auth_service: AbstractAuthService
 
@@ -36,11 +36,14 @@ class BaseWsRouter:
         """
         Checks if user is authenticated.
 
+        The connection is accepted before it is closed: a browser gets the close code only from an accepted connection,
+        a rejected handshake looks like a network error to it.
+
         Parameters:
-        - websocket: WebSockets object.
+        - websocket: WebSocket connection of the client.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto`.
 
         Raises:
         - WebSocketException: If user is not authenticated.
@@ -48,6 +51,8 @@ class BaseWsRouter:
         user = getattr(websocket.state, "user", None)
 
         if not user:
+            await websocket.accept()
+
             raise WebSocketException(
                 code=WebSocketStatusCodesEnum.WS_4401_UNAUTHORIZED,
                 reason="Invalid session"
@@ -60,7 +65,7 @@ class BaseWsRouter:
         permissions: List[PermissionEnum]
     ) -> Callable:
         """
-        Checks if user has at least one of the required permissions.
+        Creates a dependency that lets only users with at least one of the permissions pass.
 
         Parameters:
         - permissions: List of PermissionsEnum values representing the required permissions.
@@ -73,6 +78,19 @@ class BaseWsRouter:
         - PermissionsError: If user does not have required permissions.
         """
         async def dependency(websocket: WebSocket) -> UserDto:
+            """
+            Checks the permissions of the user, see above.
+
+            Parameters:
+            - websocket: WebSocket connection of the client.
+
+            Returns:
+            - None.
+
+            Raises:
+            - AuthenticationError: If the user is not signed in.
+            - PermissionsError: If the user has none of the required permissions.
+            """
             user = getattr(websocket.state, "user", None)
 
             if not user:

@@ -15,7 +15,7 @@ from application.dtos import (
 
 class AbstractGamesRouterMapper(ABC):
     """
-    Abstract mapper for games router.
+    Converts the games between DTOs and schemas of the API. Implemented by :class:`GamesRouterMapper`.
     """
 
     @abstractmethod
@@ -24,13 +24,13 @@ class AbstractGamesRouterMapper(ABC):
         dto: GameDto
     ) -> Any:
         """
-        Converts GameDto object to schema object.
+        Converts :class:`GameDto` to a schema of the response.
 
         Parameters:
-        - dto: GameDto object.
+        - dto: :class:`GameDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -40,13 +40,13 @@ class AbstractGamesRouterMapper(ABC):
         dtos: List[GameDto]
     ) -> List[Any]:
         """
-        Converts GameDto objects to schema objects.
+        Converts several :class:`GameDto` to schemas of the response.
 
         Parameters:
-        - dtos: List of GameDto objects.
+        - dtos: :class:`GameDto` objects.
 
         Returns:
-        - List: List of any schema objects.
+        - List: Schemas of the response.
         """
         ...
 
@@ -56,10 +56,10 @@ class AbstractGamesRouterMapper(ABC):
         dto: GameDto
     ) -> Any:
         """
-        Converts GameDto object to short schema object.
+        Converts :class:`GameDto` object to short schema object.
 
         Parameters:
-        - dto: GameDto object.
+        - dto: :class:`GameDto`.
 
         Returns:
         - Any: Server schema object.
@@ -72,13 +72,13 @@ class AbstractGamesRouterMapper(ABC):
         dto: GamesPageDto
     ) -> Any:
         """
-        Converts GamesPageDto object to schema object.
+        Converts :class:`GamesPageDto` to a schema of the response.
 
         Parameters:
-        - dto: GamesPageDto object.
+        - dto: :class:`GamesPageDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -88,12 +88,12 @@ class AbstractGamesRouterMapper(ABC):
         schema: Any
     ) -> GamesGetPageDto:
         """
-        Converts schema object to GamesGetPageDto object.
+        Converts a schema to :class:`GamesGetPageDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - GamesGetPageDto: GamesGetPageDto object.
+        - GamesGetPageDto: :class:`GamesGetPageDto` with the same data.
         """
         ...

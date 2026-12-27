@@ -12,13 +12,13 @@ def create_fastapi_connections_manager(
     logger: AbstractLogger
 ) -> AbstractConnectionsManager:
     """
-    Creates a connection manager.
+    Creates the connection manager. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - logger: AbstractLogger object.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractConnectionsManager: AbstractConnectionsManager object.
+    - AbstractConnectionsManager: :class:`ConnectionsManager` that is ready to use.
     """
     return ConnectionsManager(
         logger=logger

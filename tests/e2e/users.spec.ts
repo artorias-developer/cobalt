@@ -8,18 +8,23 @@
 import type { Page, Response } from "@playwright/test"
 import { test, expect, uniqueName } from "./helpers/fixtures.js"
 import { gotoWithRetry, clickAndWaitForApi } from "./helpers/api.js"
+import {
+  deleteTableRows,
+  expectTablePage,
+  expectTableRows,
+  openTablePage,
+  searchTable,
+  sortTable,
+} from "./helpers/tables.js"
 
 /**
  * Creates a user through the user-create popup.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - login: Login of the user to create.
- * - password: Password for the user.
- * - selectRole: Whether to select a role option.
- *
- * Returns:
- * - Promise<Response | undefined>: the API response for the create request,
+ * @param page - Playwright page instance.
+ * @param login - Login of the user to create.
+ * @param password - Password for the user.
+ * @param selectRole - Whether to select a role option.
+ * @returns the API response for the create request,
  *   or undefined when the flow stops early due to missing input.
  */
 async function createUser(
@@ -96,12 +101,9 @@ async function createUser(
 /**
  * Searches for a user by login.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - login: Login to search for.
- *
- * Returns:
- * - Promise<Response>: the API response for the search request.
+ * @param page - Playwright page instance.
+ * @param login - Login to search for.
+ * @returns the API response for the search request.
  */
 async function searchUser(page: Page, login: string): Promise<Response> {
   const searchInput = page.locator('input[name="search-input"]')
@@ -120,13 +122,9 @@ async function searchUser(page: Page, login: string): Promise<Response> {
  * Opens a user row action popup after narrowing the table down by search,
  * so the row is found regardless of pagination.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - login: User login.
- * - action: Row action button name (e.g. "user-edit-popup").
- *
- * Returns:
- * - Promise<void>.
+ * @param page - Playwright page instance.
+ * @param login - User login.
+ * @param action - Row action button name (e.g. "user-edit-popup").
  */
 async function openUserAction(page: Page, login: string, action: string): Promise<void> {
   await searchUser(page, login)
@@ -143,12 +141,9 @@ async function openUserAction(page: Page, login: string, action: string): Promis
 /**
  * Changes the login in the opened user-edit popup and submits it.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - login: New login.
- *
- * Returns:
- * - Promise<Response>: the API response for the update request.
+ * @param page - Playwright page instance.
+ * @param login - New login.
+ * @returns the API response for the update request.
  */
 async function updateUserLogin(page: Page, login: string): Promise<Response> {
   const loginInput = page.locator('input[name="user-login"]')
@@ -243,5 +238,63 @@ test.describe("Users page", () => {
       "DELETE",
     )
     expect(response.status()).toBe(204)
+  })
+})
+
+test.describe("Users table", () => {
+  test.beforeEach(async ({ page }) => {
+    await gotoWithRetry(page, "/users")
+  })
+
+  test("Should sort users by every column", async ({ page, api }) => {
+    // The logins go in the other direction than the roles and the dates, so the columns give different results.
+    const prefix = uniqueName("s")
+    const first = await api.createUser(`${prefix}_b`)
+    const second = await api.createUser(`${prefix}_a`)
+    await searchTable(page, "users", prefix)
+
+    await sortTable(page, "users", "login", "desc")
+    await expectTableRows(page, [first.id, second.id])
+    await sortTable(page, "users", "login", "asc")
+    await expectTableRows(page, [second.id, first.id])
+
+    for (const column of ["role", "created_at"]) {
+      await sortTable(page, "users", column, "desc")
+      await expectTableRows(page, [second.id, first.id])
+      await sortTable(page, "users", column, "asc")
+      await expectTableRows(page, [first.id, second.id])
+    }
+  })
+
+  test("Should page through users", async ({ page, api, role }) => {
+    const prefix = uniqueName("p")
+    const ids: number[] = []
+    for (let i = 0; i < 11; i++) ids.push((await api.createUser(`${prefix}_${i}`, role.id)).id)
+
+    await searchTable(page, "users", prefix)
+    await sortTable(page, "users", "created_at", "desc")
+    await sortTable(page, "users", "created_at", "asc")
+    await expectTableRows(page, ids.slice(0, 10))
+    await expect(page.locator('button[name="page-prev"]')).toBeDisabled()
+
+    await openTablePage(page, "users", "page-next", 2)
+    await expectTableRows(page, ids.slice(10))
+    await expect(page.locator('button[name="page-next"]')).toBeDisabled()
+
+    await openTablePage(page, "users", "page-prev", 1)
+    await expectTableRows(page, ids.slice(0, 10))
+  })
+
+  test("Should delete only the selected users", async ({ page, api, role }) => {
+    const prefix = uniqueName("d")
+    const ids: number[] = []
+    for (let i = 0; i < 3; i++) ids.push((await api.createUser(`${prefix}_${i}`, role.id)).id)
+
+    await searchTable(page, "users", prefix)
+    const response = await deleteTableRows(page, "users", ids.slice(0, 2))
+
+    expect(response.status()).toBe(204)
+    await expectTableRows(page, ids.slice(2))
+    await expectTablePage(page, 1)
   })
 })

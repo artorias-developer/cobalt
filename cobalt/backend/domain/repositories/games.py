@@ -17,7 +17,7 @@ from domain.entities import (
 
 class AbstractGamesRepository(ABC):
     """
-    Abstract games repository.
+    Storage of the games. The services depend on it and not on a database. Implemented by :class:`GamesRepository`.
     """
 
     @abstractmethod
@@ -27,14 +27,14 @@ class AbstractGamesRepository(ABC):
         session: Optional[Any] = None
     ) -> GamesPageEntity:
         """
-        Gets a paginated list of games.
+        Gets one page of games.
 
         Parameters:
-        - entity: GamesGetPageEntity object.
-        - session: Session object.
+        - entity: :class:`GamesGetPageEntity` with the page, search and sorting.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GamesPageEntity: GamesPageEntity object.
+        - GamesPageEntity: :class:`GamesPageEntity` with the rows and the total count.
         """
         ...
 
@@ -45,14 +45,14 @@ class AbstractGamesRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[GameEntity]:
         """
-        Gets an existing game by ID.
+        Gets a game by the ID.
 
         Parameters:
-        - game_id: Game ID.
-        - session: Session object.
+        - game_id: ID of the game.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` that was found, or None if it does not exist.
         """
         ...
 
@@ -63,14 +63,14 @@ class AbstractGamesRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[GameEntity]:
         """
-        Gets an existing game by name.
+        Gets a game by the name.
 
         Parameters:
         - name: Name of the game.
-        - session: Session object.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` that was found, or None if it does not exist.
         """
         ...
 
@@ -81,14 +81,18 @@ class AbstractGamesRepository(ABC):
         session: Optional[Any] = None
     ) -> GameEntity:
         """
-        Creates a new game.
+        Adds a game.
 
         Parameters:
-        - entity: GameCreateEntity object.
-        - session: Session object.
+        - entity: :class:`GameCreateEntity` with the values of the new game.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` that was created.
+
+        Raises:
+        - ConflictError: If a game with this name exists.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -99,14 +103,18 @@ class AbstractGamesRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[GameEntity]:
         """
-        Updates an existing game.
+        Changes a game.
 
         Parameters:
-        - entity: GameUpdateEntity object.
-        - session: Session object.
+        - entity: :class:`GameUpdateEntity` with the changed values.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` after the change, or None if it does not exist.
+
+        Raises:
+        - ConflictError: If a game with this name exists.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -117,13 +125,13 @@ class AbstractGamesRepository(ABC):
         session: Optional[Any] = None
     ) -> Optional[GameEntity]:
         """
-        Deletes an existing game.
+        Deletes a game.
 
         Parameters:
-        - game_id: Game ID.
-        - session: Session object.
+        - game_id: ID of the game.
+        - session: Session of an open transaction. Without it the call uses a session of its own.
 
         Returns:
-        - GameEntity: GameEntity object.
+        - GameEntity: :class:`GameEntity` that was deleted, or None if it does not exist.
         """
         ...

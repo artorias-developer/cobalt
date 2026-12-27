@@ -43,7 +43,7 @@ from presentation.http.fastapi.v1.schemas import (
 
 class FilesRouterMapper(AbstractFilesRouterMapper):
     """
-    Mapper for files router.
+    Converts the files between DTOs and schemas of the API.
     """
     _UPLOAD_CHUNK_SIZE = 128 * 1024
 
@@ -52,13 +52,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         dto: FileDto
     ) -> FileSchema:
         """
-        Converts FileDto object to FileSchema object.
+        Converts :class:`FileDto` to :class:`FileSchema`.
 
         Parameters:
-        - dto: FileDto object.
+        - dto: :class:`FileDto`.
 
         Returns:
-        - FileSchema: FileSchema object.
+        - FileSchema: :class:`FileSchema` with the same data.
         """
         return FileSchema(
             name=dto.name,
@@ -74,13 +74,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         dto: FilesListDto
     ) -> FilesListSchema:
         """
-        Converts FilesListDto object to FilesListSchema object.
+        Converts :class:`FilesListDto` to :class:`FilesListSchema`.
 
         Parameters:
-        - dto: FilesListDto object.
+        - dto: :class:`FilesListDto`.
 
         Returns:
-        - FilesListSchema: FilesListSchema object.
+        - FilesListSchema: :class:`FilesListSchema` with the same data.
         """
         return FilesListSchema(
             files=[
@@ -97,13 +97,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         dto: FileContentDto
     ) -> FileContentSchema:
         """
-        Converts FileContentDto object to FileContentSchema object.
+        Converts :class:`FileContentDto` to :class:`FileContentSchema`.
 
         Parameters:
-        - dto: FileContentDto object.
+        - dto: :class:`FileContentDto`.
 
         Returns:
-        - FileContentSchema: FileContentSchema object.
+        - FileContentSchema: :class:`FileContentSchema` with the same data.
         """
         return FileContentSchema(
             path=dto.path,
@@ -119,13 +119,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         schema: FilesGetListSchema
     ) -> FilesGetListDto:
         """
-        Converts FilesGetListSchema object to FilesGetListDto object.
+        Converts :class:`FilesGetListSchema` to :class:`FilesGetListDto`.
 
         Parameters:
-        - schema: FilesGetListSchema object.
+        - schema: :class:`FilesGetListSchema`.
 
         Returns:
-        - FilesGetListDto: FilesGetListDto object.
+        - FilesGetListDto: :class:`FilesGetListDto` with the same data.
         """
         return FilesGetListDto(
             path=schema.path
@@ -136,13 +136,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         schema: FileGetContentSchema
     ) -> FileGetContentDto:
         """
-        Converts FileGetContentSchema object to FileGetContentDto object.
+        Converts :class:`FileGetContentSchema` to :class:`FileGetContentDto`.
 
         Parameters:
-        - schema: FileGetContentSchema object.
+        - schema: :class:`FileGetContentSchema`.
 
         Returns:
-        - FileGetContentDto: FileGetContentDto object.
+        - FileGetContentDto: :class:`FileGetContentDto` with the same data.
         """
         return FileGetContentDto(
             path=schema.path
@@ -153,13 +153,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         schema: FileSaveContentSchema
     ) -> FileSaveContentDto:
         """
-        Converts FileSaveContentSchema object to FileSaveContentDto object.
+        Converts :class:`FileSaveContentSchema` to :class:`FileSaveContentDto`.
 
         Parameters:
-        - schema: FileSaveContentSchema object.
+        - schema: :class:`FileSaveContentSchema`.
 
         Returns:
-        - FileSaveContentDto: FileSaveContentDto object.
+        - FileSaveContentDto: :class:`FileSaveContentDto` with the same data.
         """
         return FileSaveContentDto(
             path=schema.path,
@@ -171,13 +171,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         schema: FileCreateSchema
     ) -> FileCreateDto:
         """
-        Converts FileCreateSchema object to FileCreateDto object.
+        Converts :class:`FileCreateSchema` to :class:`FileCreateDto`.
 
         Parameters:
-        - schema: FileCreateSchema object.
+        - schema: :class:`FileCreateSchema`.
 
         Returns:
-        - FileCreateDto: FileCreateDto object.
+        - FileCreateDto: :class:`FileCreateDto` with the same data.
         """
         return FileCreateDto(
             path=schema.path,
@@ -209,14 +209,14 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         files: List[UploadFile]
     ) -> FilesUploadDto:
         """
-        Converts upload request parameters to FilesUploadDto object.
+        Converts upload request parameters to :class:`FilesUploadDto` object.
 
         Parameters:
         - path: Destination directory path.
-        - files: List of uploaded files.
+        - files: Uploaded files.
 
         Returns:
-        - FilesUploadDto: FilesUploadDto object with the files as chunk streams.
+        - FilesUploadDto: :class:`FilesUploadDto` object with the files as chunk streams.
         """
         return FilesUploadDto(
             path=path,
@@ -231,13 +231,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         schema: FilesDownloadSchema
     ) -> FilesDownloadDto:
         """
-        Converts FilesDownloadSchema object to FilesDownloadDto object.
+        Converts :class:`FilesDownloadSchema` to :class:`FilesDownloadDto`.
 
         Parameters:
-        - schema: FilesDownloadSchema object.
+        - schema: :class:`FilesDownloadSchema`.
 
         Returns:
-        - FilesDownloadDto: FilesDownloadDto object.
+        - FilesDownloadDto: :class:`FilesDownloadDto` with the same data.
         """
         return FilesDownloadDto(
             paths=schema.root
@@ -248,13 +248,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         schema: FilesMoveSchema
     ) -> FilesMoveDto:
         """
-        Converts FilesMoveSchema object to FilesMoveDto object.
+        Converts :class:`FilesMoveSchema` to :class:`FilesMoveDto`.
 
         Parameters:
-        - schema: FilesMoveSchema object.
+        - schema: :class:`FilesMoveSchema`.
 
         Returns:
-        - FilesMoveDto: FilesMoveDto object.
+        - FilesMoveDto: :class:`FilesMoveDto` with the same data.
         """
         return FilesMoveDto(
             paths=schema.paths,
@@ -266,13 +266,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         schema: FileRenameSchema
     ) -> FileRenameDto:
         """
-        Converts FileRenameSchema object to FileRenameDto object.
+        Converts :class:`FileRenameSchema` to :class:`FileRenameDto`.
 
         Parameters:
-        - schema: FileRenameSchema object.
+        - schema: :class:`FileRenameSchema`.
 
         Returns:
-        - FileRenameDto: FileRenameDto object.
+        - FileRenameDto: :class:`FileRenameDto` with the same data.
         """
         return FileRenameDto(
             path=schema.path,
@@ -285,13 +285,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         schema: FilesDuplicateSchema
     ) -> FilesDuplicateDto:
         """
-        Converts FilesDuplicateSchema object to FilesDuplicateDto object.
+        Converts :class:`FilesDuplicateSchema` to :class:`FilesDuplicateDto`.
 
         Parameters:
-        - schema: FilesDuplicateSchema object.
+        - schema: :class:`FilesDuplicateSchema`.
 
         Returns:
-        - FilesDuplicateDto: FilesDuplicateDto object.
+        - FilesDuplicateDto: :class:`FilesDuplicateDto` with the same data.
         """
         return FilesDuplicateDto(
             paths=schema.root
@@ -302,13 +302,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         schema: FilesExtractSchema
     ) -> FilesExtractDto:
         """
-        Converts FilesExtractSchema object to FilesExtractDto object.
+        Converts :class:`FilesExtractSchema` to :class:`FilesExtractDto`.
 
         Parameters:
-        - schema: FilesExtractSchema object.
+        - schema: :class:`FilesExtractSchema`.
 
         Returns:
-        - FilesExtractDto: FilesExtractDto object.
+        - FilesExtractDto: :class:`FilesExtractDto` with the same data.
         """
         return FilesExtractDto(
             path=schema.path,
@@ -320,13 +320,13 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         schema: FilesDeleteSchema
     ) -> FilesDeleteDto:
         """
-        Converts FilesDeleteSchema object to FilesDeleteDto object.
+        Converts :class:`FilesDeleteSchema` to :class:`FilesDeleteDto`.
 
         Parameters:
-        - schema: FilesDeleteSchema object.
+        - schema: :class:`FilesDeleteSchema`.
 
         Returns:
-        - FilesDeleteDto: FilesDeleteDto object.
+        - FilesDeleteDto: :class:`FilesDeleteDto` with the same data.
         """
         return FilesDeleteDto(
             paths=schema.root

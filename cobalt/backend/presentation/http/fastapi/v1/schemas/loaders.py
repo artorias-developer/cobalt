@@ -10,6 +10,9 @@ from pydantic import BaseModel, Field, ConfigDict
 
 
 class LoaderSchema(BaseModel):
+    """
+    Loader of a game in a response.
+    """
     id: int = Field(
         ...,
         title="Loader id",
@@ -61,6 +64,9 @@ class LoaderSchema(BaseModel):
     )
 
 class LoaderShortSchema(BaseModel):
+    """
+    Loader without its versions in a response.
+    """
     id: int = Field(
         ...,
         title="Loader id",

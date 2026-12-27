@@ -9,36 +9,38 @@ import { ref } from "vue"
 const MAX_HISTORY = 20
 const STORAGE_KEY_PREFIX = "console-history"
 
+/**
+ * Console input of one server: earlier commands, the position in them (`-1` when none is selected) and the text
+ * that was typed before going through them.
+ */
 interface ConsoleState {
   history: string[]
   index: number
   draft: string
 }
 
+/**
+ * Command history of the server consoles, like in a terminal. The commands are kept in `localStorage`
+ * for every server and stay after a reload.
+ */
 export const useServerConsoleStore = defineStore("serverConsole", () => {
   const consoles = ref<Map<number, ConsoleState>>(new Map())
 
   /**
-   * Returns the localStorage key for a given server ID.
+   * Builds the `localStorage` key of a server.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - string.
+   * @param serverId - Server ID.
+   * @returns Key of the command history.
    */
   function storageKey(serverId: number): string {
     return `${STORAGE_KEY_PREFIX}:${serverId}`
   }
 
   /**
-   * Returns existing console state or initializes a new one, loading history from localStorage.
+   * Gets the state of a server. On the first call it reads the history from `localStorage`; a broken value is ignored.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - ConsoleState.
+   * @param serverId - Server ID.
+   * @returns State that can be changed.
    */
   function ensure(serverId: number): ConsoleState {
     if (!consoles.value.has(serverId)) {
@@ -61,13 +63,9 @@ export const useServerConsoleStore = defineStore("serverConsole", () => {
   }
 
   /**
-   * Persists the history array for a given server ID to localStorage.
+   * Writes the history of a server to `localStorage`. Without storage it lives until the page is closed.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
    */
   function persist(serverId: number): void {
     try {
@@ -78,28 +76,21 @@ export const useServerConsoleStore = defineStore("serverConsole", () => {
   }
 
   /**
-   * Returns the command history list for a given server ID.
+   * Gets the commands sent to a server.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - string[].
+   * @param serverId - Server ID.
+   * @returns Commands from old to new.
    */
   function getHistory(serverId: number): string[] {
     return ensure(serverId).history
   }
 
   /**
-   * Adds a command to history, skipping if identical to the last entry.
-   * Trims to MAX_HISTORY most recent entries and persists to localStorage.
+   * Adds a sent command to the history. An empty command and a repeat of the last one are not added, only the latest
+   * {@link MAX_HISTORY} commands are kept.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   * - value: string - command to add.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param value - Command as it was typed.
    */
   function push(serverId: number, value: string): void {
     const trimmed = value.trim()
@@ -119,14 +110,12 @@ export const useServerConsoleStore = defineStore("serverConsole", () => {
   }
 
   /**
-   * Navigates to the previous (older) command in history.
+   * Goes to the previous command (arrow up). The first step remembers the typed text,
+   * so {@link useServerConsoleStore.navigateDown} can bring it back.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   * - currentValue: string - current input value, saved as draft on first navigation.
-   *
-   * Returns:
-   * - string | null: The command to display, or null if history is empty.
+   * @param serverId - Server ID.
+   * @param currentValue - Text in the input now.
+   * @returns Command to show, or `null` if there is none.
    */
   function navigateUp(serverId: number, currentValue: string): string | null {
     const state = ensure(serverId)
@@ -143,13 +132,10 @@ export const useServerConsoleStore = defineStore("serverConsole", () => {
   }
 
   /**
-   * Navigates to the next (newer) command in history, or back to the draft.
+   * Goes to the next command (arrow down). After the newest one it returns the text typed before the navigation.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - string | null: The command to display, or null if not currently navigating.
+   * @param serverId - Server ID.
+   * @returns Text to show, or `null` if no command is selected.
    */
   function navigateDown(serverId: number): string | null {
     const state = ensure(serverId)
@@ -165,13 +151,9 @@ export const useServerConsoleStore = defineStore("serverConsole", () => {
   }
 
   /**
-   * Resets the navigation index and draft for a given server ID after a command is executed.
+   * Leaves the history: the next arrow up starts from the newest command again.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
    */
   function resetNavigation(serverId: number): void {
     const state = ensure(serverId)
@@ -180,15 +162,9 @@ export const useServerConsoleStore = defineStore("serverConsole", () => {
   }
 
   /**
-   * Removes all stored console state (history, navigation index, draft) for a given
-   * server ID, both in-memory and in localStorage. Intended to be called when a
-   * server is deleted, to avoid leaking stale history for IDs that no longer exist.
+   * Deletes the history of a server, also from `localStorage`.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
    */
   function clear(serverId: number): void {
     consoles.value.delete(serverId)

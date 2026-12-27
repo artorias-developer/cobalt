@@ -8,25 +8,26 @@
 import type { Page, Response } from "@playwright/test"
 import { test, expect, uniqueName, newSignedInPage } from "./helpers/fixtures.js"
 import { gotoWithRetry, clickAndWaitForApi } from "./helpers/api.js"
+import { deleteTableRows, expectTableRows, openTablePage, searchTable, sortTable } from "./helpers/tables.js"
+
+/** Game of the servers created here, the same one as in the `server` fixture. Its title is not translated. */
+const TEST_GAME_TITLE = "RimWorld"
 
 /**
  * Creates a server through the server-create popup.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - name: Name of the server to create.
- * - gameIndex: Index of the game option to select, or null to skip selection.
- * - selectLoader: Whether to select a loader option.
- * - selectVersion: Whether to select a version option.
- *
- * Returns:
- * - Promise<Response | undefined>: the API response for the create request,
+ * @param page - Playwright page instance.
+ * @param name - Name of the server to create.
+ * @param gameTitle - Title of the game option to select, or null to skip selection.
+ * @param selectLoader - Whether to select a loader option.
+ * @param selectVersion - Whether to select a version option.
+ * @returns the API response for the create request,
  *   or undefined when the flow stops early due to missing selections.
  */
 async function createServer(
   page: Page,
   name: string,
-  gameIndex: number | null = 4,
+  gameTitle: string | null = TEST_GAME_TITLE,
   selectLoader: boolean = true,
   selectVersion: boolean = true,
 ): Promise<Response | undefined> {
@@ -37,14 +38,14 @@ async function createServer(
 
   const nextStepButton = page.locator('button[name="server-next-step"]')
 
-  if (gameIndex == null) {
+  if (gameTitle == null) {
     await nextStepButton.waitFor({ state: "visible" })
     await expect(nextStepButton).toBeEnabled()
     await nextStepButton.click()
     return
   }
 
-  const gameOption = page.locator('div[aria-label="server-game"]').nth(gameIndex)
+  const gameOption = page.locator(`div[aria-label="server-game"][data-label="${gameTitle}"]`)
   await gameOption.waitFor({ state: "visible" })
   await gameOption.click()
 
@@ -108,12 +109,9 @@ async function createServer(
 /**
  * Searches for a server by name.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - name: Server name to search for.
- *
- * Returns:
- * - Promise<Response>: the API response for the search request.
+ * @param page - Playwright page instance.
+ * @param name - Server name to search for.
+ * @returns the API response for the search request.
  */
 async function searchServer(page: Page, name: string): Promise<Response> {
   const searchInput = page.locator('input[name="search-input"]')
@@ -132,13 +130,9 @@ async function searchServer(page: Page, name: string): Promise<Response> {
  * Opens a server row action after narrowing the table down by search,
  * so the row is found regardless of pagination.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - name: Server name.
- * - action: Row action button name (e.g. "server-edit-popup").
- *
- * Returns:
- * - Promise<void>.
+ * @param page - Playwright page instance.
+ * @param name - Server name.
+ * @param action - Row action button name (e.g. "server-edit-popup").
  */
 async function openServerAction(page: Page, name: string, action: string): Promise<void> {
   await searchServer(page, name)
@@ -155,12 +149,9 @@ async function openServerAction(page: Page, name: string, action: string): Promi
 /**
  * Changes the name in the opened server-edit popup and submits it.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - name: New server name.
- *
- * Returns:
- * - Promise<Response>: the API response for the update request.
+ * @param page - Playwright page instance.
+ * @param name - New server name.
+ * @returns the API response for the update request.
  */
 async function updateServerName(page: Page, name: string): Promise<Response> {
   const nameInput = page.locator('.edit-server-popup input[name="server-name"]')
@@ -180,6 +171,37 @@ test.describe("Servers page", () => {
     await gotoWithRetry(page, "/servers")
   })
 
+  test("Should close only the dropdown on Escape and reset the loader on game change", async ({ page }) => {
+    await page.locator('button[name="server-create-popup"]').click()
+
+    const gameOptions = page.locator('div[aria-label="server-game"]')
+    const loaderField = page.locator('div[aria-label="server-loader"]')
+    const dropdown = page.locator(".select-dropdown")
+    const nextStepButton = page.locator('button[name="server-next-step"]')
+
+    await gameOptions.nth(0).click()
+    await nextStepButton.click()
+
+    await loaderField.click()
+    await expect(dropdown).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(dropdown).not.toBeVisible()
+    await expect(loaderField).toBeVisible()
+
+    await loaderField.click()
+    await dropdown.locator(".option").first().click()
+    await expect(loaderField.locator(".placeholder")).not.toBeVisible()
+
+    await page.locator(".create-server-popup .right button").first().click()
+    await gameOptions.nth(1).click()
+    await nextStepButton.click()
+
+    await expect(loaderField.locator(".placeholder")).toBeVisible()
+    await page.locator('input[name="server-name"]').fill(uniqueName("server"))
+    await page.locator('button[name="server-create"]').click()
+    await expect(page.locator(".vue-notification.warn")).toBeVisible()
+  })
+
   test("Should show validation warning on server create with unselected game", async ({ page }) => {
     await createServer(page, uniqueName("server"), null)
     await expect(page.locator(".vue-notification.warn")).toBeVisible()
@@ -191,12 +213,12 @@ test.describe("Servers page", () => {
   })
 
   test("Should show validation warning on server create with unselected loader", async ({ page }) => {
-    await createServer(page, uniqueName("server"), 4, false)
+    await createServer(page, uniqueName("server"), TEST_GAME_TITLE, false)
     await expect(page.locator(".vue-notification.warn")).toBeVisible()
   })
 
   test("Should show validation warning on server create with unselected version", async ({ page }) => {
-    await createServer(page, uniqueName("server"), 4, true, false)
+    await createServer(page, uniqueName("server"), TEST_GAME_TITLE, true, false)
     await expect(page.locator(".vue-notification.warn")).toBeVisible()
   })
 
@@ -282,5 +304,62 @@ test.describe("Servers page", () => {
       "DELETE",
     )
     expect(response.status()).toBe(204)
+  })
+})
+
+test.describe("Servers table", () => {
+  test("Should sort, page through and delete several servers", async ({ page, api }) => {
+    // One test, because the installation of the servers takes most of the time.
+    const prefix = uniqueName("t")
+    const first = await api.createServer(`${prefix}_b`)
+    const second = await api.createServer(`${prefix}_a`)
+    await gotoWithRetry(page, "/servers")
+
+    await test.step("Sort by every column", async () => {
+      await searchTable(page, "servers", prefix)
+
+      await sortTable(page, "servers", "name", "desc")
+      await expectTableRows(page, [first.id, second.id])
+      await sortTable(page, "servers", "name", "asc")
+      await expectTableRows(page, [second.id, first.id])
+
+      // Both servers have the same game, loader and version, so only the request is checked.
+      for (const column of ["game", "loader", "version"]) {
+        await sortTable(page, "servers", column, "desc")
+        await sortTable(page, "servers", column, "asc")
+      }
+
+      await sortTable(page, "servers", "created_at", "desc")
+      await expectTableRows(page, [second.id, first.id])
+      await sortTable(page, "servers", "created_at", "asc")
+      await expectTableRows(page, [first.id, second.id])
+    })
+
+    await test.step("Page through", async () => {
+      // One server per page, a full page of them would take too long to install.
+      const pattern = /\/api\/v1\/servers\/\?/
+      await page.route(pattern, (route) => {
+        const url = new URL(route.request().url())
+        url.searchParams.set("limit", "1")
+        return route.continue({ url: url.href })
+      })
+
+      await searchTable(page, "servers", prefix)
+      await expectTableRows(page, [first.id])
+      await openTablePage(page, "servers", "page-next", 2)
+      await expectTableRows(page, [second.id])
+      await openTablePage(page, "servers", "page-prev", 1)
+      await expectTableRows(page, [first.id])
+      await page.unroute(pattern)
+    })
+
+    await test.step("Delete the selected servers", async () => {
+      await searchTable(page, "servers", prefix)
+      await expectTableRows(page, [first.id, second.id])
+
+      const response = await deleteTableRows(page, "servers", [first.id, second.id])
+      expect(response.status()).toBe(204)
+      await expect(page.locator(".table tbody tr")).toHaveCount(0)
+    })
   })
 })

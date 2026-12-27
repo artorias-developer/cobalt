@@ -14,14 +14,14 @@ def create_bcrypt_hasher(
     logger: AbstractLogger
 ) -> AbstractHasher:
     """
-    Creates the Bcrypt hasher.
+    Creates the Bcrypt hasher. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
-    - logger: AbstractLogger object.
+    - config: :class:`ApplicationConfig` of the application.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractHasher: AbstractHasher object.
+    - AbstractHasher: :class:`BcryptHasher` that is ready to use.
     """
     return BcryptHasher(
         logger=logger,

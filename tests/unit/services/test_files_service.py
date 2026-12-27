@@ -8,7 +8,7 @@ FilesService works on the real filesystem, so these tests run inside pytest's `t
 Only the archives manager is mocked.
 """
 
-from asyncio import to_thread
+from asyncio import CancelledError, to_thread
 from pathlib import Path
 from unittest.mock import MagicMock, create_autospec, sentinel
 
@@ -155,6 +155,7 @@ class TestGetList:
 
     async def test_broken_symlink_is_skipped(self, service, root):
         (root / "dangling").symlink_to(root / "missing-target")
+        (root / "loop").symlink_to("loop")
 
         result = await service.get_list(SERVER_ID, FilesGetListDto(path="/"))
 
@@ -195,6 +196,47 @@ class TestContent:
             await service.save_content(SERVER_ID, FileSaveContentDto(path="/new.txt", content="x"))
 
         assert not (root / "new.txt").exists()
+
+    @pytest.mark.parametrize(
+        ("old", "saved"),
+        [
+            (b"a=1\r\nb=2\r\n", b"a=1\r\nb=3\r\n"),
+            (b"a=1\nb=2\n", b"a=1\nb=3\n"),
+            (b"a=1", b"a=1\nb=3\n")
+        ]
+    )
+    async def test_save_keeps_line_endings(self, service, root, old, saved):
+        (root / "server.properties").write_bytes(old)
+
+        await service.save_content(SERVER_ID, FileSaveContentDto(path="/server.properties", content="a=1\nb=3\n"))
+
+        assert (root / "server.properties").read_bytes() == saved
+
+    async def test_file_in_other_encoding_can_be_read_but_not_saved(self, service, root):
+        old = "имя".encode("cp1251")
+        (root / "server.properties").write_bytes(old)
+        opened = await service.get_content(SERVER_ID, FileGetContentDto(path="/server.properties"))
+
+        with pytest.raises(ConflictError):
+            await service.save_content(
+                SERVER_ID, FileSaveContentDto(path="/server.properties", content=opened.content)
+            )
+
+        assert (root / "server.properties").read_bytes() == old
+
+    async def test_save_keeps_mode_and_link(self, service, root):
+        (root / "server.properties").chmod(0o754)
+        (root / "link.properties").symlink_to("server.properties")
+
+        await service.save_content(SERVER_ID, FileSaveContentDto(path="/link.properties", content="a=1"))
+
+        assert (root / "link.properties").is_symlink()
+        assert (root / "server.properties").read_text() == "a=1"
+        assert (root / "server.properties").stat().st_mode & 0o777 == 0o754
+
+    async def test_save_directory_is_not_a_file(self, service):
+        with pytest.raises(NotFoundError):
+            await service.save_content(SERVER_ID, FileSaveContentDto(path="/world", content="x"))
 
 
 class TestCreate:
@@ -263,6 +305,20 @@ class TestUpload:
 
         assert (root / "big.bin").read_bytes() == b"abcdef"
 
+    @pytest.mark.parametrize("error", [ConnectionError, CancelledError])
+    async def test_interrupted_upload_keeps_existing_file(self, service, root, error):
+        async def interrupted():
+            yield b"part"
+            raise error()
+
+        entries = sorted((root / "world").iterdir())
+
+        with pytest.raises(error):
+            await service.upload(SERVER_ID, FilesUploadDto(path="/world", files=[("level.dat", interrupted())]))
+
+        assert (root / "world" / "level.dat").read_bytes() == b"\x00\x01"
+        assert sorted((root / "world").iterdir()) == entries
+
 
 class TestMoveRenameDuplicate:
     async def test_move_into_directory(self, service, root):
@@ -282,6 +338,16 @@ class TestMoveRenameDuplicate:
     async def test_move_to_missing_destination(self, service):
         with pytest.raises(NotFoundError):
             await service.move(SERVER_ID, FilesMoveDto(paths=["/Banned.json"], destination_path="/nope"))
+
+    @pytest.mark.parametrize("destination", ["/world", "/world/region"])
+    async def test_move_into_itself_conflicts_and_moves_nothing(self, service, root, destination):
+        with pytest.raises(ConflictError):
+            await service.move(
+                SERVER_ID, FilesMoveDto(paths=["/Banned.json", "/world"], destination_path=destination)
+            )
+
+        assert (root / "Banned.json").exists()
+        assert (root / "world" / "region").exists()
 
     async def test_move_missing_source(self, service):
         with pytest.raises(NotFoundError):

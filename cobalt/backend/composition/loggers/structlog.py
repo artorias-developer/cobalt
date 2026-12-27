@@ -46,7 +46,7 @@ def drop_color_message_key(
     Drops the color_message key from the event dict added by uvicorn.
 
     Parameters:
-    - logger: Logger instance.
+    - logger: Logger of the application.
     - method: Log method name.
     - event_dict: Structlog event dictionary.
 
@@ -65,7 +65,7 @@ def structlog_render_message(
     Renders the event dict as a plain string matching the configured log format.
 
     Parameters:
-    - logger: Logger instance.
+    - logger: Logger of the application.
     - method: Log method name.
     - event_dict: Structlog event dictionary.
 
@@ -86,13 +86,13 @@ def create_structlog_logger(
     config: ApplicationConfig
 ) -> AbstractLogger:
     """
-    Creates a Structlog logger.
+    Creates the Structlog logger. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
+    - config: :class:`ApplicationConfig` of the application.
 
     Returns:
-    - AbstractLogger: AbstractLogger object.
+    - AbstractLogger: :class:`StructlogLogger` that is ready to use.
     """
     config.logging.log_dir.mkdir(exist_ok=True)
 

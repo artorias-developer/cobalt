@@ -63,6 +63,7 @@ import {
   HTTP_LOGS_API_SERVICE_KEY,
   WS_LOGS_API_SERVICE_KEY
 } from "@/constants"
+import { LiveLogsJoiner, getErrorMessage } from "@/helpers"
 import { PermissionEnum } from "@/types"
 import type { BlockMode, ParsedLog, ParsedLogParts, LogEntity, WsMessageEntity } from "@/types"
 
@@ -89,14 +90,17 @@ const userStore = useUserStore()
 const { notify } = useNotification()
 const { t } = useI18n()
 
+// Shallow: Vue would otherwise watch every line of every entry.
 const parsedLogs = shallowRef<ParsedLog[]>([])
 const tabsRef = ref<InstanceType<typeof TabsBlock> | null>(null)
 const activeTab = ref<string | null>(null)
 
 const LOG_REGEX = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s+(INFO|ERROR|WARNING|WARN|DEBUG|CRITICAL)? (.*)/s
+// Tracebacks and other long messages are written as indented lines after the first one.
 const CONTINUATION_REGEX = /^\s/
 
 let nextLogId = 0
+const liveLogsJoiner = new LiveLogsJoiner()
 const LEVEL_ORDER: Record<string, number> = {
   Info: 0,
   Warn: 1,
@@ -104,6 +108,7 @@ const LEVEL_ORDER: Record<string, number> = {
   Critical: 3,
   Debug: 4
 }
+// Short names used by the other containers of the stack.
 const LEVEL_ALIAS: Record<string, string> = {
   INF: "Info",
   WRN: "Warn",
@@ -112,13 +117,10 @@ const LEVEL_ALIAS: Record<string, string> = {
 }
 
 /**
- * Guesses log level from message content.
+ * Guesses the level of a line that has none from words such as `error` or `failed`.
  *
- * Parameters:
- * - message: Log message string.
- *
- * Returns:
- * - string: Guessed log level.
+ * @param message - Text of the line.
+ * @returns `Warn`, `Error` or `Info`.
  */
 function guessLevel(message: string): string {
   if (/warn(ing)?/i.test(message)) return "Warn"
@@ -127,15 +129,12 @@ function guessLevel(message: string): string {
 }
 
 /**
- * Parses a raw log message into a structured ParsedLog object.
- * Supports format: "2026-04-06 15:48:37 LEVEL message"
+ * Splits a line of the dashboard log into date, level and text. The short level names of the other containers are
+ * brought to one form, a missing level is guessed by {@link guessLevel}. The time is shown in the timezone of the user.
  *
- * Parameters:
- * - message: Raw log string to parse.
- * - regex: Regular expression to match against.
- *
- * Returns:
- * - ParsedLogParts: Object with nullable date, level, and message body.
+ * @param message - Line, for example `2026-04-06 15:48:37 INFO Started`.
+ * @param regex - Expression with four groups: date, time, level and text.
+ * @returns Parts of the line, without a date if it does not match.
  */
 function parseLog(message: string, regex: RegExp): ParsedLogParts {
   const match = message.match(regex)
@@ -173,13 +172,9 @@ function parseLog(message: string, regex: RegExp): ParsedLogParts {
 }
 
 /**
- * Returns the active scrollable panel container.
+ * Finds the element that scrolls in the opened tab. It belongs to {@link TabsBlock}, so there is no ref for it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - HTMLElement | null: The active `.wrapper` element, or null if not found.
+ * @returns The element, or `null` before the block is on the page.
  */
 function getScrollContainer(): HTMLElement | null {
   const element = tabsRef.value?.$el as HTMLElement | undefined
@@ -192,13 +187,9 @@ function getScrollContainer(): HTMLElement | null {
 }
 
 /**
- * Checks if the user is near the bottom of the log panel.
+ * Checks whether the user reads the newest lines. Only then new lines may move the panel.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if user is near the bottom.
+ * @returns `true` near the end, also when there is nothing to scroll.
  */
 function isNearBottom(): boolean {
   const element = getScrollContainer()
@@ -208,13 +199,7 @@ function isNearBottom(): boolean {
 }
 
 /**
- * Scrolls the active log panel to the bottom after the next DOM update.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Shows the newest lines. It waits for the next update of the page, before it the new lines have no height.
  */
 async function scrollToBottom(): Promise<void> {
   await nextTick()
@@ -225,13 +210,11 @@ async function scrollToBottom(): Promise<void> {
 }
 
 /**
- * Creates a log entry with a unique ID from parsed log parts.
+ * Creates an entry with an own ID. The ID is the key in the list, so an entry keeps its element
+ * while older ones are removed.
  *
- * Parameters:
- * - parts: Parsed date, level and message.
- *
- * Returns:
- * - ParsedLog: Log entry whose message is split into lines.
+ * @param parts - Parts from {@link parseLog}.
+ * @returns Entry with its text split into lines.
  */
 function createEntry(parts: ParsedLogParts): ParsedLog {
   return {
@@ -243,17 +226,12 @@ function createEntry(parts: ParsedLogParts): ParsedLog {
 }
 
 /**
- * Appends a continuation text to the lines of the last entry of the target array.
- * If the target is empty, parses the text as a new entry.
- * Lines are appended in place; trimming to maxLogs is done once per batch by appendLogs.
+ * Adds a continuation, such as a line of a traceback, to the entry before it. Without one it becomes an own entry.
+ * Long entries are cut later by {@link appendLogs}, once for the whole batch.
  *
- * Parameters:
- * - target: ParsedLog array to merge into.
- * - text: Text to append to the last entry.
- * - merged: Entries changed by the current batch.
- *
- * Returns:
- * - void.
+ * @param target - Entries, changed in place.
+ * @param text - Text to add.
+ * @param merged - Collects the entries that grew.
  */
 function mergeIntoLast(target: ParsedLog[], text: string, merged: Set<ParsedLog>): void {
   const last = target[target.length - 1]
@@ -271,15 +249,11 @@ function mergeIntoLast(target: ParsedLog[], text: string, merged: Set<ParsedLog>
 }
 
 /**
- * Appends a batch of raw log objects into the target ParsedLog array and trims every entry
- * that grew past maxLogs lines.
+ * Turns raw lines into entries. A line without a date, or with a space after it, continues the entry before it.
+ * Entries that grew over `maxLogs` lines lose their oldest lines.
  *
- * Parameters:
- * - target: Target ParsedLog array to append into.
- * - rawLogs: Raw log objects with a message field.
- *
- * Returns:
- * - void.
+ * @param target - Entries, changed in place.
+ * @param rawLogs - Lines from old to new.
  */
 function appendLogs(target: ParsedLog[], rawLogs: LogEntity[]): void {
   const merged = new Set<ParsedLog>()
@@ -310,47 +284,51 @@ function appendLogs(target: ParsedLog[], rawLogs: LogEntity[]): void {
 }
 
 /**
- * Fetches initial logs from the API and populates parsedLogs.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads the history and adds the live lines that came meanwhile, see {@link LiveLogsJoiner}. If the history cannot
+ * be loaded, the live lines are shown without it.
  */
 async function fetchInitialData(): Promise<void> {
   try {
     const raw = await httpLogsApiService.getHostAll()
 
     const result: ParsedLog[] = []
-    appendLogs(result, raw)
+    appendLogs(result, [...raw, ...liveLogsJoiner.addHistory(raw)])
     parsedLogs.value = result.length > props.maxLogs ? result.slice(-props.maxLogs) : result
 
     await scrollToBottom()
-  } catch (error: any) {
+  } catch (error: unknown) {
+    await showLiveLogs(liveLogsJoiner.addHistory([]))
+
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("logs.fetch.error")
+      text: getErrorMessage(error, t("logs.fetch.error"))
     })
   }
 }
 
 /**
- * Handles real-time log updates received from WebSocket.
- * Appends the batch to a copy of the list (one reactive update per batch), trims it to maxLogs
- * and keeps the panel at the bottom if the user was there before the batch arrived.
+ * Shows new log lines.
+ * While the history is loading they wait in {@link LiveLogsJoiner}.
  *
- * Parameters:
- * - message: Message object containing log data.
- *
- * Returns:
- * - Promise<void>.
+ * @param message - Message with the lines.
  */
 async function handleLogUpdate(message: WsMessageEntity<LogEntity[]>): Promise<void> {
+  await showLiveLogs(liveLogsJoiner.addLive(message.data))
+}
+
+/**
+ * Adds live lines and keeps at most `maxLogs` entries. The list is copied, so the page is updated once per batch
+ * and not once per line. The panel moves only if the user was at the end.
+ *
+ * @param liveLogs - Lines from old to new.
+ */
+async function showLiveLogs(liveLogs: LogEntity[]): Promise<void> {
+  if (liveLogs.length === 0) return
+
   const wasNearBottom = isNearBottom()
   const logs = parsedLogs.value.slice()
 
-  appendLogs(logs, message.data)
+  appendLogs(logs, liveLogs)
   parsedLogs.value = logs.length > props.maxLogs ? logs.slice(-props.maxLogs) : logs
 
   if (wasNearBottom) {
@@ -359,14 +337,9 @@ async function handleLogUpdate(message: WsMessageEntity<LogEntity[]>): Promise<v
 }
 
 /**
- * Builds the list of tabs from existing log levels.
- * Does not include an "All" tab - first available level is selected by default.
+ * Builds a tab with a counter for every level there are lines of, the most common levels first.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Array<{ label: string, value: string }>: Tab definitions for each log level.
+ * @returns Tabs, empty without lines.
  */
 const logTabs = computed(() => {
   const counts: Record<string, number> = {}
@@ -385,13 +358,9 @@ const logTabs = computed(() => {
 })
 
 /**
- * Returns logs filtered by the active tab level.
+ * Gets the entries of the opened tab.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - ParsedLog[]: Filtered log entries matching the active level.
+ * @returns Entries of one level, all of them before a tab is opened.
  */
 const filteredLogs = computed(() => {
   if (!activeTab.value) return parsedLogs.value
@@ -399,13 +368,9 @@ const filteredLogs = computed(() => {
 })
 
 /**
- * Checks whether the current user has access to view host logs.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.DASHBOARD_LOGS_VIEW}.
  */
 const hasLogsViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.DASHBOARD_LOGS_VIEW)

@@ -16,14 +16,14 @@ def create_docker_client(
     socket_client: AbstractSocketClient
 ) -> AbstractContainersClient:
     """
-    Creates a Docker client.
+    Creates the Docker client. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
-    - socket_client: AbstractSocketClient object.
+    - config: :class:`ApplicationConfig` of the application.
+    - socket_client: :class:`AbstractSocketClient`.
 
     Returns:
-    - AbstractContainersClient: AbstractContainersClient object.
+    - AbstractContainersClient: :class:`DockerClient` that is ready to use.
     """
     return DockerClient(
         socket_client=socket_client,

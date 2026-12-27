@@ -34,7 +34,8 @@ from presentation.http.fastapi.v1.schemas import (
 
 class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
     """
-    Handles HTTP routes for server files operations.
+    HTTP endpoints of the files. The router checks the permissions and converts the data, the work is done by
+    :class:`AbstractFilesService`.
     """
     router: APIRouter
     files_service: AbstractFilesService
@@ -55,7 +56,7 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -233,14 +234,18 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         schema: FilesGetListSchema = Depends()
     ) -> FilesListSchema:
         """
-        Gets a list of entries in the given directory.
+        Lists a directory, directories first. See :meth:`AbstractFilesService.get_list`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: FilesGetListSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`FilesGetListSchema`.
 
         Returns:
-        - FilesListSchema: FilesListSchema object.
+        - FilesListSchema: :class:`FilesListSchema` that was found.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - NotFoundError: If the path does not exist, or if the path is not a directory.
         """
         request_dto = self.files_mapper.get_list_schema_to_dto(
             schema=schema
@@ -261,14 +266,19 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         schema: FileGetContentSchema = Depends()
     ) -> FileContentSchema:
         """
-        Gets the content of a specific file.
+        Reads a text file for the editor. See :meth:`AbstractFilesService.get_content`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: FileGetContentSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`FileGetContentSchema`.
 
         Returns:
-        - FileContentSchema: FileContentSchema object.
+        - FileContentSchema: :class:`FileContentSchema` that was found.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - NotFoundError: If the file does not exist, or if the path is not a file.
+        - ConflictError: If the file is too large for the editor.
         """
         request_dto = self.files_mapper.get_content_schema_to_dto(
             schema=schema
@@ -289,14 +299,19 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         schema: FileSaveContentSchema = Body(...)
     ) -> Response:
         """
-        Saves the content of a specific file.
+        Replaces the text of an existing file. See :meth:`AbstractFilesService.save_content`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: FileSaveContentSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`FileSaveContentSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - NotFoundError: If the file does not exist, or if the path is not a file.
+        - ConflictError: If the file is not UTF-8 text, or if the file is too large for the editor.
         """
         request_dto = self.files_mapper.save_content_schema_to_dto(
             schema=schema
@@ -317,14 +332,18 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         schema: FileCreateSchema = Body(...)
     ) -> Response:
         """
-        Creates a new file.
+        Creates a file or a directory. See :meth:`AbstractFilesService.create`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: FileCreateSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`FileCreateSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - ConflictError: If the path already exists.
         """
         request_dto = self.files_mapper.create_schema_to_dto(
             schema=schema
@@ -346,15 +365,22 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         files: List[UploadFile] = File(...)
     ) -> Response:
         """
-        Uploads one or multiple files to the given directory.
+        Uploads files to a directory. They are read in chunks and never held in memory as a whole. See
+        :meth:`AbstractFilesService.upload`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
         - path: Destination directory path.
         - files: Uploaded files.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path is not a directory, or if the path does not exist.
+        - ConflictError: If a directory has the name of an uploaded file.
         """
         request_dto = await self.files_mapper.upload_schema_to_dto(
             path=path,
@@ -376,14 +402,19 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         schema: FilesDownloadSchema = Body(...)
     ) -> StreamingResponse:
         """
-        Downloads one or multiple files/directories as a zip archive.
+        Downloads files and directories as one ZIP archive. See :meth:`AbstractFilesService.download`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: FilesDownloadSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`FilesDownloadSchema`.
 
         Returns:
         - StreamingResponse: Zip archive stream.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path does not exist.
         """
         request_dto = self.files_mapper.download_schema_to_dto(
             schema=schema
@@ -408,14 +439,22 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         schema: FilesMoveSchema = Body(...)
     ) -> Response:
         """
-        Moves one or multiple files/directories to the destination path.
+        Moves files and directories to another directory. It stops at the first name that is taken there, what was moved
+        before stays moved. See :meth:`AbstractFilesService.move`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: FilesMoveSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`FilesMoveSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the destination does not exist, if the destination is not a directory, or if the path does
+          not exist.
+        - ConflictError: If a directory would be moved into itself, or if the name is taken.
         """
         request_dto = self.files_mapper.move_schema_to_dto(
             schema=schema
@@ -436,14 +475,20 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         schema: FileRenameSchema = Body(...)
     ) -> Response:
         """
-        Renames a file or directory.
+        Renames a file or directory, it stays in its directory. See :meth:`AbstractFilesService.rename`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: FileRenameSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`FileRenameSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - PermissionsError: If the name is not a plain file name, if the path is the server root itself, or if the path
+          is outside the server root.
+        - NotFoundError: If the path does not exist.
+        - ConflictError: If the name is taken, or if a directory would be overwritten.
         """
         request_dto = self.files_mapper.rename_schema_to_dto(
             schema=schema
@@ -464,14 +509,19 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         schema: FilesDuplicateSchema = Body(...)
     ) -> Response:
         """
-        Duplicates one or multiple files/directories.
+        Copies files and directories next to the originals. See :meth:`AbstractFilesService.duplicate`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: FilesDuplicateSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`FilesDuplicateSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path does not exist.
         """
         request_dto = self.files_mapper.duplicate_schema_to_dto(
             schema=schema
@@ -492,14 +542,22 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         schema: FilesExtractSchema = Body(...)
     ) -> Response:
         """
-        Extracts a ZIP archive to the destination path.
+        Extracts a ZIP archive that is already on the server. See :meth:`AbstractFilesService.extract`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: FilesExtractSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`FilesExtractSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, if an entry
+          of the archive points outside the destination, or if an entry of the archive has a name that is not allowed.
+        - NotFoundError: If the file does not exist, if the path is not a file, or if the destination is not a
+          directory.
+        - ConflictError: If the archive is damaged or is not a ZIP file, if the archive has too many entries, if the
+          path already exists, or if the content is too large.
         """
         request_dto = self.files_mapper.extract_schema_to_dto(
             schema=schema
@@ -520,14 +578,19 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
         schema: FilesDeleteSchema = Body(...)
     ) -> Response:
         """
-        Deletes one or multiple files/directories.
+        Deletes files and directories with everything inside. See :meth:`AbstractFilesService.delete`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: FilesDeleteSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`FilesDeleteSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path does not exist.
         """
         request_dto = self.files_mapper.delete_schema_to_dto(
             schema=schema

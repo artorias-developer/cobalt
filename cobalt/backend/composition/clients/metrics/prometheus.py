@@ -18,15 +18,15 @@ def create_prometheus_client(
     logger: AbstractLogger
 ) -> AbstractMetricsClient:
     """
-    Creates a Prometheus client.
+    Creates the Prometheus client. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
-    - http_client: AbstractHttpClient object.
-    - logger: AbstractLogger object.
+    - config: :class:`ApplicationConfig` of the application.
+    - http_client: :class:`AbstractHttpClient`.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractMetricsClient: AbstractMetricsClient object.
+    - AbstractMetricsClient: :class:`PrometheusClient` that is ready to use.
     """
     return PrometheusClient(
         base_url=config.prometheus.url,

@@ -9,5 +9,8 @@ from dataclasses import dataclass
 
 @dataclass(slots=True)
 class MetricPoint:
+    """
+    Value of a metric at one moment.
+    """
     value: float
     date: datetime

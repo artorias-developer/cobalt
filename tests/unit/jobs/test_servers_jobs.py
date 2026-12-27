@@ -30,4 +30,5 @@ class TestStartupServersChecker:
         await job.execute()
 
         servers_service_mock.fail_stuck.assert_awaited_once_with()
+        servers_service_mock.resume_deletions.assert_awaited_once_with()
         servers_service_mock.get_page.assert_not_awaited()

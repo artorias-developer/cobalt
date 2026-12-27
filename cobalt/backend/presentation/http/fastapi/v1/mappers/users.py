@@ -29,7 +29,7 @@ from presentation.http.fastapi.v1.schemas import (
 
 class UsersRouterMapper(AbstractUsersRouterMapper):
     """
-    Mapper for users router.
+    Converts the users between DTOs and schemas of the API.
     """
     roles_mapper: AbstractRolesRouterMapper
     settings_mapper: AbstractSettingsRouterMapper
@@ -47,13 +47,13 @@ class UsersRouterMapper(AbstractUsersRouterMapper):
         dto: UserDto
     ) -> UserSchema:
         """
-        Converts UserDto object to UserSchema object.
+        Converts :class:`UserDto` to :class:`UserSchema`.
 
         Parameters:
-        - dto: UserDto object.
+        - dto: :class:`UserDto`.
 
         Returns:
-        - UserSchema: UserSchema object.
+        - UserSchema: :class:`UserSchema` with the same data.
         """
         return UserSchema(
             id=dto.id,
@@ -70,13 +70,13 @@ class UsersRouterMapper(AbstractUsersRouterMapper):
         dtos: List[UserDto]
     ) -> List[UserSchema]:
         """
-        Converts UserDto objects to UserSchema objects.
+        Converts every :class:`UserDto` to :class:`UserSchema`.
 
         Parameters:
-        - dtos: List of UserDto objects.
+        - dtos: :class:`UserDto` objects.
 
         Returns:
-        - List: List of UserSchema objects.
+        - List: :class:`UserSchema` objects.
         """
         return [
             self.dto_to_schema(dto)
@@ -88,13 +88,13 @@ class UsersRouterMapper(AbstractUsersRouterMapper):
         dto: UsersPageDto
     ) -> UsersPageSchema:
         """
-        Converts UsersPageDto object to UsersPageSchema object.
+        Converts :class:`UsersPageDto` to :class:`UsersPageSchema`.
 
         Parameters:
-        - dto: UsersPageDto object.
+        - dto: :class:`UsersPageDto`.
 
         Returns:
-        - UsersPageSchema: UsersPageSchema object.
+        - UsersPageSchema: :class:`UsersPageSchema` with the same data.
         """
         return UsersPageSchema(
             users=self.dtos_to_schemas(
@@ -110,13 +110,13 @@ class UsersRouterMapper(AbstractUsersRouterMapper):
         schema: UsersGetPageSchema
     ) -> UsersGetPageDto:
         """
-        Converts UsersGetPageSchema object to UsersGetPageDto object.
+        Converts :class:`UsersGetPageSchema` to :class:`UsersGetPageDto`.
 
         Parameters:
-        - schema: UsersGetPageSchema object.
+        - schema: :class:`UsersGetPageSchema` with the page, search and sorting.
 
         Returns:
-        - UsersGetPageDto: UsersGetPageDto object.
+        - UsersGetPageDto: :class:`UsersGetPageDto` with the same data.
         """
         return UsersGetPageDto(
             page=schema.page,
@@ -131,13 +131,13 @@ class UsersRouterMapper(AbstractUsersRouterMapper):
         dto: UserDto
     ) -> UserMeSchema:
         """
-        Converts UserDto object to UserMeSchema object.
+        Converts :class:`UserDto` to :class:`UserMeSchema`.
 
         Parameters:
-        - dto: UserDto object.
+        - dto: :class:`UserDto`.
 
         Returns:
-        - UserMeSchema: UserMeSchema object.
+        - UserMeSchema: :class:`UserMeSchema` with the same data.
         """
         return UserMeSchema(
             id=dto.id,
@@ -157,13 +157,13 @@ class UsersRouterMapper(AbstractUsersRouterMapper):
         schema: UserCreateSchema
     ) -> UserCreateDto:
         """
-        Converts UserCreateSchema object to UserCreateDto object.
+        Converts :class:`UserCreateSchema` to :class:`UserCreateDto`.
 
         Parameters:
-        - schema: UserCreateSchema object.
+        - schema: :class:`UserCreateSchema` with the values of the new user.
 
         Returns:
-        - UserCreateDto: UserCreateDto object.
+        - UserCreateDto: :class:`UserCreateDto` with the same data.
         """
         return UserCreateDto(
             login=schema.login,
@@ -176,13 +176,13 @@ class UsersRouterMapper(AbstractUsersRouterMapper):
         schema: UserUpdateSchema
     ) -> UserUpdateDto:
         """
-        Converts UserUpdateSchema object to UserUpdateDto object.
+        Converts :class:`UserUpdateSchema` to :class:`UserUpdateDto`.
 
         Parameters:
-        - schema: UserUpdateSchema object.
+        - schema: :class:`UserUpdateSchema` with the changed values.
 
         Returns:
-        - UserUpdateDto: UserUpdateDto object.
+        - UserUpdateDto: :class:`UserUpdateDto` with the same data.
         """
         return UserUpdateDto(
             login=schema.login,

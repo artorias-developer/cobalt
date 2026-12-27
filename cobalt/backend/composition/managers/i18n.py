@@ -12,13 +12,13 @@ def create_i18n_manager(
     config: ApplicationConfig
 ) -> AbstractI18nManager:
     """
-    Creates the i18n service.
+    Creates the i18n service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
+    - config: :class:`ApplicationConfig` of the application.
 
     Returns:
-    - AbstractI18nManager: AbstractI18nManager object.
+    - AbstractI18nManager: :class:`I18nManager` that is ready to use.
     """
     return I18nManager(
         locales_dir=config.i18n.locales_dir,

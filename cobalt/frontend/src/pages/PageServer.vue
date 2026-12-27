@@ -63,6 +63,7 @@ import ProjectZomboidPageServer from "@/pages/games/project-zomboid/PageServer.v
 import RimWorldPageServer from "@/pages/games/rim-world/PageServer.vue"
 import SevenDaysToDiePageServer from "@/pages/games/seven-days-to-die/PageServer.vue"
 import TerrariaPageServer from "@/pages/games/terraria/PageServer.vue"
+import { getErrorMessage } from "@/helpers"
 
 const gameComponents: Record<string, Component> = {
   barotrauma: BarotraumaPageServer,
@@ -85,57 +86,38 @@ const { t } = useI18n()
 const route = useRoute()
 
 /**
- * Fetches the server data from the API and saves it to the store.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads the server into {@link useServerStore}, the blocks of the page read it from there.
  */
 async function fetchServer(): Promise<void> {
   try {
     const data = await httpServersApiService.getOne(serverId.value)
     serverStore.setServer(serverId.value, data)
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.fetch.error")
+      text: getErrorMessage(error, t("servers.server.fetch.error"))
     })
   }
 }
 
 /**
- * Fetches the server container status and IP.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads the container status and sets the address players connect to.
  */
 async function fetchServerControls(): Promise<void> {
   try {
     const data = await httpServersApiService.status(serverId.value)
     serverStore.setStatus(serverId.value, data)
     serverStore.setHostname(serverId.value, window.location.hostname)
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.overview.control.fetch.error")
+      text: getErrorMessage(error, t("servers.server.overview.control.fetch.error"))
     })
   }
 }
 
 /**
- * Fetches the game's loaders and saves the matching loader's versions to the store.
- * Requires the server entity to already be present in the store.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Loads the versions for the upgrade list. The server has to be loaded first: its game and loader are needed.
  */
 async function fetchLoaderVersions(): Promise<void> {
   const currentServer = server.value
@@ -146,22 +128,18 @@ async function fetchLoaderVersions(): Promise<void> {
     const loader = game.loaders.find(loader => loader.id === currentServer.loader.id)
 
     serverStore.setLoaderVersions(serverId.value, loader?.versions ?? [])
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.loader.versions.fetch.error")
+      text: getErrorMessage(error, t("servers.server.loader.versions.fetch.error"))
     })
   }
 }
 
 /**
- * Handles servers state updates received from WebSocket.
+ * Applies a live change of a server to the store. The events of all servers come here, others are skipped.
  *
- * Parameters:
- * - event: Event with updated server state.
- *
- * Returns:
- * - Promise<void>.
+ * @param event - Message with the changed fields.
  */
 async function handleStateUpdate(event: WsMessageEntity<ServerStateEntity>): Promise<void> {
   const currentServer = server.value
@@ -183,65 +161,45 @@ async function handleStateUpdate(event: WsMessageEntity<ServerStateEntity>): Pro
 }
 
 /**
- * Returns the server page component based on the game name from the route.
+ * Chooses the page of the game.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Component | null: Game-specific server page component, or null if not found.
+ * @returns Component, or `null` if the address has an unknown game.
  */
 const serverComponent = computed((): Component | null =>
   gameComponents[route.params.game as string] ?? null
 )
 
 /**
- * Returns the current server ID based on url.
+ * Reads the server from the address.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - number: Current server ID.
+ * @returns Server ID, `NaN` if the address is wrong.
  */
 const serverId = computed((): number =>
   Number(route.params.server_id)
 )
 
 /**
- * Returns the server entity from the store for the current server ID.
+ * Gets the opened server.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - ServerEntity | null.
+ * @returns The server, or `null` until it is loaded.
  */
 const server = computed((): ServerEntity | null =>
   serverStore.getServer(serverId.value)
 )
 
 /**
- * Returns the status entity from the store for the current server ID.
+ * Gets the container status of the opened server.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - ServerStatusEntity | null.
+ * @returns The status, or `null` until it is loaded.
  */
 const status = computed((): ServerStatusEntity | null =>
   serverStore.getStatus(serverId.value)
 )
 
 /**
- * Returns the list of tags to display in the server info section.
+ * Builds the labels under the server name: state, game, loader and version.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Tag[]: Array of tag objects with label and optional class.
+ * @returns Labels with their CSS classes.
  */
 const tags = computed((): Tag[] => {
   const gameName = server.value?.game.name ?? ""
@@ -271,13 +229,10 @@ const tags = computed((): Tag[] => {
 })
 
 /**
- * Checks whether the current user has access to view the server.
+ * Checks the right to open this page. Without it the page shows a message instead of the content,
+ * the backend refuses the data as well.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_VIEW}.
  */
 const hasServerViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_VIEW)
@@ -285,6 +240,9 @@ const hasServerViewAccess = computed((): boolean =>
 
 onMounted(async (): Promise<void> => {
   if (hasServerViewAccess.value) {
+    // Before the requests: the page can be left while they are running.
+    wsServersApiService.subscribeStates(handleStateUpdate)
+
     await fetchServer()
 
     if (server.value?.state === ServerStateEnum.UPGRADE_FAILED) {
@@ -298,8 +256,6 @@ onMounted(async (): Promise<void> => {
       fetchServerControls(),
       fetchLoaderVersions()
     ])
-
-    wsServersApiService.subscribeStates(handleStateUpdate)
   }
 })
 

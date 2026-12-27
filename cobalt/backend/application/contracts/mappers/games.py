@@ -26,7 +26,7 @@ from application.dtos import (
 
 class AbstractGamesServiceMapper(ABC):
     """
-    Abstract mapper for games service.
+    Converts the games between entities and DTOs. Implemented by :class:`GamesServiceMapper`.
     """
 
     @abstractmethod
@@ -35,13 +35,13 @@ class AbstractGamesServiceMapper(ABC):
         entity: GameEntity
     ) -> GameDto:
         """
-        Converts GameEntity object to GameDto object.
+        Converts :class:`GameEntity` to :class:`GameDto`.
 
         Parameters:
-        - entity: GameEntity object.
+        - entity: :class:`GameEntity`.
 
         Returns:
-        - GameDto: GameDto object.
+        - GameDto: :class:`GameDto` with the same data.
         """
         ...
 
@@ -51,13 +51,13 @@ class AbstractGamesServiceMapper(ABC):
         entity: GameShortEntity
     ) -> GameShortDto:
         """
-        Converts GameShortEntity object to GameShortDto object.
+        Converts :class:`GameShortEntity` to :class:`GameShortDto`.
 
         Parameters:
-        - entity: GameShortEntity object.
+        - entity: :class:`GameShortEntity`.
 
         Returns:
-        - GameShortDto: GameShortDto object.
+        - GameShortDto: :class:`GameShortDto` with the same data.
         """
         ...
 
@@ -67,13 +67,13 @@ class AbstractGamesServiceMapper(ABC):
         entities: List[GameEntity]
     ) -> List[GameDto]:
         """
-        Converts GameEntity objects to GameDto objects.
+        Converts every :class:`GameEntity` to :class:`GameDto`.
 
         Parameters:
-        - entities: List of GameEntity objects.
+        - entities: :class:`GameEntity` objects.
 
         Returns:
-        - List: List of GameDto objects.
+        - List: :class:`GameDto` objects.
         """
         ...
 
@@ -83,13 +83,13 @@ class AbstractGamesServiceMapper(ABC):
         entity: GamesPageEntity
     ) -> GamesPageDto:
         """
-        Converts GamesPageEntity object to GamesPageDto object.
+        Converts :class:`GamesPageEntity` to :class:`GamesPageDto`.
 
         Parameters:
-        - entity: GamesPageEntity object.
+        - entity: :class:`GamesPageEntity`.
 
         Returns:
-        - GamesPageDto: GamesPageDto object.
+        - GamesPageDto: :class:`GamesPageDto` with the same data.
         """
         ...
 
@@ -99,13 +99,16 @@ class AbstractGamesServiceMapper(ABC):
         dto: GamesGetPageDto
     ) -> GamesGetPageEntity:
         """
-        Converts GamesGetPageDto object to GamesGetPageEntity object.
+        Converts :class:`GamesGetPageDto` to :class:`GamesGetPageEntity`.
 
         Parameters:
-        - dto: GamesGetPageDto object.
+        - dto: :class:`GamesGetPageDto` with the page, search and sorting.
 
         Returns:
-        - GamesGetPageEntity: GamesGetPageEntity object.
+        - GamesGetPageEntity: :class:`GamesGetPageEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...
 
@@ -115,13 +118,16 @@ class AbstractGamesServiceMapper(ABC):
         dto: GameCreateDto
     ) -> GameCreateEntity:
         """
-        Converts GameCreateDto object to GameCreateEntity object.
+        Converts :class:`GameCreateDto` to :class:`GameCreateEntity`.
 
         Parameters:
-        - dto: GameCreateDto object.
+        - dto: :class:`GameCreateDto` with the values of the new game.
 
         Returns:
-        - GameCreateEntity: GameCreateEntity object.
+        - GameCreateEntity: :class:`GameCreateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...
 
@@ -132,13 +138,16 @@ class AbstractGamesServiceMapper(ABC):
         dto: GameUpdateDto
     ) -> GameUpdateEntity:
         """
-        Converts GameUpdateDto object to GameUpdateEntity object.
+        Converts :class:`GameUpdateDto` to :class:`GameUpdateEntity`.
 
         Parameters:
-        - game_id: Game ID.
-        - dto: GameUpdateDto object.
+        - game_id: ID of the game.
+        - dto: :class:`GameUpdateDto` with the changed values.
 
         Returns:
-        - GameUpdateEntity: GameUpdateEntity object.
+        - GameUpdateEntity: :class:`GameUpdateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         ...

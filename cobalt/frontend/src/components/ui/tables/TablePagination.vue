@@ -14,10 +14,11 @@
       :filled="true"
       align="center"
       :disabled="!prevPage"
+      name="page-prev"
       :data-page="prevPage"
       @click="prevPage && emit('page-change', prevPage)"
     />
-    <div class="page">
+    <div class="page" :data-page="currentPage">
       <span>{{ currentPage }}</span>
     </div>
     <ButtonGhost
@@ -27,6 +28,7 @@
       :filled="true"
       align="center"
       :disabled="!nextPage"
+      name="page-next"
       :data-page="nextPage"
       @click="nextPage && emit('page-change', nextPage)"
     />

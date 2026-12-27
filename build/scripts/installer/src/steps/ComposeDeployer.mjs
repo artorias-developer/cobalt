@@ -1,7 +1,7 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
@@ -12,7 +12,8 @@ import path from "node:path";
 import { BuildStepCounter } from "../progress/BuildStepCounter.mjs";
 
 /**
- * Pulls, builds and starts the Docker Compose services with real progress.
+ * Pulls, builds and starts the Docker Compose services. The progress follows the output of the commands,
+ * see {@link BuildStepCounter}.
  */
 export class ComposeDeployer {
   static PULL_PHASE_ID = "pull";
@@ -26,16 +27,13 @@ export class ComposeDeployer {
   /**
    * Creates a deployer.
    *
-   * Parameters:
-   * - runner (CommandRunner): Command runner.
-   * - tracker (ProgressTracker): Progress tracker.
-   * - environmentName (string): "dev" or "prod".
-   * - port (string): HTTPS port passed to Compose as HTTPS_PORT.
-   * - composeRoot (string): Directory that contains the <environment>/docker-compose.yml files.
-   * - repositoryRoot (string): Repository root, used to detect the release version.
-   *
-   * Returns:
-   * - ComposeDeployer: A new deployer instance.
+   * @param {CommandRunner} runner - Command runner.
+   * @param {ProgressTracker} tracker - Progress tracker.
+   * @param {string} environmentName - "dev" or "prod".
+   * @param {string} port - HTTPS port passed to Compose as HTTPS_PORT.
+   * @param {string} composeRoot - Directory that contains the <environment>/docker-compose.yml files.
+   * @param {string} repositoryRoot - Repository root, used to detect the release version.
+   * @returns {ComposeDeployer} A new deployer instance.
    */
   constructor(runner, tracker, environmentName, port, composeRoot, repositoryRoot) {
     this.runner = runner;
@@ -51,11 +49,8 @@ export class ComposeDeployer {
    *
    * Order: exact git tag, then the VERSION file, then "latest".
    *
-   * Parameters:
-   * - repositoryRoot (string): Repository root.
-   *
-   * Returns:
-   * - string: Version used as the image tag.
+   * @param {string} repositoryRoot - Repository root.
+   * @returns {string} Version used as the image tag.
    */
   static detectVersion(repositoryRoot) {
     const gitResult = spawnSync("git", ["describe", "--tags", "--exact-match"], {
@@ -79,11 +74,7 @@ export class ComposeDeployer {
   /**
    * Runs the whole deployment: pull, build, start.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>: Resolves when all containers are started.
+   * @returns {Promise<void>} Resolves when all containers are started.
    */
   async deploy() {
     if (!fs.existsSync(this.composeFile)) throw new Error(`File not found: ${this.composeFile}`);
@@ -103,12 +94,9 @@ export class ComposeDeployer {
   /**
    * Runs a docker compose subcommand with the shared arguments and environment.
    *
-   * Parameters:
-   * - subcommandArguments (string[]): Subcommand and its arguments.
-   * - options (object): Options forwarded to CommandRunner.run().
-   *
-   * Returns:
-   * - Promise<string>: Captured output when requested.
+   * @param {string[]} subcommandArguments - Subcommand and its arguments.
+   * @param {object} options - Options forwarded to {@link CommandRunner.run}.
+   * @returns {Promise<string>} Captured output when requested.
    */
   #runCompose(subcommandArguments, options = {}) {
     return this.runner.run("docker", [...this.baseArguments, ...subcommandArguments], {
@@ -124,16 +112,15 @@ export class ComposeDeployer {
   /**
    * Reads the service list from the resolved Compose configuration.
    *
-   * Parameters:
-   * - null.
+   * The configuration contains every value of the .env files, so its output is hidden from the log.
    *
-   * Returns:
-   * - Promise<object[]|null>: Services with name, hasBuild and hasImage, or null when unavailable.
+   * @returns {Promise<object[]|null>} Services with name, hasBuild and hasImage, or null when unavailable.
    */
   async #readServices() {
     try {
       const configurationJson = await this.#runCompose(["config", "--format", "json"], {
         captureOutput: true,
+        hideOutput: true,
       });
       const configuration = JSON.parse(configurationJson);
       const services = Object.entries(configuration.services ?? {}).map(([name, definition]) => ({
@@ -150,11 +137,7 @@ export class ComposeDeployer {
   /**
    * Fallback used when the service list cannot be read: one combined command.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<void>: Resolves when the command exits.
+   * @returns {Promise<void>} Resolves when the command exits.
    */
   async #deployCombined() {
     this.tracker.start(ComposeDeployer.START_PHASE_ID, "Building and starting containers");
@@ -168,11 +151,8 @@ export class ComposeDeployer {
   /**
    * Pulls prebuilt images, advancing once per pulled image.
    *
-   * Parameters:
-   * - services (object[]): Services whose images must be pulled.
-   *
-   * Returns:
-   * - Promise<void>: Resolves when all images are pulled.
+   * @param {object[]} services - Services whose images must be pulled.
+   * @returns {Promise<void>} Resolves when all images are pulled.
    */
   async #pullImages(services) {
     this.tracker.start(ComposeDeployer.PULL_PHASE_ID);
@@ -198,11 +178,8 @@ export class ComposeDeployer {
   /**
    * Builds images one service at a time.
    *
-   * Parameters:
-   * - services (object[]): Services that must be built.
-   *
-   * Returns:
-   * - Promise<void>: Resolves when all images are built.
+   * @param {object[]} services - Services that must be built.
+   * @returns {Promise<void>} Resolves when all images are built.
    */
   async #buildImages(services) {
     this.tracker.start(ComposeDeployer.BUILD_PHASE_ID);
@@ -224,12 +201,9 @@ export class ComposeDeployer {
   /**
    * Builds a single service, advancing with each completed BuildKit step.
    *
-   * Parameters:
-   * - serviceName (string): Service to build.
-   * - serviceIndex (number): Zero-based position of the service in the build list.
-   *
-   * Returns:
-   * - Promise<void>: Resolves when the service image is built.
+   * @param {string} serviceName - Service to build.
+   * @param {number} serviceIndex - Zero-based position of the service in the build list.
+   * @returns {Promise<void>} Resolves when the service image is built.
    */
   async #buildService(serviceName, serviceIndex) {
     const stepCounter = new BuildStepCounter();
@@ -249,11 +223,8 @@ export class ComposeDeployer {
   /**
    * Starts containers, advancing once per started container.
    *
-   * Parameters:
-   * - services (object[]): All services of the project.
-   *
-   * Returns:
-   * - Promise<void>: Resolves when the containers are started.
+   * @param {object[]} services - All services of the project.
+   * @returns {Promise<void>} Resolves when the containers are started.
    */
   async #startContainers(services) {
     this.tracker.start(ComposeDeployer.START_PHASE_ID);

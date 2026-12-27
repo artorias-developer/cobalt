@@ -8,6 +8,7 @@ from typing import List
 from domain.value_objects import (
     RoleName,
     Search,
+    PageNumber,
     PageLimit
 )
 from domain.entities import (
@@ -29,7 +30,7 @@ from application.dtos import (
 
 class RolesServiceMapper(AbstractRolesServiceMapper):
     """
-    Mapper for roles service.
+    Converts the roles between entities and DTOs.
     """
 
     def entity_to_dto(
@@ -37,13 +38,13 @@ class RolesServiceMapper(AbstractRolesServiceMapper):
         entity: RoleEntity
     ) -> RoleDto:
         """
-        Converts RoleEntity object to RoleDto object.
+        Converts :class:`RoleEntity` to :class:`RoleDto`.
 
         Parameters:
-        - entity: RoleEntity object.
+        - entity: :class:`RoleEntity`.
 
         Returns:
-        - RoleDto: RoleDto object.
+        - RoleDto: :class:`RoleDto` with the same data.
         """
         return RoleDto(
             id=entity.id,
@@ -58,13 +59,13 @@ class RolesServiceMapper(AbstractRolesServiceMapper):
         entities: List[RoleEntity]
     ) -> List[RoleDto]:
         """
-        Converts RoleEntity objects to RoleDto objects.
+        Converts every :class:`RoleEntity` to :class:`RoleDto`.
 
         Parameters:
-        - entities: List of RoleEntity objects.
+        - entities: :class:`RoleEntity` objects.
 
         Returns:
-        - List: List of RoleDto objects.
+        - List: :class:`RoleDto` objects.
         """
         return [
             self.entity_to_dto(entity)
@@ -76,13 +77,13 @@ class RolesServiceMapper(AbstractRolesServiceMapper):
         entity: RolesPageEntity
     ) -> RolesPageDto:
         """
-        Converts RolesPageEntity object to RolesPageDto object.
+        Converts :class:`RolesPageEntity` to :class:`RolesPageDto`.
 
         Parameters:
-        - entity: RolesPageEntity object.
+        - entity: :class:`RolesPageEntity`.
 
         Returns:
-        - RolesPageDto: RolesPageDto object.
+        - RolesPageDto: :class:`RolesPageDto` with the same data.
         """
         return RolesPageDto(
             roles=self.entities_to_dtos(
@@ -98,16 +99,19 @@ class RolesServiceMapper(AbstractRolesServiceMapper):
         dto: RolesGetPageDto
     ) -> RolesGetPageEntity:
         """
-        Converts RolesGetPageDto object to RolesGetPageEntity object.
+        Converts :class:`RolesGetPageDto` to :class:`RolesGetPageEntity`.
 
         Parameters:
-        - dto: RolesGetPageDto object.
+        - dto: :class:`RolesGetPageDto` with the page, search and sorting.
 
         Returns:
-        - RolesGetPageEntity: RolesGetPageEntity object.
+        - RolesGetPageEntity: :class:`RolesGetPageEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         return RolesGetPageEntity(
-            page=dto.page,
+            page=PageNumber(dto.page),
             search=Search(dto.search) if dto.search is not None else None,
             sort_field=dto.sort_field,
             sort_direction=dto.sort_direction,
@@ -119,13 +123,16 @@ class RolesServiceMapper(AbstractRolesServiceMapper):
         dto: RoleCreateDto
     ) -> RoleCreateEntity:
         """
-        Converts RoleCreateDto object to RoleCreateEntity object.
+        Converts :class:`RoleCreateDto` to :class:`RoleCreateEntity`.
 
         Parameters:
-        - dto: RoleCreateDto object.
+        - dto: :class:`RoleCreateDto` with the values of the new role.
 
         Returns:
-        - RoleCreateEntity: RoleCreateEntity object.
+        - RoleCreateEntity: :class:`RoleCreateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         return RoleCreateEntity(
             name=RoleName(dto.name),
@@ -138,14 +145,17 @@ class RolesServiceMapper(AbstractRolesServiceMapper):
         dto: RoleUpdateDto
     ) -> RoleUpdateEntity:
         """
-        Converts RoleUpdateDto object to RoleUpdateEntity object.
+        Converts :class:`RoleUpdateDto` to :class:`RoleUpdateEntity`.
 
         Parameters:
-        - role_id: Role ID.
-        - dto: RoleUpdateDto object.
+        - role_id: ID of the role.
+        - dto: :class:`RoleUpdateDto` with the changed values.
 
         Returns:
-        - RoleUpdateEntity: RoleUpdateEntity object.
+        - RoleUpdateEntity: :class:`RoleUpdateEntity` with the same data.
+
+        Raises:
+        - ValidationError: If a value is not valid.
         """
         return RoleUpdateEntity(
             id=role_id,

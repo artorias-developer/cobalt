@@ -265,13 +265,14 @@ class TestBaseWsRouter:
         return BaseWsRouter(auth_service=auth_service_mock)
 
     async def test_session_required_rejects_with_4401(self, router):
-        websocket = MagicMock()
+        websocket = MagicMock(accept=AsyncMock())
         websocket.state.user = None
 
         with pytest.raises(WebSocketException) as exc_info:
             await router.session_required(websocket)
 
         assert exc_info.value.code == WebSocketStatusCodesEnum.WS_4401_UNAUTHORIZED
+        websocket.accept.assert_awaited_once_with()
 
     async def test_permission_dependency(self, router):
         dependency = router.one_of_permissions_required([PermissionEnum.SERVERS_VIEW, PermissionEnum.SERVER_VIEW])

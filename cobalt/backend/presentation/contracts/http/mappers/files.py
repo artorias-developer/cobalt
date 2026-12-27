@@ -26,7 +26,7 @@ from application.dtos import (
 
 class AbstractFilesRouterMapper(ABC):
     """
-    Abstract mapper for files router.
+    Converts the files between DTOs and schemas of the API. Implemented by :class:`FilesRouterMapper`.
     """
 
     @abstractmethod
@@ -35,13 +35,13 @@ class AbstractFilesRouterMapper(ABC):
         dto: FileDto
     ) -> Any:
         """
-        Converts FileDto object to schema object.
+        Converts :class:`FileDto` to a schema of the response.
 
         Parameters:
-        - dto: FileDto object.
+        - dto: :class:`FileDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -51,13 +51,13 @@ class AbstractFilesRouterMapper(ABC):
         dto: FilesListDto
     ) -> Any:
         """
-        Converts FilesListDto object to schema object.
+        Converts :class:`FilesListDto` to a schema of the response.
 
         Parameters:
-        - dto: FilesListDto object.
+        - dto: :class:`FilesListDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -67,13 +67,13 @@ class AbstractFilesRouterMapper(ABC):
         dto: FileContentDto
     ) -> Any:
         """
-        Converts FileContentDto object to schema object.
+        Converts :class:`FileContentDto` to a schema of the response.
 
         Parameters:
-        - dto: FileContentDto object.
+        - dto: :class:`FileContentDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -83,13 +83,13 @@ class AbstractFilesRouterMapper(ABC):
         schema: Any
     ) -> FilesGetListDto:
         """
-        Converts schema object to FilesGetListDto object.
+        Converts a schema to :class:`FilesGetListDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - FilesGetListDto: FilesGetListDto object.
+        - FilesGetListDto: :class:`FilesGetListDto` with the same data.
         """
         ...
 
@@ -99,13 +99,13 @@ class AbstractFilesRouterMapper(ABC):
         schema: Any
     ) -> FileGetContentDto:
         """
-        Converts schema object to FileGetContentDto object.
+        Converts a schema to :class:`FileGetContentDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - FileGetContentDto: FileGetContentDto object.
+        - FileGetContentDto: :class:`FileGetContentDto` with the same data.
         """
         ...
 
@@ -115,13 +115,13 @@ class AbstractFilesRouterMapper(ABC):
         schema: Any
     ) -> FileSaveContentDto:
         """
-        Converts schema object to FileSaveContentDto object.
+        Converts a schema to :class:`FileSaveContentDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - FileSaveContentDto: FileSaveContentDto object.
+        - FileSaveContentDto: :class:`FileSaveContentDto` with the same data.
         """
         ...
 
@@ -131,13 +131,13 @@ class AbstractFilesRouterMapper(ABC):
         schema: Any
     ) -> FileCreateDto:
         """
-        Converts schema object to FileCreateDto object.
+        Converts a schema to :class:`FileCreateDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - FileCreateDto: FileCreateDto object.
+        - FileCreateDto: :class:`FileCreateDto` with the same data.
         """
         ...
 
@@ -148,14 +148,14 @@ class AbstractFilesRouterMapper(ABC):
         files: Any
     ) -> FilesUploadDto:
         """
-        Converts upload request parameters to FilesUploadDto object.
+        Converts upload request parameters to :class:`FilesUploadDto` object.
 
         Parameters:
         - path: Destination directory path.
-        - files: List of uploaded files.
+        - files: Uploaded files.
 
         Returns:
-        - FilesUploadDto: FilesUploadDto object.
+        - FilesUploadDto: :class:`FilesUploadDto` with the same data.
         """
         ...
 
@@ -165,13 +165,13 @@ class AbstractFilesRouterMapper(ABC):
         schema: Any
     ) -> FilesDownloadDto:
         """
-        Converts schema object to FilesDownloadDto object.
+        Converts a schema to :class:`FilesDownloadDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - FilesDownloadDto: FilesDownloadDto object.
+        - FilesDownloadDto: :class:`FilesDownloadDto` with the same data.
         """
         ...
 
@@ -181,13 +181,13 @@ class AbstractFilesRouterMapper(ABC):
         schema: Any
     ) -> FilesMoveDto:
         """
-        Converts schema object to FilesMoveDto object.
+        Converts a schema to :class:`FilesMoveDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - FilesMoveDto: FilesMoveDto object.
+        - FilesMoveDto: :class:`FilesMoveDto` with the same data.
         """
         ...
 
@@ -197,13 +197,13 @@ class AbstractFilesRouterMapper(ABC):
         schema: Any
     ) -> FileRenameDto:
         """
-        Converts schema object to FileRenameDto object.
+        Converts a schema to :class:`FileRenameDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - FileRenameDto: FileRenameDto object.
+        - FileRenameDto: :class:`FileRenameDto` with the same data.
         """
         ...
 
@@ -213,13 +213,13 @@ class AbstractFilesRouterMapper(ABC):
         schema: Any
     ) -> FilesDuplicateDto:
         """
-        Converts schema object to FilesDuplicateDto object.
+        Converts a schema to :class:`FilesDuplicateDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - FilesDuplicateDto: FilesDuplicateDto object.
+        - FilesDuplicateDto: :class:`FilesDuplicateDto` with the same data.
         """
         ...
 
@@ -229,13 +229,13 @@ class AbstractFilesRouterMapper(ABC):
         schema: Any
     ) -> FilesExtractDto:
         """
-        Converts schema object to FilesExtractDto object.
+        Converts a schema to :class:`FilesExtractDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - FilesExtractDto: FilesExtractDto object.
+        - FilesExtractDto: :class:`FilesExtractDto` with the same data.
         """
         ...
 
@@ -245,12 +245,12 @@ class AbstractFilesRouterMapper(ABC):
         schema: Any
     ) -> FilesDeleteDto:
         """
-        Converts schema object to FilesDeleteDto object.
+        Converts a schema to :class:`FilesDeleteDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - FilesDeleteDto: FilesDeleteDto object.
+        - FilesDeleteDto: :class:`FilesDeleteDto` with the same data.
         """
         ...

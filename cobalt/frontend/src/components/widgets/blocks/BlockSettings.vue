@@ -33,6 +33,7 @@
               v-model="generalSettings.theme"
               :options="themeOptions"
               :placeholder="$t('settings.general.theme.placeholder')"
+              name="theme"
             />
           </div>
           <div class="field">
@@ -44,6 +45,7 @@
               v-model="generalSettings.timezone"
               :options="timezoneOptions"
               :placeholder="$t('settings.general.timezone.placeholder')"
+              name="timezone"
             />
           </div>
           <div class="field">
@@ -55,6 +57,7 @@
               v-model="generalSettings.language"
               :options="languageOptions"
               :placeholder="$t('settings.general.language.placeholder')"
+              name="language"
             />
           </div>
         </Form>
@@ -162,13 +165,13 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n"
 import { ref, inject, onMounted, computed } from "vue"
-import { useRouter } from "vue-router"
 import { useNotification } from "@kyvg/vue3-notification"
 
 import { useUserStore } from "@/stores"
 import { HTTP_SETTINGS_API_SERVICE_KEY, HTTP_AUTH_API_SERVICE_KEY } from "@/constants"
-import { LanguageEnum, PermissionEnum, RouteEnum, ThemeEnum, TimezoneEnum } from "@/types"
+import { LanguageEnum, PermissionEnum, ThemeEnum, TimezoneEnum } from "@/types"
 import type { AuthChangeCredentialsRequest, SelectOption } from "@/types"
+import { getErrorMessage } from "@/helpers"
 
 import Block from "@/components/ui/Block.vue"
 import Header from "@/components/ui/Header.vue"
@@ -188,7 +191,6 @@ const httpAuthApiService = inject(HTTP_AUTH_API_SERVICE_KEY)!
 const userStore = useUserStore()
 const { notify } = useNotification()
 const { t } = useI18n()
-const router = useRouter()
 
 const activeTab = ref<string | null>(null)
 
@@ -201,6 +203,11 @@ const isSecurityEditing = ref<boolean>(false)
 const isCacheClearing = ref<boolean>(false)
 const isContainersClearing = ref<boolean>(false)
 
+/**
+ * Tabs of the page. What is inside the system tab depends on the permissions.
+ *
+ * @returns Tabs with translated names.
+ */
 const tabs = computed(() => [
   {
     label: t("settings.tabs.general"),
@@ -228,6 +235,11 @@ const securitySettings = ref({
   new_password: ""
 })
 
+/**
+ * Lists the themes of {@link ThemeEnum}. It is computed, so the names follow a change of the language.
+ *
+ * @returns Options for the select field.
+ */
 const themeOptions = computed((): SelectOption[] =>
   Object.values(ThemeEnum).map((theme) => ({
     value: theme,
@@ -250,13 +262,7 @@ const languageOptions: SelectOption[] = Object.values(LanguageEnum).map(
 )
 
 /**
- * Loads settings from the user store into the form.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Fills the forms from {@link useUserStore}.
  */
 function loadSettings(): void {
   const settings = userStore.user?.settings
@@ -272,14 +278,8 @@ function loadSettings(): void {
 }
 
 /**
- * Saves the current settings form state via the API
- * and updates the user store on success.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Saves theme, timezone and language. The page follows at once, because the watchers of `bootstrap/watchers.ts`
+ * read them from the store.
  */
 async function handleGeneralSettingsEdit(): Promise<void> {
   if (isGeneralEditing.value) return
@@ -299,10 +299,10 @@ async function handleGeneralSettingsEdit(): Promise<void> {
       type: "success",
       text: t("settings.general.save.success")
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("settings.general.save.error")
+      text: getErrorMessage(error, t("settings.general.save.error"))
     })
   } finally {
     isGeneralEditing.value = false
@@ -310,19 +310,11 @@ async function handleGeneralSettingsEdit(): Promise<void> {
 }
 
 /**
- * Changes login and/or password via the API.
- * Clears the credentials form on success.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Changes the login or the password. Empty fields are not sent and do not change anything. The password fields are
+ * emptied after saving, see {@link IHttpAuthApiService.updateCredentials}.
  */
 async function handleSecuritySettingsEdit(): Promise<void> {
   if (isSecurityEditing.value) return
-
-  isSecurityEditing.value = true
 
   const payload: AuthChangeCredentialsRequest = {
     login: securitySettings.value.login || undefined,
@@ -331,6 +323,8 @@ async function handleSecuritySettingsEdit(): Promise<void> {
   }
 
   if (!payload.login && !payload.old_password && !payload.new_password) return
+
+  isSecurityEditing.value = true
 
   try {
     await httpAuthApiService.updateCredentials(payload)
@@ -352,10 +346,10 @@ async function handleSecuritySettingsEdit(): Promise<void> {
       type: "success",
       text: t("settings.security.save.success")
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("settings.security.save.error")
+      text: getErrorMessage(error, t("settings.security.save.error"))
     })
   } finally {
     isSecurityEditing.value = false
@@ -363,13 +357,7 @@ async function handleSecuritySettingsEdit(): Promise<void> {
 }
 
 /**
- * Clears application cache via the API.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Clears the cache, see {@link IHttpSettingsApiService.clearCache}.
  */
 async function handleClearCache(): Promise<void> {
   if (isCacheClearing.value) return
@@ -378,20 +366,15 @@ async function handleClearCache(): Promise<void> {
 
   try {
     await httpSettingsApiService.clearCache()
-    userStore.clearUser()
-
-    await router.push({
-      name: RouteEnum.LOGIN
-    })
 
     notify({
       type: "success",
       text: t("settings.system.cache.clear.success")
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("settings.system.cache.clear.error")
+      text: getErrorMessage(error, t("settings.system.cache.clear.error"))
     })
   } finally {
     isCacheClearing.value = false
@@ -399,13 +382,7 @@ async function handleClearCache(): Promise<void> {
 }
 
 /**
- * Clears unused containers data via the API.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Removes unused containers, see {@link IHttpSettingsApiService.clearContainers}.
  */
 async function handleClearContainers(): Promise<void> {
   if (isContainersClearing.value) return
@@ -419,10 +396,10 @@ async function handleClearContainers(): Promise<void> {
       type: "success",
       text: t("settings.system.containers.clear.success")
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("settings.system.containers.clear.error")
+      text: getErrorMessage(error, t("settings.system.containers.clear.error"))
     })
   } finally {
     isContainersClearing.value = false
@@ -430,13 +407,9 @@ async function handleClearContainers(): Promise<void> {
 }
 
 /**
- * Checks whether the current has access to at least one system setting.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SETTINGS_CACHE_CLEAR} or {@link PermissionEnum.SETTINGS_CONTAINERS_CLEAR}.
  */
 const hasSettingsSystemAccess = computed((): boolean =>
   userStore.hasAnyPermission([
@@ -446,26 +419,18 @@ const hasSettingsSystemAccess = computed((): boolean =>
 )
 
 /**
- * Checks whether the current user has access to clear cache.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SETTINGS_CACHE_CLEAR}.
  */
 const hasSettingsCacheClearAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SETTINGS_CACHE_CLEAR)
 )
 
 /**
- * Checks whether the current user has access to clear containers.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SETTINGS_CONTAINERS_CLEAR}.
  */
 const hasSettingsContainersClearAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SETTINGS_CONTAINERS_CLEAR)

@@ -11,6 +11,9 @@ from domain.enums import SortDirectionEnum, AttributeSortFieldEnum
 
 
 class AttributeDto(BaseDto):
+    """
+    Attribute of a server.
+    """
     id: int
     server_id: int
     key: str
@@ -19,12 +22,18 @@ class AttributeDto(BaseDto):
     updated_at: datetime
 
 class AttributesPageDto(BaseDto):
+    """
+    One page of attributes with the total count.
+    """
     attributes: List[AttributeDto]
     total: int
     page: int
     pages: int
 
 class AttributesGetPageDto(BaseDto):
+    """
+    Page, search and sorting of a page of attributes.
+    """
     page: int
     search: Optional[str] = None
     sort_field: AttributeSortFieldEnum = AttributeSortFieldEnum.ID
@@ -32,10 +41,16 @@ class AttributesGetPageDto(BaseDto):
     limit: int = 10
 
 class AttributeCreateDto(BaseDto):
+    """
+    Values of a new attribute of a server.
+    """
     key: str
     value: str
 
 class AttributeUpdateDto(BaseDto):
+    """
+    Changed values of an attribute of a server. A value that is None does not change.
+    """
     id: int
     key: Optional[str] = None
     value: Optional[str] = None

@@ -11,7 +11,7 @@ from application.contracts.interceptors import AbstractInterceptor
 
 class AbstractEventsManager(ABC):
     """
-    Abstract events manager.
+    Handlers of the WebSocket events. Implemented by :class:`EventsManager`.
     """
     _interceptors: List[AbstractInterceptor]
     _event_handlers: Dict[str, Dict[str, Any]]
@@ -28,7 +28,7 @@ class AbstractEventsManager(ABC):
         Adds the interceptor to the events manager.
 
         Parameters:
-        - interceptor: AbstractInterceptor object.
+        - interceptor: :class:`AbstractInterceptor`.
 
         Returns:
         - None.
@@ -38,7 +38,7 @@ class AbstractEventsManager(ABC):
     @abstractmethod
     async def handler(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Handles events.
+        Reads the messages of a connection until it is closed.
 
         Parameters:
         - *args: Positional arguments.
@@ -52,7 +52,7 @@ class AbstractEventsManager(ABC):
     @abstractmethod
     def on_event(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Registers event handler.
+        Decorator that registers a function as the handler of an event.
 
         Parameters:
         - *args: Positional arguments.

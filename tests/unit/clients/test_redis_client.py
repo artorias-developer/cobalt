@@ -8,7 +8,7 @@ Resource caching of the Redis client: items, pages, versions and tags.
 
 The Lua scripts are the logic under test, so most tests need a real Redis: they run only when `TEST_REDIS_URL`
 points to a disposable Redis database (it is flushed before every test), for example
-`docker run --rm -p 127.0.0.1:16399:6379 redis:8.10.3-alpine` and `TEST_REDIS_URL=redis://127.0.0.1:16399/0`.
+`docker run --rm -p 127.0.0.1:16399:6379 redis:8.12.2-alpine` and `TEST_REDIS_URL=redis://127.0.0.1:16399/0`.
 """
 
 from os import getenv
@@ -190,6 +190,29 @@ class TestPlainValues:
         await client.delete(keys="session:abc")
 
         assert await client.get(key="session:abc") is None
+
+
+@requires_redis
+class TestClear:
+    async def test_deletes_everything_except_kept_prefixes(self, client):
+        load = Loader()
+        await _get_item(client, load, tags=[TAG_KEY])
+        await client._redis_client.mset({f"items:item:id:{index}": "x" for index in range(2, 5000)})
+        await client.set(key="session:abc", value="8", expire=60)
+        await client.set(key="other:session:abc", value="8", expire=60)
+
+        await client.clear(kept_prefixes=["session:"], raise_on_error=True)
+
+        assert await client._redis_client.keys() == [b"session:abc"]
+        assert 0 < await client._redis_client.ttl("session:abc") <= 60
+        assert (await _get_item(client, load)).name == "load-2"
+
+    async def test_deletes_everything_by_default(self, client):
+        await client.set(key="session:abc", value="8", expire=60)
+
+        await client.clear(raise_on_error=True)
+
+        assert await client._redis_client.dbsize() == 0
 
 
 class TestWithoutRedis:

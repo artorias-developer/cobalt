@@ -11,89 +11,118 @@ from presentation.contracts.http.routers import AbstractHttpRouter
 
 class AbstractHttpRolesRouter(AbstractHttpRouter, ABC):
     """
-    Abstract HTTP router for roles-related operations.
+    HTTP endpoints of the roles. Implemented by :class:`HttpRolesRouter`.
     """
 
     @abstractmethod
     async def get_page(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets a paginated list of roles.
+        Gets one page of roles.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         ...
 
     @abstractmethod
     async def get_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Gets an existing role.
+        Gets a role by the ID.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - NotFoundError: If the role does not exist.
         """
         ...
 
     @abstractmethod
     async def create_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Creates a new role.
+        Creates a role.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
     @abstractmethod
     async def update_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Updates an existing role.
+        Changes a role.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the role does not exist.
         """
         ...
 
     @abstractmethod
     async def delete_one(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Deletes an existing role.
+        Deletes a role.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the role does not exist.
         """
         ...
 
     @abstractmethod
     async def delete_many(self, *args: Any, **kwargs: Any) -> Any:
         """
-        Deletes multiple existing roles.
+        Deletes several roles with one statement. IDs that do not exist are skipped.
 
         Parameters:
         - *args: Positional arguments.
         - **kwargs: Keyword arguments.
 
         Returns:
-        - Any: Response object.
+        - Any: Response of the endpoint.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If none of the roles exists.
         """
         ...

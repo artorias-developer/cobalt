@@ -11,13 +11,13 @@ from presentation.contracts.ws.routers import AbstractWsRouter
 
 class AbstractWsServersEvents(AbstractWsRouter, ABC):
     """
-    Abstract WebSockets events for status-related operations.
+    WebSocket events of the servers. Implemented by :class:`WsServersEvents`.
     """
 
     @abstractmethod
     async def subscribe_states(self, *args: Any, **kwargs: Any) -> None:
         """
-        Subscribes to servers states.
+        Starts sending the state changes of all servers to a connection.
 
         Parameters:
         - *args: Positional arguments.
@@ -31,7 +31,7 @@ class AbstractWsServersEvents(AbstractWsRouter, ABC):
     @abstractmethod
     async def unsubscribe_states(self, *args: Any, **kwargs: Any) -> None:
         """
-        Unsubscribes from servers states.
+        Stops sending the state changes of the servers to a connection.
 
         Parameters:
         - *args: Positional arguments.

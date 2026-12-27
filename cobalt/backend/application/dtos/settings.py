@@ -11,6 +11,9 @@ from application.dtos.base import BaseDto
 
 
 class SettingsDto(BaseDto):
+    """
+    Language, theme and timezone of a user.
+    """
     id: int
     user_id: int
     language: LanguageEnum
@@ -20,6 +23,9 @@ class SettingsDto(BaseDto):
     updated_at: datetime
 
 class SettingsUpdateDto(BaseDto):
+    """
+    Changed settings of a user. A value that is None does not change.
+    """
     language: Optional[LanguageEnum] = None
     theme: Optional[ThemeEnum] = None
     timezone: Optional[TimezoneEnum] = None

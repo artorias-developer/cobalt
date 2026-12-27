@@ -22,13 +22,15 @@ def create_fastapi_managers_container(
     logger: AbstractLogger
 ) -> ManagersContainer:
     """
-    Creates the application managers container.
+    Creates the application managers container. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - logger: AbstractLogger object.
+    - config: :class:`ApplicationConfig` of the application.
+    - logger: Logger of the application.
 
     Returns:
-    - ManagersDependencies: ManagersContainer object.
+    - ManagersDependencies: :class:`ManagersContainer` that is ready to use.
     """
     i18n_manager = create_i18n_manager(
         config=config

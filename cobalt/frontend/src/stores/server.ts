@@ -1,7 +1,7 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
@@ -11,6 +11,9 @@ import { ref } from "vue"
 import { ServerStateEnum } from "@/types"
 import type { ServerEntity, ServerStatusEntity } from "@/types"
 
+/**
+ * Data of an opened server that several blocks of its page share.
+ */
 interface ServerState {
   server: ServerEntity | null
   status: ServerStatusEntity | null
@@ -18,17 +21,18 @@ interface ServerState {
   loaderVersions: string[]
 }
 
+/**
+ * Opened servers. The page loads the data once and the blocks read it from here; live events
+ * ({@link IWsServersApiService}) change it in place.
+ */
 export const useServerStore = defineStore("server", () => {
   const servers = ref<Map<number, ServerState>>(new Map())
 
   /**
-   * Returns existing server state or initializes a new one with defaults.
+   * Gets the state of a server, an empty one on the first call.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - ServerState.
+   * @param serverId - Server ID.
+   * @returns State that can be changed.
    */
   function ensure(serverId: number): ServerState {
     if (!servers.value.has(serverId)) {
@@ -43,81 +47,61 @@ export const useServerStore = defineStore("server", () => {
   }
 
   /**
-   * Returns the server entity for a given server ID.
+   * Gets a server.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - ServerEntity | null.
+   * @param serverId - Server ID.
+   * @returns The server, or `null` until it is loaded.
    */
   function getServer(serverId: number): ServerEntity | null {
     return ensure(serverId).server
   }
 
   /**
-   * Sets the full server entity for a given server ID.
+   * Stores a loaded server.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   * - server: ServerEntity | null - server entity to set.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param server - The server, or `null` to forget it.
    */
   function setServer(serverId: number, server: ServerEntity | null): void {
     ensure(serverId).server = server
   }
 
   /**
-   * Returns the status entity for a given server ID.
+   * Gets the container status of a server.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - ServerStatusEntity | null.
+   * @param serverId - Server ID.
+   * @returns The status, or `null` until it is loaded.
    */
   function getStatus(serverId: number): ServerStatusEntity | null {
     return ensure(serverId).status
   }
 
   /**
-   * Sets the full status entity for a given server ID.
+   * Stores the container status of a server.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   * - status: ServerStatusEntity | null - status entity to set.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param status - The status, or `null` to forget it.
    */
   function setStatus(serverId: number, status: ServerStatusEntity | null): void {
     ensure(serverId).status = status
   }
 
   /**
-   * Returns the state of the server entity for a given server ID.
+   * Gets the lifecycle state of a server (installation, ready, deletion and so on).
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - ServerStateEnum | undefined.
+   * @param serverId - Server ID.
+   * @returns The state, or `undefined` until the server is loaded.
    */
   function getState(serverId: number): ServerStateEnum | undefined {
     return ensure(serverId).server?.state
   }
 
   /**
-   * Updates the state field of the server entity for a given server ID.
+   * Changes the lifecycle state, for example after a live event. Does nothing until the server is loaded:
+   * the request in progress will bring the new state itself.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   * - state: ServerStateEnum - state value to set.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param state - New state.
    */
   function setState(serverId: number, state: ServerStateEnum): void {
     const s = ensure(serverId)
@@ -126,27 +110,20 @@ export const useServerStore = defineStore("server", () => {
   }
 
   /**
-   * Returns the version of the server entity for a given server ID.
+   * Gets the installed game version.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - string | undefined.
+   * @param serverId - Server ID.
+   * @returns The version, or `undefined` until the server is loaded.
    */
   function getVersion(serverId: number): string | undefined {
     return ensure(serverId).server?.version
   }
 
   /**
-   * Updates the version field of the server entity for a given server ID.
+   * Changes the version after an upgrade. Does nothing until the server is loaded.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   * - version: string - version value to set.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param version - New version.
    */
   function setVersion(serverId: number, version: string): void {
     const state = ensure(serverId)
@@ -155,14 +132,10 @@ export const useServerStore = defineStore("server", () => {
   }
 
   /**
-   * Updates the running field of the status entity for a given server ID.
+   * Changes whether the server is running. Does nothing until the status is loaded.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   * - running: boolean - running state to set.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param running - `true` if the container is running.
    */
   function setRunning(serverId: number, running: boolean): void {
     const state = ensure(serverId)
@@ -171,14 +144,10 @@ export const useServerStore = defineStore("server", () => {
   }
 
   /**
-   * Updates the port field of the status entity for a given server ID.
+   * Changes the port players connect to. Does nothing until the status is loaded.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   * - port: number | null - port value to set.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param port - The port, or `null` if the server is not running.
    */
   function setPort(serverId: number, port: number | null): void {
     const state = ensure(serverId)
@@ -187,67 +156,49 @@ export const useServerStore = defineStore("server", () => {
   }
 
   /**
-   * Returns the hostname for a given server ID.
+   * Gets the address players connect to.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - string | null.
+   * @param serverId - Server ID.
+   * @returns Host name, or `null` until it is set.
    */
   function getHostname(serverId: number): string | null {
     return ensure(serverId).hostname
   }
 
   /**
-   * Sets the hostname for a given server ID.
+   * Stores the address players connect to.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   * - hostname: string - hostname value to set.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param hostname - Host name without a port.
    */
   function setHostname(serverId: number, hostname: string): void {
     ensure(serverId).hostname = hostname
   }
 
   /**
-   * Returns the loader versions list for a given server ID.
+   * Gets the versions the server can be upgraded to.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - string[].
+   * @param serverId - Server ID.
+   * @returns Versions of the loader, the newest first; empty until they are loaded.
    */
   function getLoaderVersions(serverId: number): string[] {
     return ensure(serverId).loaderVersions
   }
 
   /**
-   * Sets the loader versions list for a given server ID.
+   * Stores the versions the server can be upgraded to.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   * - versions: string[] - loader versions to set.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param versions - Versions of the loader, the newest first.
    */
   function setLoaderVersions(serverId: number, versions: string[]): void {
     ensure(serverId).loaderVersions = versions
   }
 
   /**
-   * Removes all state for a given server ID.
+   * Forgets everything about a server.
    *
-   * Parameters:
-   * - serverId: number - unique identifier of the server.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
    */
   function clear(serverId: number): void {
     servers.value.delete(serverId)

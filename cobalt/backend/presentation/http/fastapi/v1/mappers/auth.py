@@ -16,7 +16,7 @@ from presentation.http.fastapi.v1.schemas import (
 
 class AuthRouterMapper(AbstractAuthRouterMapper):
     """
-    Mapper for authentication router.
+    Converts the authentication between DTOs and schemas of the API.
     """
 
     def login_schema_to_dto(
@@ -24,13 +24,13 @@ class AuthRouterMapper(AbstractAuthRouterMapper):
         schema: AuthLoginSchema
     ) -> AuthLoginDto:
         """
-        Converts AuthLoginSchema object to AuthLoginDto object.
+        Converts :class:`AuthLoginSchema` to :class:`AuthLoginDto`.
 
         Parameters:
-        - schema: AuthLoginSchema object.
+        - schema: :class:`AuthLoginSchema`.
 
         Returns:
-        - AuthLoginDto: AuthLoginDto object.
+        - AuthLoginDto: :class:`AuthLoginDto` with the same data.
         """
         return AuthLoginDto(
             login=schema.login,
@@ -42,13 +42,13 @@ class AuthRouterMapper(AbstractAuthRouterMapper):
         schema: AuthChangeCredentialsSchema
     ) -> AuthUpdateCredentialsDto:
         """
-        Converts AuthChangeCredentialsSchema to AuthUpdateCredentialsDto.
+        Converts :class:`AuthChangeCredentialsSchema` to :class:`AuthUpdateCredentialsDto`.
 
         Parameters:
-        - schema: AuthChangeCredentialsSchema object.
+        - schema: :class:`AuthChangeCredentialsSchema`.
 
         Returns:
-        - AuthUpdateCredentialsDto: AuthUpdateCredentialsDto object.
+        - AuthUpdateCredentialsDto: :class:`AuthUpdateCredentialsDto` with the same data.
         """
         return AuthUpdateCredentialsDto(
             login=schema.login,

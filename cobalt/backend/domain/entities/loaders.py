@@ -15,6 +15,9 @@ from domain.value_objects import (
 
 @dataclass(slots=True)
 class LoaderEntity:
+    """
+    Loader of a game.
+    """
     id: int
     game_id: int
     name: LoaderName
@@ -24,11 +27,17 @@ class LoaderEntity:
 
 @dataclass(slots=True)
 class LoaderCreateEntity:
+    """
+    Values of a new loader of a game.
+    """
     name: LoaderName
     versions: List[LoaderVersion]
 
 @dataclass(slots=True)
 class LoaderUpdateEntity:
+    """
+    Changed values of a loader of a game. A value that is None does not change.
+    """
     id: int
     name: Optional[LoaderName] = None
     versions: Optional[List[LoaderVersion]] = None

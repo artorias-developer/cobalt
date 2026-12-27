@@ -25,7 +25,7 @@ from presentation.http.fastapi.v1.schemas import (
 
 class AttributesRouterMapper(AbstractAttributesRouterMapper):
     """
-    Mapper for attributes router.
+    Converts the attributes between DTOs and schemas of the API.
     """
 
     def dto_to_schema(
@@ -33,13 +33,13 @@ class AttributesRouterMapper(AbstractAttributesRouterMapper):
         dto: AttributeDto
     ) -> AttributeSchema:
         """
-        Converts AttributeDto object to AttributeSchema object.
+        Converts :class:`AttributeDto` to :class:`AttributeSchema`.
 
         Parameters:
-        - dto: AttributeDto object.
+        - dto: :class:`AttributeDto`.
 
         Returns:
-        - AttributeSchema: AttributeSchema object.
+        - AttributeSchema: :class:`AttributeSchema` with the same data.
         """
         return AttributeSchema(
             id=dto.id,
@@ -55,13 +55,13 @@ class AttributesRouterMapper(AbstractAttributesRouterMapper):
         dtos: List[AttributeDto]
     ) -> List[AttributeSchema]:
         """
-        Converts AttributeDto objects to AttributeSchema objects.
+        Converts every :class:`AttributeDto` to :class:`AttributeSchema`.
 
         Parameters:
-        - dtos: List of AttributeDto objects.
+        - dtos: :class:`AttributeDto` objects.
 
         Returns:
-        - List: List of AttributeSchema objects.
+        - List: :class:`AttributeSchema` objects.
         """
         return [
             self.dto_to_schema(dto)
@@ -73,13 +73,13 @@ class AttributesRouterMapper(AbstractAttributesRouterMapper):
         dto: AttributesPageDto
     ) -> AttributesPageSchema:
         """
-        Converts AttributesPageDto object to AttributesPageSchema object.
+        Converts :class:`AttributesPageDto` to :class:`AttributesPageSchema`.
 
         Parameters:
-        - dto: AttributesPageDto object.
+        - dto: :class:`AttributesPageDto`.
 
         Returns:
-        - AttributesPageSchema: AttributesPageSchema object.
+        - AttributesPageSchema: :class:`AttributesPageSchema` with the same data.
         """
         return AttributesPageSchema(
             attributes=self.dtos_to_schemas(
@@ -95,13 +95,13 @@ class AttributesRouterMapper(AbstractAttributesRouterMapper):
         schema: AttributesGetPageSchema
     ) -> AttributesGetPageDto:
         """
-        Converts AttributesGetPageSchema object to AttributesGetPageDto object.
+        Converts :class:`AttributesGetPageSchema` to :class:`AttributesGetPageDto`.
 
         Parameters:
-        - schema: AttributesGetPageSchema object.
+        - schema: :class:`AttributesGetPageSchema` with the page, search and sorting.
 
         Returns:
-        - AttributesGetPageDto: AttributesGetPageDto object.
+        - AttributesGetPageDto: :class:`AttributesGetPageDto` with the same data.
         """
         return AttributesGetPageDto(
             page=schema.page,
@@ -116,13 +116,13 @@ class AttributesRouterMapper(AbstractAttributesRouterMapper):
         schema: AttributeCreateSchema
     ) -> AttributeCreateDto:
         """
-        Converts AttributeCreateSchema object to AttributeCreateDto object.
+        Converts :class:`AttributeCreateSchema` to :class:`AttributeCreateDto`.
 
         Parameters:
-        - schema: AttributeCreateSchema object.
+        - schema: :class:`AttributeCreateSchema` with the values of the new attribute.
 
         Returns:
-        - AttributeCreateDto: AttributeCreateDto object.
+        - AttributeCreateDto: :class:`AttributeCreateDto` with the same data.
         """
         return AttributeCreateDto(
             key=schema.key,
@@ -134,13 +134,13 @@ class AttributesRouterMapper(AbstractAttributesRouterMapper):
         schemas: List[AttributeCreateSchema]
     ) -> List[AttributeCreateDto]:
         """
-        Converts AttributeCreateSchema objects to AttributeCreateDto objects.
+        Converts every :class:`AttributeCreateSchema` to :class:`AttributeCreateDto`.
 
         Parameters:
-        - schemas: List of AttributeCreateSchema objects.
+        - schemas: :class:`AttributeCreateSchema` objects.
 
         Returns:
-        - List: List of AttributeCreateDto objects.
+        - List: :class:`AttributeCreateDto` objects.
         """
         return [
             self.create_schema_to_dto(schema)
@@ -153,14 +153,14 @@ class AttributesRouterMapper(AbstractAttributesRouterMapper):
         schema: AttributeUpdateSchema
     ) -> AttributeUpdateDto:
         """
-        Converts AttributeUpdateSchema object to AttributeUpdateDto object.
+        Converts :class:`AttributeUpdateSchema` to :class:`AttributeUpdateDto`.
 
         Parameters:
-        - attribute_id: Attribute ID.
-        - schema: AttributeUpdateSchema object.
+        - attribute_id: ID of the attribute.
+        - schema: :class:`AttributeUpdateSchema` with the changed values.
 
         Returns:
-        - AttributeUpdateDto: AttributeUpdateDto object.
+        - AttributeUpdateDto: :class:`AttributeUpdateDto` with the same data.
         """
         return AttributeUpdateDto(
             id=attribute_id,
@@ -173,13 +173,13 @@ class AttributesRouterMapper(AbstractAttributesRouterMapper):
         schemas: List[AttributesUpdateSchema]
     ) -> List[AttributeUpdateDto]:
         """
-        Converts AttributesUpdateSchema objects to AttributeUpdateDto objects.
+        Converts every :class:`AttributesUpdateSchema` to :class:`AttributeUpdateDto`.
 
         Parameters:
-        - schemas: List of AttributesUpdateSchema objects.
+        - schemas: :class:`AttributesUpdateSchema` objects.
 
         Returns:
-        - List: List of AttributeUpdateDto objects.
+        - List: :class:`AttributeUpdateDto` objects.
         """
         return [
             AttributeUpdateDto(

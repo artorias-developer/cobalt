@@ -12,7 +12,7 @@ from application.dtos import LogDto
 
 class LogsServiceMapper(AbstractLogsServiceMapper):
     """
-    Mapper for logs service.
+    Converts the logs between entities and DTOs.
     """
 
     def dataclass_to_dto(
@@ -20,13 +20,13 @@ class LogsServiceMapper(AbstractLogsServiceMapper):
         dataclass: ContainerLog
     ) -> LogDto:
         """
-        Converts ContainerLog object to LogDto object.
+        Converts :class:`ContainerLog` to :class:`LogDto`.
 
         Parameters:
-        - dataclass: ContainerLog object.
+        - dataclass: :class:`ContainerLog`.
 
         Returns:
-        - LogDto: LogDto object.
+        - LogDto: :class:`LogDto` with the same data.
         """
         return LogDto(
             message=dataclass.message
@@ -37,13 +37,13 @@ class LogsServiceMapper(AbstractLogsServiceMapper):
         dataclasses: List[ContainerLog]
     ) -> List[LogDto]:
         """
-        Converts ContainerLog objects to LogDto objects.
+        Converts every :class:`ContainerLog` to :class:`LogDto`.
 
         Parameters:
-        - dataclasses: List of ContainerLog objects.
+        - dataclasses: :class:`ContainerLog` objects.
 
         Returns:
-        - List: List of LogDto objects.
+        - List: :class:`LogDto` objects.
         """
         return [
             self.dataclass_to_dto(dto)

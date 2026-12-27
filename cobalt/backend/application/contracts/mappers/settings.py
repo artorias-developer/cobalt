@@ -17,7 +17,7 @@ from application.dtos import (
 
 class AbstractSettingsServiceMapper(ABC):
     """
-    Abstract mapper for settings service.
+    Converts the settings between entities and DTOs. Implemented by :class:`SettingsServiceMapper`.
     """
 
     @abstractmethod
@@ -26,13 +26,13 @@ class AbstractSettingsServiceMapper(ABC):
         entity: SettingsEntity
     ) -> SettingsDto:
         """
-        Converts SettingsEntity object to SettingsDto object.
+        Converts :class:`SettingsEntity` to :class:`SettingsDto`.
 
         Parameters:
-        - entity: SettingsEntity object.
+        - entity: :class:`SettingsEntity`.
 
         Returns:
-        - SettingsDto: SettingsDto object.
+        - SettingsDto: :class:`SettingsDto` with the same data.
         """
         ...
 
@@ -42,12 +42,12 @@ class AbstractSettingsServiceMapper(ABC):
         dto: SettingsUpdateDto
     ) -> SettingsUpdateEntity:
         """
-        Converts SettingsUpdateDto object to SettingsUpdateEntity object.
+        Converts :class:`SettingsUpdateDto` to :class:`SettingsUpdateEntity`.
 
         Parameters:
-        - dto: SettingsUpdateDto object.
+        - dto: :class:`SettingsUpdateDto` with the changed values.
 
         Returns:
-        - SettingsUpdateEntity: SettingsUpdateEntity object.
+        - SettingsUpdateEntity: :class:`SettingsUpdateEntity` with the same data.
         """
         ...

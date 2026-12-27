@@ -60,13 +60,7 @@ const tableStore = useTableStore()
 const localValue = ref<string>(tableStore.getSearch(props.tableId))
 
 /**
- * Commits current local value to the store and emits search-change event.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Applies the typed text and tells the parent to load the page again.
  */
 function handleSubmit(): void {
   tableStore.setSearch(props.tableId, localValue.value)
@@ -74,13 +68,7 @@ function handleSubmit(): void {
 }
 
 /**
- * Clears search query in both local state and store, then emits search-change event.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Removes the search and tells the parent to load the page again.
  */
 function handleReset(): void {
   localValue.value = ""
@@ -89,13 +77,9 @@ function handleReset(): void {
 }
 
 /**
- * Returns true if the search query for the current table is not empty.
+ * Checks whether a search is applied, not just typed.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the search query is not empty, `false` otherwise.
+ * @returns `true` to show the reset button.
  */
 const isActive = computed((): boolean =>
   tableStore.getSearch(props.tableId) !== ""

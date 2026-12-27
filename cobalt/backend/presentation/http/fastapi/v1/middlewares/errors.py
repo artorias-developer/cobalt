@@ -33,7 +33,7 @@ EXCEPTION_TO_HTTP_STATUS: Dict[Type[BaseError], int] = {
 
 class HttpErrorsMiddleware:
     """
-    Handles errors when processing HTTP requests.
+    Turns the errors of the application into answers with a status and a translated message, see :class:`BaseError`.
     """
     app: ASGIApp
     i18n_manager: AbstractI18nManager
@@ -89,6 +89,9 @@ class HttpErrorsMiddleware:
         - scope: ASGI connection scope.
         - receive: Callable to receive ASGI events.
         - send: Callable to send ASGI events.
+
+        Returns:
+        - None.
         """
         if scope["type"] != "http":
             await self.app(scope, receive, send)
@@ -97,6 +100,15 @@ class HttpErrorsMiddleware:
         response_started = False
 
         async def send_wrapper(event) -> None:
+            """
+            Notes that the response has started: after that an error cannot be answered with another status.
+
+            Parameters:
+            - event: ASGI message.
+
+            Returns:
+            - None.
+            """
             nonlocal response_started
 
             if event["type"] == "http.response.start":
@@ -107,6 +119,7 @@ class HttpErrorsMiddleware:
         try:
             await self.app(scope, receive, send_wrapper)
         except Exception as e:
+            # The status is already sent, the only thing left is to break off the response.
             if response_started:
                 self.logger.exception("Error occurred mid-stream, response already started:")
                 raise

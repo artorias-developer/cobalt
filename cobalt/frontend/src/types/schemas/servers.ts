@@ -8,7 +8,7 @@
 import type { SortDirection } from "@/types"
 
 /**
- * Represents a paginated servers list request.
+ * Query of {@link IHttpServersApiService.getPage}. The backend fills in the values that are left out.
  */
 export interface ServersPageRequest {
   page?: number
@@ -19,7 +19,7 @@ export interface ServersPageRequest {
 }
 
 /**
- * Represents a server create request.
+ * Request body of {@link IHttpServersApiService.createOne}.
  */
 export interface ServerCreateRequest {
   name: string
@@ -29,21 +29,21 @@ export interface ServerCreateRequest {
 }
 
 /**
- * Represents a server update request.
+ * Request body of {@link IHttpServersApiService.updateOne}.
  */
 export interface ServerUpdateRequest {
   name?: string
 }
 
 /**
- * Represents a server upgrade request.
+ * Request body of {@link IHttpServersApiService.upgradeOne}.
  */
 export interface ServerUpgradeRequest {
   version: string
 }
 
 /**
- * Represents a server execute request.
+ * Request body of {@link IHttpServersApiService.execute}.
  */
 export interface ServerExecuteRequest {
   command: string

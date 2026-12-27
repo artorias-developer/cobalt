@@ -81,16 +81,16 @@ def create_roles_service(
     connections_manager: AbstractConnectionsManager
 ) -> AbstractRolesService:
     """
-    Creates the roles service.
+    Creates the roles service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - cache_client: AbstractCacheClient object.
-    - roles_repository: AbstractRolesRepository object.
-    - roles_mapper: AbstractRolesServiceMapper object.
-    - connections_manager: AbstractConnectionsManager object.
+    - cache_client: :class:`AbstractCacheClient`.
+    - roles_repository: :class:`AbstractRolesRepository`.
+    - roles_mapper: :class:`AbstractRolesServiceMapper` for the conversions.
+    - connections_manager: :class:`AbstractConnectionsManager`.
 
     Returns:
-    - AbstractRolesService: AbstractRolesService object.
+    - AbstractRolesService: :class:`RolesService` that is ready to use.
     """
     return RolesService(
         cache_client=cache_client,
@@ -112,22 +112,22 @@ def create_settings_service(
     logger: AbstractLogger
 ) -> AbstractSettingsService:
     """
-    Creates the settings service.
+    Creates the settings service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
-    - cache_client: AbstractCacheClient object.
-    - settings_repository: AbstractSettingsRepository object.
-    - settings_mapper: AbstractSettingsServiceMapper object.
-    - containers_client: AbstractContainersClient object.
-    - servers_service: AbstractServersService object.
-    - users_service: AbstractUsersService object.
-    - connections_manager: AbstractConnectionsManager object.
-    - queue: AbstractQueue object.
-    - logger: AbstractLogger object.
+    - config: :class:`ApplicationConfig` of the application.
+    - cache_client: :class:`AbstractCacheClient`.
+    - settings_repository: :class:`AbstractSettingsRepository`.
+    - settings_mapper: :class:`AbstractSettingsServiceMapper` for the conversions.
+    - containers_client: :class:`AbstractContainersClient`.
+    - connections_manager: :class:`AbstractConnectionsManager`.
+    - servers_service: :class:`AbstractServersService`.
+    - users_service: :class:`AbstractUsersService`.
+    - queue: :class:`AbstractQueue` for the long tasks.
+    - logger: Logger of the application.
 
     Returns:
-    - AbstractSettingsService: AbstractSettingsService object.
+    - AbstractSettingsService: :class:`SettingsService` that is ready to use.
     """
     return SettingsService(
         cache_client=cache_client,
@@ -151,18 +151,18 @@ def create_users_service(
     connections_manager: AbstractConnectionsManager
 ) -> AbstractUsersService:
     """
-    Creates the users service.
+    Creates the users service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - cache_client: AbstractCacheClient.
-    - users_repository: AbstractUsersRepository object.
-    - users_mapper: AbstractUsersServiceMapper object.
-    - hasher: AbstractHasher object.
-    - roles_service: AbstractRolesService object.
-    - connections_manager: AbstractConnectionsManager object.
+    - cache_client: :class:`AbstractCacheClient`.
+    - users_repository: :class:`AbstractUsersRepository`.
+    - users_mapper: :class:`AbstractUsersServiceMapper` for the conversions.
+    - hasher: :class:`AbstractHasher`.
+    - roles_service: :class:`AbstractRolesService`.
+    - connections_manager: :class:`AbstractConnectionsManager`.
 
     Returns:
-    - AbstractUsersService: AbstractUsersService object.
+    - AbstractUsersService: :class:`UsersService` that is ready to use.
     """
     return UsersService(
         cache_client=cache_client,
@@ -176,23 +176,26 @@ def create_users_service(
 def create_auth_service(
     cache_client: AbstractCacheClient,
     users_service: AbstractUsersService,
-    hasher: AbstractHasher
+    hasher: AbstractHasher,
+    connections_manager: AbstractConnectionsManager
 ) -> AbstractAuthService:
     """
-    Creates the auth service.
+    Creates the auth service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - cache_client: AbstractCacheClient object.
-    - users_service: AbstractUsersService object.
-    - hasher: AbstractHasher object.
+    - cache_client: :class:`AbstractCacheClient`.
+    - users_service: :class:`AbstractUsersService`.
+    - hasher: :class:`AbstractHasher`.
+    - connections_manager: :class:`AbstractConnectionsManager`.
 
     Returns:
-    - AbstractAuthService: AbstractAuthService object.
+    - AbstractAuthService: :class:`AuthService` that is ready to use.
     """
     return AuthService(
         cache_client=cache_client,
         users_service=users_service,
-        hasher=hasher
+        hasher=hasher,
+        connections_manager=connections_manager
     )
 
 def create_games_service(
@@ -201,15 +204,15 @@ def create_games_service(
     games_mapper: AbstractGamesServiceMapper
 ) -> AbstractGamesService:
     """
-    Creates the games service.
+    Creates the games service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - cache_client: AbstractCacheClient object.
-    - games_repository: AbstractGamesRepository object.
-    - games_mapper: AbstractGamesServiceMapper object.
+    - cache_client: :class:`AbstractCacheClient`.
+    - games_repository: :class:`AbstractGamesRepository`.
+    - games_mapper: :class:`AbstractGamesServiceMapper` for the conversions.
 
     Returns:
-    - AbstractGamesService: AbstractGamesService object.
+    - AbstractGamesService: :class:`GamesService` that is ready to use.
     """
     return GamesService(
         cache_client=cache_client,
@@ -223,15 +226,15 @@ def create_loaders_service(
     loaders_mapper: AbstractLoadersServiceMapper
 ) -> AbstractLoadersService:
     """
-    Creates the loaders service.
+    Creates the loaders service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - cache_client: AbstractCacheClient object.
-    - loaders_repository: AbstractLoadersRepository object.
-    - loaders_mapper: AbstractLoadersServiceMapper object.
+    - cache_client: :class:`AbstractCacheClient`.
+    - loaders_repository: :class:`AbstractLoadersRepository`.
+    - loaders_mapper: :class:`AbstractLoadersServiceMapper` for the conversions.
 
     Returns:
-    - AbstractLoadersService: AbstractLoadersService object.
+    - AbstractLoadersService: :class:`LoadersService` that is ready to use.
     """
     return LoadersService(
         cache_client=cache_client,
@@ -248,18 +251,18 @@ def create_logs_service(
     environment: EnvironmentEnum
 ) -> AbstractLogsService:
     """
-    Creates the logs service.
+    Creates the logs service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - logs_mapper: AbstractLogsServiceMapper object.
-    - containers_client: AbstractContainersClient object.
-    - connections_manager: AbstractConnectionsManager object.
-    - servers_service: AbstractServersService object.
-    - game_modules: Game modules dictionary.
-    - environment: EnvironmentEnum value.
+    - logs_mapper: :class:`AbstractLogsServiceMapper` for the conversions.
+    - containers_client: :class:`AbstractContainersClient`.
+    - connections_manager: :class:`AbstractConnectionsManager`.
+    - servers_service: :class:`AbstractServersService`.
+    - game_modules: Enabled game modules by their names.
+    - environment: :class:`EnvironmentEnum` value.
 
     Returns:
-    - AbstractLogsService: AbstractLogsService object.
+    - AbstractLogsService: :class:`LogsService` that is ready to use.
     """
     return LogsService(
         logs_mapper=logs_mapper,
@@ -277,16 +280,16 @@ def create_metrics_service(
     connections_manager: AbstractConnectionsManager
 ) -> AbstractMetricsService:
     """
-    Creates the metrics service.
+    Creates the metrics service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - cache_client: AbstractCacheClient object.
-    - metrics_client: AbstractMetricsClient object.
-    - metrics_mapper: AbstractMetricsServiceMapper object.
-    - connections_manager: AbstractConnectionsManager object.
+    - cache_client: :class:`AbstractCacheClient`.
+    - metrics_client: :class:`AbstractMetricsClient`.
+    - metrics_mapper: :class:`AbstractMetricsServiceMapper` for the conversions.
+    - connections_manager: :class:`AbstractConnectionsManager`.
 
     Returns:
-    - AbstractMetricsService: AbstractMetricsService object.
+    - AbstractMetricsService: :class:`MetricsService` that is ready to use.
     """
     return MetricsService(
         cache_client=cache_client,
@@ -304,26 +307,26 @@ def create_servers_service(
     loaders_service: AbstractLoadersService,
     transactions_manager: AbstractTransactionsManager,
     queue: AbstractQueue,
-    logger: AbstractLogger,
+    deletion_queue: AbstractQueue,
     game_modules: Dict[str, AbstractGameModule]
 ) -> AbstractServersService:
     """
-    Creates the servers service.
+    Creates the servers service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - cache_client: AbstractCacheClient object.
-    - connections_manager: AbstractConnectionsManager object.
-    - servers_repository: AbstractServersRepository object.
-    - servers_mapper: AbstractServersServiceMapper object.
-    - games_service: AbstractGamesService object.
-    - loaders_service: AbstractLoadersService object.
-    - transactions_manager: AbstractTransaction object.
-    - queue: AbstractQueue object.
-    - logger: AbstractLogger object.
-    - game_modules: Game modules dictionary.
+    - cache_client: :class:`AbstractCacheClient`.
+    - connections_manager: :class:`AbstractConnectionsManager`.
+    - servers_repository: :class:`AbstractServersRepository`.
+    - servers_mapper: :class:`AbstractServersServiceMapper` for the conversions.
+    - games_service: :class:`AbstractGamesService`.
+    - loaders_service: :class:`AbstractLoadersService`.
+    - transactions_manager: :class:`AbstractTransactionsManager` that ties the changes of several repositories together.
+    - queue: :class:`AbstractQueue` for the long tasks.
+    - deletion_queue: :class:`AbstractQueue` only for the deletions, so they never wait behind long installations.
+    - game_modules: Enabled game modules by their names.
 
     Returns:
-    - AbstractServersService: AbstractServersService object.
+    - AbstractServersService: :class:`ServersService` that is ready to use.
     """
     return ServersService(
         cache_client=cache_client,
@@ -334,7 +337,7 @@ def create_servers_service(
         loaders_service=loaders_service,
         transactions_manager=transactions_manager,
         queue=queue,
-        logger=logger,
+        deletion_queue=deletion_queue,
         game_modules=game_modules
     )
 
@@ -344,15 +347,15 @@ def create_attributes_service(
     attributes_mapper: AbstractAttributesServiceMapper
 ) -> AbstractAttributesService:
     """
-    Creates the attributes service.
+    Creates the attributes service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - cache_client: AbstractCacheClient object.
-    - attributes_repository: AbstractAttributesRepository object.
-    - attributes_mapper: AbstractAttributesServiceMapper object.
+    - cache_client: :class:`AbstractCacheClient`.
+    - attributes_repository: :class:`AbstractAttributesRepository`.
+    - attributes_mapper: :class:`AbstractAttributesServiceMapper` for the conversions.
 
     Returns:
-    - AbstractAttributesService: AbstractAttributesService object.
+    - AbstractAttributesService: :class:`AttributesService` that is ready to use.
     """
     return AttributesService(
         cache_client=cache_client,
@@ -365,14 +368,14 @@ def create_files_service(
     archives_manager: AbstractArchivesManager
 ) -> AbstractFilesService:
     """
-    Creates the files service.
+    Creates the files service. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
-    - archives_manager: AbstractArchivesManager object.
+    - config: :class:`ApplicationConfig` of the application.
+    - archives_manager: :class:`AbstractArchivesManager`.
 
     Returns:
-    - AbstractFilesService: AbstractFilesService object.
+    - AbstractFilesService: :class:`FilesService` that is ready to use.
     """
     return FilesService(
         app_containers_dir=config.server.app_containers_dir,
@@ -388,23 +391,27 @@ def create_services_container(
     logger: AbstractLogger,
     hasher: AbstractHasher,
     queue: AbstractQueue,
+    deletion_queue: AbstractQueue,
     game_modules: Dict[str, AbstractGameModule]
 ) -> ServicesContainer:
     """
-    Creates the application services container.
+    Creates the application services container. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - config: ApplicationConfig object.
-    - managers: ManagersContainer object.
-    - mappers: MappersContainer object.
-    - database: DatabaseContainer object.
-    - logger: AbstractLogger object.
-    - hasher: AbstractHasher object.
-    - queue: AbstractQueue object.
-    - game_modules: Game modules dictionary.
+    - config: :class:`ApplicationConfig` of the application.
+    - managers: Managers of the application.
+    - clients: :class:`ClientsContainer` with the clients.
+    - mappers: Mappers of the application.
+    - database: :class:`DatabaseContainer`.
+    - logger: Logger of the application.
+    - hasher: :class:`AbstractHasher`.
+    - queue: :class:`AbstractQueue` for the long tasks.
+    - deletion_queue: :class:`AbstractQueue` only for the deletions, so they never wait behind long installations.
+    - game_modules: Enabled game modules by their names.
 
     Returns:
-    - ServicesContainer: ServicesContainer object.
+    - ServicesContainer: :class:`ServicesContainer` that is ready to use.
     """
     roles_service = create_roles_service(
         cache_client=clients.caches,
@@ -434,7 +441,7 @@ def create_services_container(
         loaders_service=loaders_service,
         transactions_manager=database.transactions_manager,
         queue=queue,
-        logger=logger,
+        deletion_queue=deletion_queue,
         game_modules=game_modules
     )
 
@@ -463,7 +470,8 @@ def create_services_container(
     auth_service = create_auth_service(
         cache_client=clients.caches,
         users_service=users_service,
-        hasher=hasher
+        hasher=hasher,
+        connections_manager=managers.connections
     )
 
     logs_service = create_logs_service(

@@ -15,14 +15,15 @@ def create_postgres_transactions_manager(
     logger: AbstractLogger
 ) -> AbstractTransactionsManager:
     """
-    Creates a Postgres transactions manager.
+    Creates the Postgres transactions manager. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - session_factory: async_sessionmaker object.
-    - logger: AbstractLogger object.
+    - session_factory: Factory of the database sessions.
+    - logger: Logger of the application.
 
     Returns:
-    - Transaction: Transaction object.
+    - Transaction: :class:`TransactionsManager` that is ready to use.
     """
     return TransactionsManager(
         session_factory=session_factory,

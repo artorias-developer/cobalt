@@ -99,7 +99,7 @@ class TestHttpErrorsMiddlewareStreaming:
 
 class TestHttpAuthMiddleware:
     @pytest.fixture
-    def client(self, auth_service_mock):
+    def client(self, auth_service_mock, i18n_manager, logger):
         app = FastAPI()
 
         @app.get("/whoami")
@@ -107,7 +107,8 @@ class TestHttpAuthMiddleware:
             user = getattr(request.state, "user", None)
             return {"user_id": user.id if user else None}
 
-        app.add_middleware(HttpAuthMiddleware, auth_service=auth_service_mock)
+        app.add_middleware(HttpAuthMiddleware, auth_service=auth_service_mock, logger=logger)
+        app.add_middleware(HttpErrorsMiddleware, i18n_manager=i18n_manager, logger=logger)
 
         with TestClient(app) as test_client:
             yield test_client
@@ -125,11 +126,12 @@ class TestHttpAuthMiddleware:
 
         auth_service_mock.get_session_user.assert_awaited_once_with(session_id="abc")
 
-    def test_service_failure_is_treated_as_anonymous(self, client, auth_service_mock):
+    def test_service_failure_is_reported_and_not_treated_as_signed_out(self, client, auth_service_mock, logger):
         auth_service_mock.get_session_user.side_effect = ConnectionError("redis down")
         client.cookies.set(CookieConstants.SESSION_KEY, "abc")
 
         response = client.get("/whoami")
 
-        assert response.status_code == status.HTTP_200_OK
-        assert response.json() == {"user_id": None}
+        assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+        assert response.json() == {"message": "The session could not be checked, try again later"}
+        logger.exception.assert_called_once()

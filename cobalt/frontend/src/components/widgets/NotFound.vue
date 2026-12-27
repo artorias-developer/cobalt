@@ -37,10 +37,20 @@ const props = defineProps<{
 const { t } = useI18n()
 const router = useRouter()
 
+/**
+ * Title of the page, the common 404 text if the parent gives none.
+ *
+ * @returns Translated text.
+ */
 const displayTitle = computed(() =>
   props.title ?? t("common.404.title")
 )
 
+/**
+ * Text under the title, the common 404 text if the parent gives none.
+ *
+ * @returns Translated text.
+ */
 const displayMessage = computed(() =>
   props.message ?? t("common.404.message")
 )

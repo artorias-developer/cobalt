@@ -238,16 +238,12 @@ class TestUpdateOne:
         self, service, users_repository, connections_manager
     ):
         users_repository.update_one.return_value = make_user_entity(user_id=1)
-        connections_manager.get_connections.return_value = {
-            10: make_connection(make_user_dto(user_id=1)),
-            11: make_connection(make_user_dto(user_id=2))
-        }
 
         await service.update_one(1, UserUpdateDto(password="NewPass1"))
 
         entity = users_repository.update_one.await_args.kwargs["entity"]
         assert entity.sessions_version is not None
-        connections_manager.reconnect.assert_awaited_once_with(connection_id=10)
+        connections_manager.reconnect_user.assert_awaited_once_with(user_id=1)
 
     async def test_without_password_keeps_sessions(self, service, users_repository, connections_manager):
         users_repository.update_one.return_value = make_user_entity(user_id=1)
@@ -255,7 +251,7 @@ class TestUpdateOne:
         await service.update_one(1, UserUpdateDto(login="renamed"))
 
         assert users_repository.update_one.await_args.kwargs["entity"].sessions_version is None
-        connections_manager.reconnect.assert_not_awaited()
+        connections_manager.reconnect_user.assert_not_awaited()
 
     async def test_invalidates_caches(self, service, cache_client, users_repository):
         users_repository.update_one.return_value = make_user_entity(user_id=1)
@@ -327,6 +323,24 @@ class TestDelete:
             tags=["users:tag:user:4"],
             version_keys=["users:version"]
         )
+
+    async def test_deleted_users_are_reconnected(self, service, users_repository, connections_manager):
+        users_repository.delete_one.return_value = make_user_entity(user_id=4)
+        users_repository.delete_many.return_value = [make_user_entity(user_id=1), make_user_entity(user_id=2)]
+
+        await service.delete_one(4)
+        await service.delete_many([1, 2])
+
+        assert [call.kwargs for call in connections_manager.reconnect_user.await_args_list] == [
+            {"user_id": 4}, {"user_id": 1}, {"user_id": 2}
+        ]
+
+    async def test_new_password_without_reconnect(self, service, users_repository, connections_manager):
+        users_repository.update_one.return_value = make_user_entity(user_id=1)
+
+        await service.update_one(1, UserUpdateDto(password="NewPass1"), with_reconnect=False)
+
+        connections_manager.reconnect_user.assert_not_awaited()
 
     async def test_delete_one_raises_not_found(self, service, users_repository):
         users_repository.delete_one.return_value = None

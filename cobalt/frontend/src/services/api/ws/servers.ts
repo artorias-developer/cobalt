@@ -10,7 +10,7 @@ import { ServerEventEnum } from "@/types"
 import type { ServerStateEntity, WsMessageEntity } from "@/types"
 
 /**
- * WebSocket service for servers events.
+ * Server state events over the shared {@link IWsClient}, see {@link IWsServersApiService}.
  */
 export class WsServersApiService implements IWsServersApiService {
   private readonly client: IWsClient
@@ -19,29 +19,13 @@ export class WsServersApiService implements IWsServersApiService {
     this.client = client
   }
 
-  /**
-   * Subscribes to servers states and registers a handler.
-   *
-   * Parameters:
-   * - handler: Callback function for incoming server states.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsServersApiService.subscribeStates} */
   subscribeStates(handler: (states: WsMessageEntity<ServerStateEntity>) => void): void {
     this.client.listen(ServerEventEnum.SERVER_STATE, handler)
     this.client.subscribe(ServerEventEnum.SUBSCRIBE_STATES)
   }
 
-  /**
-   * Unsubscribes from servers states and removes the handler.
-   *
-   * Parameters:
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
-   */
+  /** {@inheritDoc IWsServersApiService.unsubscribeStates} */
   unsubscribeStates(handler: (states: WsMessageEntity<ServerStateEntity>) => void): void {
     this.client.unlisten(ServerEventEnum.SERVER_STATE, handler)
     this.client.unsubscribe(ServerEventEnum.SUBSCRIBE_STATES, ServerEventEnum.UNSUBSCRIBE_STATES)

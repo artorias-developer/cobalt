@@ -31,13 +31,9 @@ const props = defineProps<{
 const serverStore = useServerStore()
 
 /**
- * Returns the server entity from the store for the given server ID.
+ * Gets the opened server.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - ServerEntity | null.
+ * @returns The server, or `null` until it is loaded.
  */
 const server = computed(() =>
   serverStore.getServer(props.serverId)

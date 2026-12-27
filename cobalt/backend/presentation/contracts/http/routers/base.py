@@ -9,13 +9,13 @@ from typing import Any
 
 class AbstractHttpRouter(ABC):
     """
-    Abstract router.
+    Base contract of the HTTP routers.
     """
 
     @abstractmethod
     def register(self, *args: Any, **kwargs: Any) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - *args: Positional arguments.

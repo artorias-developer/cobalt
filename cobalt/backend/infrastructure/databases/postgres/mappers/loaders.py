@@ -20,7 +20,7 @@ from infrastructure.databases.postgres.models import LoaderModel
 
 class LoadersRepositoryMapper(AbstractLoadersRepositoryMapper):
     """
-    Loaders repository mapper.
+    Converts the loaders between database models and entities.
     """
 
     def model_to_entity(
@@ -28,13 +28,13 @@ class LoadersRepositoryMapper(AbstractLoadersRepositoryMapper):
         model: LoaderModel
     ) -> LoaderEntity:
         """
-        Converts LoaderModel object to LoaderEntity object.
+        Converts :class:`LoaderModel` to :class:`LoaderEntity`.
 
         Parameters:
-        - model: LoaderModel object.
+        - model: :class:`LoaderModel`.
 
         Returns:
-        - LoaderEntity: LoaderEntity object.
+        - LoaderEntity: :class:`LoaderEntity` with the same data.
         """
         return LoaderEntity(
             id=model.id,
@@ -50,13 +50,13 @@ class LoadersRepositoryMapper(AbstractLoadersRepositoryMapper):
         models: List[LoaderModel]
     ) -> List[LoaderEntity]:
         """
-        Converts LoaderModel objects to LoaderEntity objects.
+        Converts every :class:`LoaderModel` to :class:`LoaderEntity`.
 
         Parameters:
-        - models: List of LoaderModel objects.
+        - models: :class:`LoaderModel` objects.
 
         Returns:
-        - List: List of LoaderEntity objects.
+        - List: :class:`LoaderEntity` objects.
         """
         return [
             self.model_to_entity(model)
@@ -69,14 +69,14 @@ class LoadersRepositoryMapper(AbstractLoadersRepositoryMapper):
         entity: LoaderCreateEntity
     ) -> LoaderModel:
         """
-        Converts LoaderCreateEntity object to LoaderModel object.
+        Converts :class:`LoaderCreateEntity` to :class:`LoaderModel`.
 
         Parameters:
-        - game_id: Game ID.
-        - entity: LoaderCreateEntity object.
+        - game_id: ID of the game.
+        - entity: :class:`LoaderCreateEntity` with the values of the new loader.
 
         Returns:
-        - LoaderModel: LoaderModel object.
+        - LoaderModel: :class:`LoaderModel` with the same data.
         """
         return LoaderModel(
             game_id=game_id,
@@ -90,14 +90,14 @@ class LoadersRepositoryMapper(AbstractLoadersRepositoryMapper):
         entity: LoaderUpdateEntity
     ) -> LoaderModel:
         """
-        Updates LoaderModel object with data from LoaderUpdateEntity object.
+        Writes the changed values of :class:`LoaderUpdateEntity` into the row. A value that is None is skipped.
 
         Parameters:
-        - model: LoaderModel object.
-        - entity: LoaderUpdateEntity object.
+        - model: :class:`LoaderModel`.
+        - entity: :class:`LoaderUpdateEntity` with the changed values.
 
         Returns:
-        - LoaderModel: LoaderModel object.
+        - LoaderModel: The same row with the new values.
         """
         if entity.name is not None:
             model.name = entity.name.value

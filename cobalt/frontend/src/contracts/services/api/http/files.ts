@@ -22,141 +22,99 @@ import type {
 } from "@/types"
 
 /**
- * Interface for files API service operations.
- * Defines contract for managing server files.
- * Implementation-agnostic - not tied to any specific HTTP client.
+ * Files of one game server. All paths start at the server folder and cannot leave it.
+ * Implemented by {@link HttpFilesApiService}.
  */
 export interface IHttpFilesApiService {
   /**
-   * Gets a list of entries in the given directory.
+   * Gets the content of a folder, folders first.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - params: FilesListRequest object.
-   *
-   * Returns:
-   * - Promise<FilesListEntity>: List of files.
+   * @param serverId - Server ID.
+   * @param params - Folder path.
+   * @returns Files and folders with their totals.
    */
   getList(serverId: number, params: FilesListRequest): Promise<FilesListEntity>
 
   /**
-   * Gets the content of a specific file.
+   * Reads a text file for the editor. The backend refuses files that are too large or are not text.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - params: FileGetContentRequest object.
-   *
-   * Returns:
-   * - Promise<FileContentEntity>: File content entity.
+   * @param serverId - Server ID.
+   * @param params - File path.
+   * @returns Text of the file and its format, used to choose the highlighting.
    */
   getContent(serverId: number, params: FileGetContentRequest): Promise<FileContentEntity>
 
   /**
-   * Saves the content of a specific file.
+   * Replaces the text of an existing file.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: FileSaveContentRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
+   * @param data - File path and the new text.
    */
   saveContent(serverId: number, data: FileSaveContentRequest): Promise<void>
 
   /**
-   * Creates a new file.
+   * Creates a file or a folder.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: FileCreateRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
+   * @param data - Path, type and, for a file, optional text of the new entry.
    */
   create(serverId: number, data: FileCreateRequest): Promise<void>
 
   /**
-   * Uploads one or multiple files to the given directory.
+   * Uploads files to a folder.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: FilesUploadRequest object.
-   * - onProgress: Optional callback invoked with upload percent (0–100).
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
+   * @param data - Target folder and the files.
+   * @param onProgress - Called with the uploaded part in percent (0–100) while the files are being sent.
    */
   upload(serverId: number, data: FilesUploadRequest, onProgress?: (percent: number) => void): Promise<void>
 
   /**
-   * Downloads one or multiple files/directories as a zip archive.
+   * Downloads files and folders packed into one ZIP archive.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: FilesDownloadRequest object.
-   *
-   * Returns:
-   * - Promise<Blob>: Zip archive blob.
+   * @param serverId - Server ID.
+   * @param data - Paths to pack.
+   * @returns The archive.
    */
   download(serverId: number, data: FilesDownloadRequest): Promise<Blob>
 
   /**
-   * Moves one or multiple files/directories to the destination path.
+   * Moves files and folders to another folder.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: FilesMoveRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
+   * @param data - Paths to move and the target folder.
    */
   move(serverId: number, data: FilesMoveRequest): Promise<void>
 
   /**
-   * Renames a file or directory.
+   * Renames a file or a folder, it stays in the same place.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: FileRenameRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
+   * @param data - Path and the new name.
    */
   rename(serverId: number, data: FileRenameRequest): Promise<void>
 
   /**
-   * Duplicates one or multiple files/directories.
+   * Creates a copy of files and folders next to the originals.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: FilesDuplicateRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
+   * @param data - Paths to copy.
    */
   duplicate(serverId: number, data: FilesDuplicateRequest): Promise<void>
 
   /**
-   * Extracts a ZIP archive to the destination path.
+   * Extracts a ZIP archive that is already on the server.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: FilesExtractRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
+   * @param data - Archive path and the target folder.
    */
   extract(serverId: number, data: FilesExtractRequest): Promise<void>
 
   /**
-   * Deletes one or multiple files/directories.
+   * Deletes files and folders with everything inside.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - data: FilesDeleteRequest object.
-   *
-   * Returns:
-   * - Promise<void>.
+   * @param serverId - Server ID.
+   * @param data - Paths to delete.
    */
   delete(serverId: number, data: FilesDeleteRequest): Promise<void>
 }

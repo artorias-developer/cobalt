@@ -12,7 +12,7 @@ from application.contracts.loggers import AbstractLogger
 
 class StructlogLogger(AbstractLogger):
     """
-    Structlog logger.
+    Logger built on structlog.
     """
 
     def __init__(
@@ -27,7 +27,7 @@ class StructlogLogger(AbstractLogger):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.
@@ -40,7 +40,7 @@ class StructlogLogger(AbstractLogger):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.
@@ -53,7 +53,7 @@ class StructlogLogger(AbstractLogger):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.
@@ -66,7 +66,7 @@ class StructlogLogger(AbstractLogger):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.
@@ -79,7 +79,7 @@ class StructlogLogger(AbstractLogger):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.
@@ -92,7 +92,7 @@ class StructlogLogger(AbstractLogger):
 
         Parameters:
         - message: Message to write.
-        - kwargs: Keyword arguments.
+        - **kwargs: Keyword arguments.
 
         Returns:
         - None.

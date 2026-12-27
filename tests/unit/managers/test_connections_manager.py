@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fastapi import WebSocketDisconnect
 
+from application.managers.connections.shared import ConnectionConstants
 from presentation.ws.fastapi.v1.managers import ConnectionsManager
 
 
@@ -113,3 +114,19 @@ class TestSendToRoom:
         await manager.send_to_room(room_name="logs:host", data={"type": "message"})
 
         socket.send_text.assert_not_awaited()
+
+
+class TestReconnectUser:
+    async def test_closes_every_connection_of_user_only(self, manager):
+        sockets = {connection_id: make_socket() for connection_id in (1, 2, 3)}
+
+        for connection_id, user_id in ((1, 7), (2, 7), (3, 8)):
+            sockets[connection_id].state.user.id = user_id
+            await manager.register(connection_id=connection_id, connection=sockets[connection_id])
+
+        await manager.reconnect_user(user_id=7)
+
+        assert set(await manager.get_connections()) == {3}
+        assert sockets[1].close.await_args.kwargs["code"] == ConnectionConstants.RECONNECT_CLOSE_CODE
+        sockets[2].close.assert_awaited_once()
+        sockets[3].close.assert_not_awaited()

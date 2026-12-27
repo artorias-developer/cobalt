@@ -6,7 +6,7 @@
  */
 
 /**
- * Represents a single log entry.
+ * One log line as it was written, see {@link ParsedLog} for its parts.
  */
 export interface LogEntity {
   message: string

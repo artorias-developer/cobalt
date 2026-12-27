@@ -8,7 +8,7 @@ from enum import StrEnum
 
 class LanguageEnum(StrEnum):
     """
-    User language enum.
+    Languages of the interface.
     """
     EN = "en"
     UK = "uk"
@@ -16,14 +16,14 @@ class LanguageEnum(StrEnum):
 
 class ThemeEnum(StrEnum):
     """
-    User theme enum.
+    Themes of the interface.
     """
     COBALT_DARK = "cobalt_dark"
     COBALT_LIGHT = "cobalt_light"
 
 class TimezoneEnum(StrEnum):
     """
-    User timezone enum.
+    Timezones a user can choose.
     """
     UTC_MINUS_12 = "UTC-12"
     UTC_MINUS_11 = "UTC-11"

@@ -7,8 +7,10 @@ from enum import StrEnum
 
 
 class GameSortFieldEnum(StrEnum):
+    """
+    Fields the games can be sorted by.
+    """
     ID = "id"
     NAME = "name"
-    LOADER_ID = "loader_id"
     CREATED_AT = "created_at"
     UPDATED_AT = "updated_at"

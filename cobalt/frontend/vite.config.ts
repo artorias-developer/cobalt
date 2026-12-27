@@ -1,3 +1,8 @@
+//  Copyright (C) 2026 Artorias
+//  Author: Artorias
+//  Repository: https://github.com/artorias-developer/cobalt
+//  SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { fileURLToPath, URL } from "node:url"
 
 import { defineConfig } from "vite"
@@ -88,11 +93,8 @@ export default defineConfig(() => {
 /**
  * Resolves the Vite `base` path from the app's base segment.
  *
- * Parameters:
- * - appBase: The app base segment (e.g. from `APP_BASE` env var), without leading/trailing slashes.
- *
- * Returns:
- * - string: `/${appBase}/` if `appBase` is set, otherwise `/`.
+ * @param appBase - The app base segment (e.g. from `APP_BASE` env var), without leading/trailing slashes.
+ * @returns `/${appBase}/` if `appBase` is set, otherwise `/`.
  */
 function getBase(appBase?: string): string {
   return appBase ? `/${appBase}/` : '/'

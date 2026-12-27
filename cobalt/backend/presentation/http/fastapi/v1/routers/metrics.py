@@ -23,7 +23,8 @@ from presentation.http.fastapi.v1.schemas import (
 
 class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
     """
-    Handles HTTP routes for metrics operations.
+    HTTP endpoints of the metrics. The router checks the permissions and converts the data, the work is done by
+    :class:`AbstractMetricsService`.
     """
     router: APIRouter
     metrics_service: AbstractMetricsService
@@ -44,7 +45,7 @@ class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -193,13 +194,14 @@ class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
         refresh: bool = False
     ) -> MetricDiskSchema:
         """
-        Gets host disk usage metrics.
+        Gets the disk space of the host. It is cached until the next check. See
+        :meth:`AbstractMetricsService.host_disk`.
 
         Parameters:
-        - refresh: If True, bypasses cache and fetches fresh data.
+        - refresh: True to check the disk now and not use the cached value.
 
         Returns:
-        - MetricDiskSchema: MetricDiskSchema object.
+        - MetricDiskSchema: :class:`MetricDiskSchema`.
         """
         response_dto = await self.metrics_service.host_disk(
             refresh=refresh
@@ -211,13 +213,16 @@ class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
 
     async def host_last_cpu(self) -> MetricSchema:
         """
-        Gets last host CPU metric value.
+        Gets the latest CPU load of the host. See :meth:`AbstractMetricsService.host_last_cpu`.
 
         Parameters:
         - None.
 
         Returns:
-        - MetricSchema: MetricSchema object.
+        - MetricSchema: :class:`MetricSchema` with the latest value.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         response_dto = await self.metrics_service.host_last_cpu()
 
@@ -227,13 +232,16 @@ class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
 
     async def host_last_ram(self) -> MetricSchema:
         """
-        Gets last host RAM metric value.
+        Gets the latest memory usage of the host. See :meth:`AbstractMetricsService.host_last_ram`.
 
         Parameters:
         - None.
 
         Returns:
-        - MetricSchema: MetricSchema object.
+        - MetricSchema: :class:`MetricSchema` with the latest value.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         response_dto = await self.metrics_service.host_last_ram()
 
@@ -243,13 +251,16 @@ class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
 
     async def host_all_cpu(self) -> List[MetricSchema]:
         """
-        Gets list of host CPU metrics.
+        Gets the history of the CPU load of the host for the chart. See :meth:`AbstractMetricsService.host_all_cpu`.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of MetricSchema objects.
+        - List: :class:`MetricSchema` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         response_dtos = await self.metrics_service.host_all_cpu()
 
@@ -259,13 +270,16 @@ class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
 
     async def host_all_ram(self) -> List[MetricSchema]:
         """
-        Gets list of host RAM metrics.
+        Gets the history of the memory usage of the host for the chart. See :meth:`AbstractMetricsService.host_all_ram`.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of MetricSchema objects.
+        - List: :class:`MetricSchema` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         response_dtos = await self.metrics_service.host_all_ram()
 
@@ -278,13 +292,16 @@ class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
         server_id: int
     ) -> MetricSchema:
         """
-        Gets last server CPU metric value.
+        Gets the latest CPU load of a server. See :meth:`AbstractMetricsService.server_last_cpu`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - MetricSchema: MetricSchema object.
+        - MetricSchema: :class:`MetricSchema` with the latest value.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         response_dto = await self.metrics_service.server_last_cpu(
             server_id=server_id
@@ -299,13 +316,16 @@ class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
         server_id: int
     ) -> MetricSchema:
         """
-        Gets last server RAM metric value.
+        Gets the latest memory usage of a server. See :meth:`AbstractMetricsService.server_last_ram`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - MetricSchema: MetricSchema object.
+        - MetricSchema: :class:`MetricSchema` with the latest value.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         response_dto = await self.metrics_service.server_last_ram(
             server_id=server_id
@@ -320,13 +340,16 @@ class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
         server_id: int
     ) -> List[MetricSchema]:
         """
-        Gets list of server CPU metrics.
+        Gets the history of the CPU load of a server for the chart. See :meth:`AbstractMetricsService.server_all_cpu`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - List: List of MetricSchema objects.
+        - List: :class:`MetricSchema` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         response_dtos = await self.metrics_service.server_all_cpu(
             server_id=server_id
@@ -341,13 +364,17 @@ class HttpMetricsRouter(AbstractHttpMetricsRouter, HttpBaseRouter):
         server_id: int
     ) -> List[MetricSchema]:
         """
-        Gets list of server RAM metrics.
+        Gets the history of the memory usage of a server for the chart. See
+        :meth:`AbstractMetricsService.server_all_ram`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - List: List of MetricSchema objects.
+        - List: :class:`MetricSchema` objects, from old to new.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
         response_dtos = await self.metrics_service.server_all_ram(
             server_id=server_id

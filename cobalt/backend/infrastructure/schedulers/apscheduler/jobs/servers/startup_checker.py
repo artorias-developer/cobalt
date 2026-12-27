@@ -9,7 +9,8 @@ from infrastructure.schedulers.apscheduler.jobs import BaseApschedulerJob
 
 class StartupServersCheckerJob(BaseApschedulerJob):
     """
-    Job for checking failed servers on startup.
+    Cleans up after the previous run once at startup, see :meth:`AbstractServersService.fail_stuck` and
+    :meth:`AbstractServersService.resume_deletions`.
     """
     servers_service: AbstractServersService
 
@@ -24,8 +25,8 @@ class StartupServersCheckerJob(BaseApschedulerJob):
 
     async def execute(self) -> None:
         """
-        Marks every server left installing or upgrading by the previous run as INSTALL_FAILED
-        (or UPGRADE_FAILED): the in-process queue lost its tasks on restart.
+        Marks every server left installing or upgrading by the previous run as INSTALL_FAILED (or UPGRADE_FAILED) and
+        continues the interrupted deletions: the in-process queue lost its tasks on restart.
 
         Parameters:
         - None.
@@ -34,3 +35,4 @@ class StartupServersCheckerJob(BaseApschedulerJob):
         - None.
         """
         await self.servers_service.fail_stuck()
+        await self.servers_service.resume_deletions()

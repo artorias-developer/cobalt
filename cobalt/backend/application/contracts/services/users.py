@@ -18,7 +18,7 @@ from application.dtos import (
 
 class AbstractUsersService(ABC):
     """
-    Abstract users service.
+    Users of the dashboard. Implemented by :class:`UsersService`.
     """
 
     @abstractmethod
@@ -27,13 +27,17 @@ class AbstractUsersService(ABC):
         dto: UsersGetPageDto
     ) -> UsersPageDto:
         """
-        Gets a paginated list of users.
+        Gets one page of users.
 
         Parameters:
-        - dto: UsersGetPageDto object.
+        - dto: :class:`UsersGetPageDto` with the page, search and sorting.
 
         Returns:
-        - UsersPageDto: UsersPageDto object.
+        - UsersPageDto: :class:`UsersPageDto` with the rows and the total count.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         ...
 
@@ -43,13 +47,16 @@ class AbstractUsersService(ABC):
         user_id: int
     ) -> UserDto:
         """
-        Gets an existing user by ID.
+        Gets a user by the ID.
 
         Parameters:
-        - user_id: User ID.
+        - user_id: ID of the user.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto` that was found.
+
+        Raises:
+        - NotFoundError: If the user does not exist.
         """
         ...
 
@@ -59,13 +66,16 @@ class AbstractUsersService(ABC):
         login: str
     ) -> UserDto:
         """
-        Gets an existing user by login.
+        Gets a user by the login.
 
         Parameters:
         - login: User login.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto` that was found.
+
+        Raises:
+        - AuthenticationError: If the login or the password is wrong.
         """
         ...
 
@@ -78,10 +88,10 @@ class AbstractUsersService(ABC):
         Gets the password hash and salt of a user by ID. Never cached.
 
         Parameters:
-        - user_id: User ID.
+        - user_id: ID of the user.
 
         Returns:
-        - UserCredentialsDto: UserCredentialsDto object.
+        - UserCredentialsDto: :class:`UserCredentialsDto` that was found.
 
         Raises:
         - NotFoundError: If the user does not exist.
@@ -100,7 +110,7 @@ class AbstractUsersService(ABC):
         - login: User login.
 
         Returns:
-        - UserCredentialsDto: UserCredentialsDto object.
+        - UserCredentialsDto: :class:`UserCredentialsDto` that was found.
 
         Raises:
         - AuthenticationError: If the user does not exist.
@@ -113,13 +123,19 @@ class AbstractUsersService(ABC):
         dto: UserCreateDto
     ) -> UserDto:
         """
-        Creates a new user.
+        Creates a user.
 
         Parameters:
-        - dto: UserCreateDto object.
+        - dto: :class:`UserCreateDto` with the values of the new user.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the role does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -127,17 +143,25 @@ class AbstractUsersService(ABC):
     async def update_one(
         self,
         user_id: int,
-        dto: UserUpdateDto
+        dto: UserUpdateDto,
+        with_reconnect: bool = True
     ) -> UserDto:
         """
-        Updates an existing user.
+        Changes a user.
 
         Parameters:
-        - user_id: User ID.
-        - dto: UserUpdateDto object.
+        - user_id: ID of the user.
+        - dto: :class:`UserUpdateDto` with the changed values.
+        - with_reconnect: Reconnect the user after a password change; False if the caller does it.
 
         Returns:
-        - UserDto: UserDto object.
+        - UserDto: :class:`UserDto` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the role does not exist, or if the user does not exist.
+        - ConflictError: If the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -147,13 +171,16 @@ class AbstractUsersService(ABC):
         user_id: int
     ) -> None:
         """
-        Deletes an existing user.
+        Deletes a user.
 
         Parameters:
-        - user_id: User ID.
+        - user_id: ID of the user.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the user does not exist.
         """
         ...
 
@@ -163,12 +190,16 @@ class AbstractUsersService(ABC):
         user_ids: List[int]
     ) -> None:
         """
-        Deletes multiple existing users.
+        Deletes several users with one statement. IDs that do not exist are skipped.
 
         Parameters:
-        - user_ids: List of user IDs.
+        - user_ids: IDs of the users.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If none of the users exists.
         """
         ...

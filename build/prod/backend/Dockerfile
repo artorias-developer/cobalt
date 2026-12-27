@@ -1,6 +1,6 @@
-FROM python:3.12.15-slim AS builder
+FROM python:3.12.16-slim AS builder
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/uv
 
 WORKDIR /app/cobalt/backend
 
@@ -23,7 +23,7 @@ COPY cobalt/backend/pyproject.toml cobalt/backend/uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-project ${UV_SYNC_ARGS}
 
-FROM python:3.12.15-slim
+FROM python:3.12.16-slim
 
 WORKDIR /app
 ENV PYTHONPATH=/app/cobalt/backend

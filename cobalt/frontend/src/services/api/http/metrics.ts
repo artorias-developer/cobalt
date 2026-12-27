@@ -9,8 +9,7 @@ import type { IHttpClient, IHttpMetricsApiService } from "@/contracts"
 import type { DiskMetricsEntity, MetricEntity } from "@/types"
 
 /**
- * API service for metrics endpoints.
- * Covers host and per-server CPU, RAM and disk metrics.
+ * Requests of `/api/v1/metrics`, see {@link IHttpMetricsApiService}.
  */
 export class HttpMetricsApiService implements IHttpMetricsApiService {
   private readonly prefix = "/api/v1/metrics"
@@ -20,121 +19,49 @@ export class HttpMetricsApiService implements IHttpMetricsApiService {
     this.client = client
   }
 
-  /**
-   * Gets host disk usage metrics.
-   *
-   * Parameters:
-   * - refresh: If true, bypasses cache and fetches fresh data (default: false).
-   *
-   * Returns:
-   * - Promise<DiskMetricsEntity>: Host disk metrics.
-   */
+  /** {@inheritDoc IHttpMetricsApiService.getHostDisk} */
   async getHostDisk(refresh: boolean = false): Promise<DiskMetricsEntity> {
     return this.client.get<DiskMetricsEntity>(`${this.prefix}/host/disk`, {
       params: { refresh }
     })
   }
 
-  /**
-   * Gets the last host CPU metric value.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<MetricEntity>: Last host CPU metric.
-   */
+  /** {@inheritDoc IHttpMetricsApiService.getHostLastCpu} */
   async getHostLastCpu(): Promise<MetricEntity> {
     return this.client.get<MetricEntity>(`${this.prefix}/host/cpu/last`)
   }
 
-  /**
-   * Gets the last host RAM metric value.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<MetricEntity>: Last host RAM metric.
-   */
+  /** {@inheritDoc IHttpMetricsApiService.getHostLastRam} */
   async getHostLastRam(): Promise<MetricEntity> {
     return this.client.get<MetricEntity>(`${this.prefix}/host/ram/last`)
   }
 
-  /**
-   * Gets all host CPU metric values.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<MetricEntity[]>: List of host CPU metrics.
-   */
+  /** {@inheritDoc IHttpMetricsApiService.getHostAllCpu} */
   async getHostAllCpu(): Promise<MetricEntity[]> {
     return this.client.get<MetricEntity[]>(`${this.prefix}/host/cpu/all`)
   }
 
-  /**
-   * Gets all host RAM metric values.
-   *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - Promise<MetricEntity[]>: List of host RAM metrics.
-   */
+  /** {@inheritDoc IHttpMetricsApiService.getHostAllRam} */
   async getHostAllRam(): Promise<MetricEntity[]> {
     return this.client.get<MetricEntity[]>(`${this.prefix}/host/ram/all`)
   }
 
-  /**
-   * Gets the last CPU metric value for a specific server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<MetricEntity>: Last server CPU metric.
-   */
+  /** {@inheritDoc IHttpMetricsApiService.getServerLastCpu} */
   async getServerLastCpu(serverId: number): Promise<MetricEntity> {
     return this.client.get<MetricEntity>(`${this.prefix}/servers/${serverId}/cpu/last`)
   }
 
-  /**
-   * Gets the last RAM metric value for a specific server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<MetricEntity>: Last server RAM metric.
-   */
+  /** {@inheritDoc IHttpMetricsApiService.getServerLastRam} */
   async getServerLastRam(serverId: number): Promise<MetricEntity> {
     return this.client.get<MetricEntity>(`${this.prefix}/servers/${serverId}/ram/last`)
   }
 
-  /**
-   * Gets all CPU metric values for a specific server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<MetricEntity[]>: List of server CPU metrics.
-   */
+  /** {@inheritDoc IHttpMetricsApiService.getServerAllCpu} */
   async getServerAllCpu(serverId: number): Promise<MetricEntity[]> {
     return this.client.get<MetricEntity[]>(`${this.prefix}/servers/${serverId}/cpu/all`)
   }
 
-  /**
-   * Gets all RAM metric values for a specific server.
-   *
-   * Parameters:
-   * - serverId: Server ID.
-   *
-   * Returns:
-   * - Promise<MetricEntity[]>: List of server RAM metrics.
-   */
+  /** {@inheritDoc IHttpMetricsApiService.getServerAllRam} */
   async getServerAllRam(serverId: number): Promise<MetricEntity[]> {
     return this.client.get<MetricEntity[]>(`${this.prefix}/servers/${serverId}/ram/all`)
   }

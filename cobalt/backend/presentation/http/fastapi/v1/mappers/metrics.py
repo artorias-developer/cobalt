@@ -18,7 +18,7 @@ from presentation.http.fastapi.v1.schemas import (
 
 class MetricsRouterMapper(AbstractMetricsRouterMapper):
     """
-    Mapper for metrics router.
+    Converts the metrics between DTOs and schemas of the API.
     """
 
     def dto_to_schema(
@@ -26,13 +26,13 @@ class MetricsRouterMapper(AbstractMetricsRouterMapper):
         dto: MetricDto
     ) -> MetricSchema:
         """
-        Converts MetricDto object to MetricSchema object.
+        Converts :class:`MetricDto` to :class:`MetricSchema`.
 
         Parameters:
-        - dto: MetricDto object.
+        - dto: :class:`MetricDto`.
 
         Returns:
-        - MetricSchema: MetricSchema object.
+        - MetricSchema: :class:`MetricSchema` with the same data.
         """
         return MetricSchema(
             value=dto.value,
@@ -44,13 +44,13 @@ class MetricsRouterMapper(AbstractMetricsRouterMapper):
         dto: MetricDiskDto
     ) -> MetricDiskSchema:
         """
-        Converts MetricDiskDto object to MetricDiskSchema object.
+        Converts :class:`MetricDiskDto` to :class:`MetricDiskSchema`.
 
         Parameters:
-        - dto: MetricDiskDto object.
+        - dto: :class:`MetricDiskDto`.
 
         Returns:
-        - MetricDiskSchema: MetricDiskSchema object.
+        - MetricDiskSchema: :class:`MetricDiskSchema` with the same data.
         """
         return MetricDiskSchema(
             free=dto.free,
@@ -64,13 +64,13 @@ class MetricsRouterMapper(AbstractMetricsRouterMapper):
         dtos: List[MetricDto]
     ) -> List[MetricSchema]:
         """
-        Converts MetricDto objects to MetricSchema objects.
+        Converts every :class:`MetricDto` to :class:`MetricSchema`.
 
         Parameters:
-        - dtos: List of MetricDto objects.
+        - dtos: :class:`MetricDto` objects.
 
         Returns:
-        - List: List of MetricSchema objects.
+        - List: :class:`MetricSchema` objects.
         """
         return [
             self.dto_to_schema(dto)

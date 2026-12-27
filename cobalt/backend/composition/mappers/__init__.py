@@ -16,13 +16,14 @@ __all__ = [
 
 def create_fastapi_postgres_mappers_container() -> MappersContainer:
     """
-    Creates a FastAPI + Postgres mappers container.
+    Creates the FastAPI + Postgres mappers container. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - MappersContainer: MappersContainer object.
+    - MappersContainer: :class:`MappersContainer` that is ready to use.
     """
     repositories_mappers = create_postgres_repositories_mappers()
     services_mappers = create_services_mappers()

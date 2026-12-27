@@ -6,7 +6,7 @@
  */
 
 /**
- * Represents a settings update request.
+ * Request body of {@link IHttpSettingsApiService.updateMe}.
  */
 export interface SettingsUpdateRequest {
   language?: string

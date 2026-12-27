@@ -8,12 +8,12 @@
 import type { SortDirection } from "@/types"
 
 /**
- * Represents a paginated games list request.
+ * Query of {@link IHttpGamesApiService.getPage}. The backend fills in the values that are left out.
  */
 export interface GamesPageRequest {
   page?: number
   search?: string
-  sort_field?: "id" | "name" | "loader_id" | "created_at" | "updated_at"
+  sort_field?: "id" | "name" | "created_at" | "updated_at"
   sort_direction?: SortDirection
   limit?: number
 }

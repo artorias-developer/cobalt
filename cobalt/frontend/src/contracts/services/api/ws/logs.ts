@@ -8,54 +8,37 @@
 import type { LogEntity, WsMessageEntity, WsServerMessageEntity } from "@/types"
 
 /**
- * Interface for logs WebSocket service operations.
- * Defines contract for managing live log subscriptions.
- * Implementation-agnostic - not tied to any specific WS client.
+ * Live log lines. The history comes from {@link IHttpLogsApiService}. Every subscribe needs an unsubscribe with
+ * the same handler, usually in `onUnmounted`. Implemented by {@link WsLogsApiService}.
  */
 export interface IWsLogsApiService {
   /**
-   * Subscribes to host live logs and registers a handler.
+   * Starts receiving new log lines of the dashboard.
    *
-   * Parameters:
-   * - handler: Callback function for incoming log messages.
-   *
-   * Returns:
-   * - void.
+   * @param handler - Called with every batch of lines.
    */
   subscribeHost(handler: (log: WsMessageEntity<LogEntity[]>) => void): void
 
   /**
-   * Unsubscribes from host live logs and removes the handler.
+   * Stops what {@link IWsLogsApiService.subscribeHost} started.
    *
-   * Parameters:
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
+   * @param handler - The same function that was passed on subscribe.
    */
   unsubscribeHost(handler: (log: WsMessageEntity<LogEntity[]>) => void): void
 
   /**
-   * Subscribes to server live logs and registers a handler.
+   * Starts receiving new console lines of a game server.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function for incoming log messages.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param handler - Called with every batch of lines. It gets the lines of all subscribed servers, check `server_id`.
    */
   subscribeServer(serverId: number, handler: (log: WsServerMessageEntity<LogEntity[]>) => void): void
 
   /**
-   * Unsubscribes from server live logs and removes the handler.
+   * Stops what {@link IWsLogsApiService.subscribeServer} started.
    *
-   * Parameters:
-   * - serverId: Server ID.
-   * - handler: Callback function to remove.
-   *
-   * Returns:
-   * - void.
+   * @param serverId - Server ID.
+   * @param handler - The same function that was passed on subscribe.
    */
   unsubscribeServer(serverId: number, handler: (log: WsServerMessageEntity<LogEntity[]>) => void): void
 }

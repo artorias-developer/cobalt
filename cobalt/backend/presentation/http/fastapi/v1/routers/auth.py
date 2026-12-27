@@ -18,7 +18,8 @@ from presentation.shared import CookieConstants
 
 class HttpAuthRouter(AbstractHttpAuthRouter, HttpBaseRouter):
     """
-    Handles HTTP routes for authentication.
+    HTTP endpoints of the authentication. The router checks the permissions and converts the data, the work is done by
+    :class:`AbstractAuthService`.
     """
     router: APIRouter
     auth_service: AbstractAuthService
@@ -38,7 +39,7 @@ class HttpAuthRouter(AbstractHttpAuthRouter, HttpBaseRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -83,13 +84,19 @@ class HttpAuthRouter(AbstractHttpAuthRouter, HttpBaseRouter):
         schema: AuthLoginSchema = Body(...)
     ) -> Response:
         """
-        Authenticates a user and creates a session.
+        Signs the user in and sets the session cookie. See :meth:`AbstractAuthService.login`.
 
         Parameters:
-        - schema: AuthLoginSchema object.
+        - request: Request of the client.
+        - schema: :class:`AuthLoginSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - AuthenticationError: If the login or the password is wrong.
+        - UnexpectedError: If the cache cannot be reached.
         """
         request_dto = self.auth_mapper.login_schema_to_dto(
             schema=schema
@@ -136,13 +143,16 @@ class HttpAuthRouter(AbstractHttpAuthRouter, HttpBaseRouter):
         request: Request
     ) -> Response:
         """
-        Deletes the user's session.
+        Signs the user out and deletes the session cookie. See :meth:`AbstractAuthService.logout`.
 
         Parameters:
-        - None.
+        - request: Request of the client.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - UnexpectedError: If the cache cannot be reached.
         """
         session_id = request.cookies.get(CookieConstants.SESSION_KEY)
 
@@ -168,14 +178,21 @@ class HttpAuthRouter(AbstractHttpAuthRouter, HttpBaseRouter):
         schema: AuthChangeCredentialsSchema = Body(...)
     ) -> Response:
         """
-        Updates login and/or password for the currently authenticated user.
+        Changes the login or the password of the signed-in user. The current session stays valid. See
+        :meth:`AbstractAuthService.update_credentials`.
 
         Parameters:
-        - request: Request object.
-        - schema: AuthChangeCredentialsSchema object.
+        - request: Request of the client.
+        - schema: :class:`AuthChangeCredentialsSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - NotFoundError: If the user does not exist, or if the role does not exist.
+        - ValidationError: If the new password comes without the current one, or if a value is not valid.
+        - ConflictError: If the current password is wrong, or if the login is taken by another user.
+        - UnexpectedError: If the database rejects the data for an unknown reason, or if the cache cannot be reached.
         """
         request_dto = self.auth_mapper.change_credentials_schema_to_dto(
             schema=schema

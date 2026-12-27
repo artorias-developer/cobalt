@@ -17,7 +17,7 @@ from application.dtos import (
 
 class AbstractRolesService(ABC):
     """
-    Abstract roles service.
+    Roles and their permissions. Implemented by :class:`RolesService`.
     """
 
     @abstractmethod
@@ -26,13 +26,17 @@ class AbstractRolesService(ABC):
         dto: RolesGetPageDto
     ) -> RolesPageDto:
         """
-        Gets a paginated list of roles.
+        Gets one page of roles.
 
         Parameters:
-        - dto: RolesGetPageDto object.
+        - dto: :class:`RolesGetPageDto` with the page, search and sorting.
 
         Returns:
-        - RolesPageDto: RolesPageDto object.
+        - RolesPageDto: :class:`RolesPageDto` with the rows and the total count.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         ...
 
@@ -42,13 +46,16 @@ class AbstractRolesService(ABC):
         role_id: int
     ) -> RoleDto:
         """
-        Gets an existing role by ID.
+        Gets a role by the ID.
 
         Parameters:
-        - role_id: Role ID.
+        - role_id: ID of the role.
 
         Returns:
-        - RoleDto: RoleDto object.
+        - RoleDto: :class:`RoleDto` that was found.
+
+        Raises:
+        - NotFoundError: If the role does not exist.
         """
         ...
 
@@ -58,13 +65,18 @@ class AbstractRolesService(ABC):
         dto: RoleCreateDto
     ) -> RoleDto:
         """
-        Creates a new role.
+        Creates a role.
 
         Parameters:
-        - dto: RoleCreateDto object.
+        - dto: :class:`RoleCreateDto` with the values of the new role.
 
         Returns:
-        - RoleDto: RoleDto object.
+        - RoleDto: :class:`RoleDto` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -75,14 +87,20 @@ class AbstractRolesService(ABC):
         dto: RoleUpdateDto
     ) -> RoleDto:
         """
-        Updates an existing role.
+        Changes a role.
 
         Parameters:
-        - role_id: Role ID.
-        - dto: RoleUpdateDto object.
+        - role_id: ID of the role.
+        - dto: :class:`RoleUpdateDto` with the changed values.
 
         Returns:
-        - RoleDto: RoleDto object.
+        - RoleDto: :class:`RoleDto` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another role.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the role does not exist.
         """
         ...
 
@@ -92,13 +110,18 @@ class AbstractRolesService(ABC):
         role_id: int
     ) -> None:
         """
-        Deletes an existing role.
+        Deletes a role.
 
         Parameters:
-        - role_id: Role ID.
+        - role_id: ID of the role.
 
         Returns:
         - None.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the role does not exist.
         """
         ...
 
@@ -108,12 +131,18 @@ class AbstractRolesService(ABC):
         role_ids: List[int]
     ) -> None:
         """
-        Deletes multiple existing roles.
+        Deletes several roles with one statement. IDs that do not exist are skipped.
 
         Parameters:
-        - role_ids: List of role IDs.
+        - role_ids: IDs of the roles.
 
         Returns:
         - None.
+
+        Raises:
+        - ConflictError: If a role is still assigned to users.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If none of the roles exists.
         """
         ...

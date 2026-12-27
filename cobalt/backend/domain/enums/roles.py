@@ -7,6 +7,9 @@ from enum import StrEnum
 
 
 class RoleSortFieldEnum(StrEnum):
+    """
+    Fields the roles can be sorted by.
+    """
     ID = "id"
     NAME = "name"
     CREATED_AT = "created_at"

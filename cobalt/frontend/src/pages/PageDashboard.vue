@@ -8,12 +8,14 @@
 <template>
   <div class="page" v-if="hasDashboardViewAccess" data-id="cbc8ade746f56b6a385d97a58f08ccb77ce606e643f">
     <section class="metrics">
-      <ChartCpuUsage
+      <ChartUsage
+        metric="cpu"
         mode="host"
         :labels-to-show="labelsToShow"
         :max-points="maxPoints"
       />
-      <ChartRamUsage
+      <ChartUsage
+        metric="ram"
         mode="host"
         :labels-to-show="labelsToShow"
         :max-points="maxPoints"
@@ -36,9 +38,8 @@ import { computed } from "vue"
 import { useUserStore } from "@/stores"
 import { PermissionEnum } from "@/types"
 
-import ChartCpuUsage from "@/components/widgets/charts/ChartCpuUsage.vue"
 import ChartDiskUsage from "@/components/widgets/charts/ChartDiskUsage.vue"
-import ChartRamUsage from "@/components/widgets/charts/ChartRamUsage.vue"
+import ChartUsage from "@/components/widgets/charts/ChartUsage.vue"
 import BlockLogs from "@/components/widgets/blocks/BlockLogs.vue"
 import NotFound from "@/components/widgets/NotFound.vue"
 
@@ -49,13 +50,10 @@ const maxLogs = 300
 const labelsToShow = 4
 
 /**
- * Checks whether the current user has access to view dashboard.
+ * Checks the right to open this page. Without it the page shows a message instead of the content,
+ * the backend refuses the data as well.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.DASHBOARD_VIEW}.
  */
 const hasDashboardViewAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.DASHBOARD_VIEW)

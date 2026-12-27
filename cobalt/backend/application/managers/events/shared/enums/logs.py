@@ -8,7 +8,7 @@ from enum import StrEnum
 
 class LogEventEnum(StrEnum):
     """
-    WebSocket logs events enum.
+    WebSocket events of the logs. The frontend has the same list.
     """
     SUBSCRIBE_HOST = "logs_subscribe_host"
     SUBSCRIBE_SERVER = "logs_subscribe_server"

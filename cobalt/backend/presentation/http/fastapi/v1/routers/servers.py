@@ -28,7 +28,8 @@ from presentation.http.fastapi.v1.schemas import (
 
 class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
     """
-    Handles HTTP routes for servers operations.
+    HTTP endpoints of the servers. The router checks the permissions and converts the data, the work is done by
+    :class:`AbstractServersService`.
     """
     router: APIRouter
     servers_service: AbstractServersService
@@ -49,7 +50,7 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -255,13 +256,17 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         schema: ServersGetPageSchema = Depends()
     ) -> ServersPageSchema:
         """
-        Gets a paginated list of servers.
+        Gets one page of servers. See :meth:`AbstractServersService.get_page`.
 
         Parameters:
-        - schema: ServersGetPageSchema object.
+        - schema: :class:`ServersGetPageSchema` with the page, search and sorting.
 
         Returns:
-        - ServersPageSchema: ServersPageSchema object.
+        - ServersPageSchema: :class:`ServersPageSchema` with the rows and the total count.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         request_dto = self.servers_mapper.get_page_schema_to_dto(
             schema=schema
@@ -280,13 +285,16 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         server_id: int
     ) -> ServerSchema:
         """
-        Gets an existing server.
+        Gets a server by the ID. See :meth:`AbstractServersService.get_one_by_id`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - ServerSchema: ServerSchema object.
+        - ServerSchema: :class:`ServerSchema` that was found.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
         """
         response_dto = await self.servers_service.get_one_by_id(
             server_id=server_id
@@ -301,13 +309,21 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         schema: ServerCreateSchema = Body(...)
     ) -> ServerSchema:
         """
-        Creates a new server.
+        Creates a server and puts its installation into the queue. See :meth:`AbstractServersService.create_one`.
 
         Parameters:
-        - schema: ServerCreateSchema object.
+        - schema: :class:`ServerCreateSchema` with the values of the new server.
 
         Returns:
-        - ServerSchema: ServerSchema object.
+        - ServerSchema: :class:`ServerSchema` that was created.
+
+        Raises:
+        - NotFoundError: If the game does not have this loader, if the loader does not have this version, or if the game
+          or the loader does not exist or is not enabled.
+        - UnexpectedError: If the source of the game files cannot be reached, or if the database rejects the data for an
+          unknown reason.
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another server.
         """
         request_dto = self.servers_mapper.create_schema_to_dto(
             schema=schema
@@ -327,14 +343,20 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         schema: ServerUpdateSchema = Body(...)
     ) -> ServerSchema:
         """
-        Updates an existing server.
+        Changes a server. See :meth:`AbstractServersService.update_one`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: ServerUpdateSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`ServerUpdateSchema` with the changed values.
 
         Returns:
-        - ServerSchema: ServerSchema object.
+        - ServerSchema: :class:`ServerSchema` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another server.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server does not exist.
         """
         request_dto = self.servers_mapper.update_schema_to_dto(
             schema=schema
@@ -355,14 +377,25 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         schema: ServerUpgradeSchema = Body(...)
     ) -> Response:
         """
-        Upgrades an existing server.
+        Starts the upgrade of a server to a newer version. It goes on in the queue. See
+        :meth:`AbstractServersService.upgrade_one`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: ServerUpgradeSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`ServerUpgradeSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - NotFoundError: If the server does not exist, if the game or the loader does not exist or is not enabled, or if
+          the loader does not have this version.
+        - ConflictError: If the server is still being installed, if the server is already being upgraded, if the server
+          is being deleted, if the game does not support upgrades, if the server already has this version, or if the
+          version is not newer than the installed one.
+        - UnexpectedError: If the source of the game files cannot be reached, or if the database rejects the data for an
+          unknown reason.
+        - ValidationError: If a value is not valid.
         """
         request_dto = self.servers_mapper.upgrade_schema_to_dto(
             schema=schema
@@ -382,13 +415,19 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         server_id: int
     ) -> Response:
         """
-        Deletes an existing server.
+        Puts the deletion of a server with the containers and files into the queue. See
+        :meth:`AbstractServersService.delete_one`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game or the loader does not exist or is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, or if the state of a server has changed
+          in the meantime.
         """
         await self.servers_service.delete_one(
             server_id=server_id
@@ -403,13 +442,20 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         schema: ServersDeleteSchema = Body(...)
     ) -> Response:
         """
-        Deletes multiple existing servers.
+        Puts the deletion of several servers with the containers and files into the queue. See
+        :meth:`AbstractServersService.delete_many`.
 
         Parameters:
-        - schema: ServersDeleteSchema object.
+        - schema: :class:`ServersDeleteSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If a server does not exist, or if the game or the loader does not exist or is not enabled.
+        - ConflictError: If a server is being installed, upgraded or deleted, or if the state of a server has changed in
+          the meantime.
         """
         await self.servers_service.delete_many(
             server_ids=schema.root
@@ -424,13 +470,18 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         server_id: int
     ) -> Response:
         """
-        Cancels a running installation or upgrade of an existing server.
+        Cancels the installation or the upgrade that is running for a server. See
+        :meth:`AbstractServersService.cancel_one`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game or the loader does not exist or is not enabled.
+        - ConflictError: If no installation or upgrade is running.
         """
         await self.servers_service.cancel_one(
             server_id=server_id
@@ -445,13 +496,17 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         server_id: int
     ) -> Response:
         """
-        Starts an existing server.
+        Starts the container of a server. See :meth:`AbstractServersService.start`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, or if the server is not installed.
         """
         await self.servers_service.start(
             server_id=server_id
@@ -466,13 +521,18 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         server_id: int
     ) -> Response:
         """
-        Stops an existing server.
+        Stops the container of a server and waits until the game has saved the world. See
+        :meth:`AbstractServersService.stop`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, or if the server is not installed.
         """
         await self.servers_service.stop(
             server_id=server_id
@@ -487,13 +547,17 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         server_id: int
     ) -> Response:
         """
-        Restarts an existing server.
+        Stops the container of a server and starts it again. See :meth:`AbstractServersService.restart`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, or if the server is not installed.
         """
         await self.servers_service.restart(
             server_id=server_id
@@ -509,14 +573,21 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         schema: ServerExecuteSchema = Body(...)
     ) -> Response:
         """
-        Executes a command inside the server container.
+        Sends a command to the console of the game. Its answer comes with the logs. See
+        :meth:`AbstractServersService.execute`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: ServerExecuteSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`ServerExecuteSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - ValidationError: If the command has control characters such as a line break, or if a value is not valid.
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, if the server is not installed, or if
+          the server is not running.
         """
         request_dto = self.servers_mapper.execute_schema_to_dto(
             schema=schema
@@ -536,13 +607,17 @@ class HttpServersRouter(AbstractHttpServersRouter, HttpBaseRouter):
         server_id: int
     ) -> ServerStatusSchema:
         """
-        Gets the server container status.
+        Gets whether the container of a server runs and the port of the server. See
+        :meth:`AbstractServersService.status`.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - ServerStatusSchema: ServerStatusSchema object.
+        - ServerStatusSchema: :class:`ServerStatusSchema`.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
         """
         response_dto = await self.servers_service.status(
             server_id=server_id

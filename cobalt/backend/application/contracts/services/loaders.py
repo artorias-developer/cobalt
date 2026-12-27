@@ -14,7 +14,7 @@ from application.dtos import (
 
 class AbstractLoadersService(ABC):
     """
-    Abstract loaders service.
+    Loaders of the games with their versions. Implemented by :class:`LoadersService`.
     """
 
     @abstractmethod
@@ -24,14 +24,17 @@ class AbstractLoadersService(ABC):
         loader_id: int
     ) -> LoaderDto:
         """
-        Gets an existing loader by ID.
+        Gets a loader by the ID.
 
         Parameters:
-        - game_id: Game ID.
-        - loader_id: Loader ID.
+        - game_id: ID of the game.
+        - loader_id: ID of the loader.
 
         Returns:
-        - LoaderDto: LoaderDto object.
+        - LoaderDto: :class:`LoaderDto` that was found.
+
+        Raises:
+        - NotFoundError: If the game does not have this loader.
         """
         ...
 
@@ -42,14 +45,17 @@ class AbstractLoadersService(ABC):
         name: str
     ) -> LoaderDto:
         """
-        Gets an existing loader by name.
+        Gets a loader by the name.
 
         Parameters:
-        - game_id: Game ID.
+        - game_id: ID of the game.
         - name: Loader name.
 
         Returns:
-        - LoaderDto: LoaderDto object.
+        - LoaderDto: :class:`LoaderDto` that was found.
+
+        Raises:
+        - NotFoundError: If the game does not have this loader.
         """
         ...
 
@@ -60,14 +66,19 @@ class AbstractLoadersService(ABC):
         dto: LoaderCreateDto
     ) -> LoaderDto:
         """
-        Creates a new loader.
+        Creates a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - dto: LoaderCreateDto object.
+        - game_id: ID of the game.
+        - dto: :class:`LoaderCreateDto` with the values of the new loader.
 
         Returns:
-        - LoaderDto: LoaderDto object.
+        - LoaderDto: :class:`LoaderDto` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the game already has a loader with this name.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         ...
 
@@ -78,14 +89,20 @@ class AbstractLoadersService(ABC):
         dto: LoaderUpdateDto
     ) -> LoaderDto:
         """
-        Updates an existing loader.
+        Changes a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - dto: LoaderUpdateDto object.
+        - game_id: ID of the game.
+        - dto: :class:`LoaderUpdateDto` with the changed values.
 
         Returns:
-        - LoaderDto: LoaderDto object.
+        - LoaderDto: :class:`LoaderDto` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the game already has a loader with this name.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the loader does not exist.
         """
         ...
 
@@ -96,13 +113,16 @@ class AbstractLoadersService(ABC):
         loader_id: int
     ) -> None:
         """
-        Deletes an existing loader.
+        Deletes a loader.
 
         Parameters:
-        - game_id: Game ID.
-        - loader_id: Loader ID.
+        - game_id: ID of the game.
+        - loader_id: ID of the loader.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the loader does not exist.
         """
         ...

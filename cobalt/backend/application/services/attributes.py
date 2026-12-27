@@ -26,7 +26,7 @@ from application.dtos import (
 
 class AttributesService(AbstractAttributesService):
     """
-    Attributes service.
+    Attributes with a cache in front of the database, see :class:`AbstractAttributesService`.
     """
     cache_client: AbstractCacheClient
     attributes_repository: AbstractAttributesRepository
@@ -50,7 +50,7 @@ class AttributesService(AbstractAttributesService):
         Returns the cache tags of an attribute: its server's (dropped when the server is deleted).
 
         Parameters:
-        - attribute: AttributeDto object.
+        - attribute: :class:`AttributeDto`.
 
         Returns:
         - List[str]: Tag keys.
@@ -68,12 +68,12 @@ class AttributesService(AbstractAttributesService):
         attribute_ids: List[int]
     ) -> None:
         """
-        Drops the cached attributes, all attributes pages of the server and the cached server that embeds its
-        attributes (with all servers pages).
+        Drops the cached attributes, all attributes pages of the server and the cached server that embeds its attributes
+        (with all servers pages).
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_ids: Attribute IDs.
+        - server_id: ID of the server.
+        - attribute_ids: IDs of the attributes.
 
         Returns:
         - None.
@@ -108,16 +108,17 @@ class AttributesService(AbstractAttributesService):
         dto: AttributesGetPageDto
     ) -> AttributesPageDto:
         """
-        Gets a page of attributes of a server.
+        Gets one page of the attributes of a server, from the cache if it is there.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: AttributesGetPageDto object.
+        - server_id: ID of the server.
+        - dto: :class:`AttributesGetPageDto` with the page, search and sorting.
 
         Returns:
-        - AttributesPageDto: AttributesPageDto object.
+        - AttributesPageDto: :class:`AttributesPageDto` with the rows and the total count.
 
         Raises:
+        - ValidationError: If a value is not valid.
         - NotFoundError: If the page is empty.
         """
         cache_entry = await self.cache_client.get_page(
@@ -170,14 +171,14 @@ class AttributesService(AbstractAttributesService):
         attribute_id: int
     ) -> AttributeDto:
         """
-        Gets an existing attribute by ID.
+        Gets an attribute by the ID.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_id: Attribute ID.
+        - server_id: ID of the server.
+        - attribute_id: ID of the attribute.
 
         Returns:
-        - AttributeDto: AttributeDto object.
+        - AttributeDto: :class:`AttributeDto` that was found.
 
         Raises:
         - NotFoundError: If the server or the attribute does not exist.
@@ -231,14 +232,20 @@ class AttributesService(AbstractAttributesService):
         dto: AttributeCreateDto
     ) -> AttributeDto:
         """
-        Creates a new attribute.
+        Creates an attribute.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: AttributeCreateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`AttributeCreateDto` with the values of the new attribute.
 
         Returns:
-        - AttributeDto: AttributeDto object.
+        - AttributeDto: :class:`AttributeDto` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         mapped_entity = self.attributes_mapper.create_dto_to_entity(
             dto=dto
@@ -264,14 +271,20 @@ class AttributesService(AbstractAttributesService):
         dtos: List[AttributeCreateDto]
     ) -> List[AttributeDto]:
         """
-        Creates the new attributes.
+        Creates several attributes at once: all of them, or none.
 
         Parameters:
-        - server_id: Server ID.
-        - dtos: List of AttributeCreateDto objects.
+        - server_id: ID of the server.
+        - dtos: :class:`AttributeCreateDto` objects.
 
         Returns:
-        - List: List of AttributeDto objects.
+        - List: :class:`AttributeDto` objects.
+
+        Raises:
+        - ValidationError: If the list is empty or too long, or if a value is not valid.
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         mapped_entities = self.attributes_mapper.create_dtos_to_entities(
             dtos=dtos
@@ -297,14 +310,20 @@ class AttributesService(AbstractAttributesService):
         dto: AttributeUpdateDto
     ) -> AttributeDto:
         """
-        Updates an existing attribute.
+        Changes an attribute.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: AttributeUpdateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`AttributeUpdateDto` with the changed values.
 
         Returns:
-        - AttributeDto: AttributeDto object.
+        - AttributeDto: :class:`AttributeDto` after the change.
+
+        Raises:
+        - ValidationError: If neither a key nor a value is given, or if a value is not valid.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server or the attribute does not exist.
         """
         if dto.key is None and dto.value is None:
             raise ValidationError("At least one field (key or value) must be provided")
@@ -336,14 +355,20 @@ class AttributesService(AbstractAttributesService):
         dtos: List[AttributeUpdateDto]
     ) -> List[AttributeDto]:
         """
-        Updates an existing attributes.
+        Changes several attributes in one transaction.
 
         Parameters:
-        - server_id: Server ID.
-        - dtos: List of AttributeUpdateDto objects.
+        - server_id: ID of the server.
+        - dtos: :class:`AttributeUpdateDto` objects.
 
         Returns:
-        - List: List of AttributeDto objects.
+        - List: :class:`AttributeDto` objects.
+
+        Raises:
+        - ValidationError: If the list is empty or too long, or if a value is not valid.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server or an attribute does not exist.
         """
         mapped_entities = self.attributes_mapper.update_dtos_to_entities(
             dtos=dtos
@@ -372,14 +397,17 @@ class AttributesService(AbstractAttributesService):
         attribute_id: int
     ) -> None:
         """
-        Deletes an existing attributes.
+        Deletes an attribute.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_id: Attribute ID.
+        - server_id: ID of the server.
+        - attribute_id: ID of the attribute.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server or the attribute does not exist.
         """
         deleted_entity = await self.attributes_repository.delete_one(
             server_id=server_id,
@@ -400,14 +428,18 @@ class AttributesService(AbstractAttributesService):
         attribute_ids: List[int]
     ) -> None:
         """
-        Deletes an existing attributes.
+        Deletes several attributes in one transaction.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_ids: List of attribute IDs.
+        - server_id: ID of the server.
+        - attribute_ids: IDs of the attributes.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If the server or an attribute does not exist.
         """
         deleted_entities = await self.attributes_repository.delete_many(
             server_id=server_id,

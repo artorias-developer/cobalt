@@ -31,7 +31,7 @@ def get_application_config() -> ApplicationConfig:
     - None.
 
     Returns:
-    - ApplicationConfig: ApplicationConfig object.
+    - ApplicationConfig: :class:`ApplicationConfig` that was found.
     """
     database_url = "postgresql+asyncpg://{user}:{password}@{host}:{port}/{db}".format(
         user=getenv("POSTGRES_USER"),
@@ -89,7 +89,8 @@ def get_application_config() -> ApplicationConfig:
 
     security = SecuritySettings(
         pepper=getenv("APP_PEPPER"),
-        bcrypt_rounds=int(getenv("APP_BCRYPT_ROUNDS"))
+        bcrypt_rounds=int(getenv("APP_BCRYPT_ROUNDS")),
+        admin_password=getenv("APP_ADMIN_PASSWORD")
     )
 
     logging = LoggerSettings(

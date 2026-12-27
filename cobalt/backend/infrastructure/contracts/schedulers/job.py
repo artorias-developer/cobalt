@@ -8,13 +8,13 @@ from abc import ABC, abstractmethod
 
 class AbstractJob(ABC):
     """
-    Abstract job.
+    Task that runs on a schedule.
     """
 
     @abstractmethod
     async def run(self) -> None:
         """
-        Runs the cron job manually (immediately, once).
+        Runs the job once right now, without waiting for its time.
 
         Parameters:
         - None.
@@ -27,7 +27,7 @@ class AbstractJob(ABC):
     @abstractmethod
     async def execute(self) -> None:
         """
-        Executes the cron job logic.
+        Does the work of the job.
 
         Parameters:
         - None.

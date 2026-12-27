@@ -13,7 +13,7 @@ from presentation.ws.fastapi.v1.routers import BaseWsRouter
 
 class WsEventsRouter(AbstractWsEventsRouter, BaseWsRouter):
     """
-    Handles all WebSockets events.
+    The only WebSocket endpoint. Everything else is done by the events, see :meth:`EventsManager.handler`.
     """
     router: APIRouter
     events_manager: AbstractEventsManager
@@ -32,7 +32,7 @@ class WsEventsRouter(AbstractWsEventsRouter, BaseWsRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.

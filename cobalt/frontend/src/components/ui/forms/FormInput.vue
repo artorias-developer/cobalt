@@ -1,3 +1,10 @@
+<!--
+  - Copyright (C) 2026 Artorias
+  - Author: Artorias
+  - Repository: https://github.com/artorias-developer/cobalt
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+
 <template>
   <div class="input-wrapper">
     <FormFieldLabel
@@ -69,26 +76,18 @@ const id = Symbol()
 const isPasswordVisible = ref(false)
 
 /**
- * Whether the current field type is "password".
+ * Checks whether this is a password field, it has a button that shows the text.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: True if `type` prop equals "password".
+ * @returns `true` for `type="password"`.
  */
 const isPassword = computed((): boolean =>
   props.type === "password"
 )
 
 /**
- * Resolves the actual `type` attribute applied to the input element.
+ * Chooses the real type of the input: a visible password is a text field for the browser.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - string: The original `type` prop for non-password fields.
+ * @returns Value of the `type` attribute.
  */
 const inputType = computed((): string => {
   if (!isPassword.value) {

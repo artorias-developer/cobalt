@@ -8,7 +8,7 @@ from typing import Tuple
 
 class ContainerConstants:
     """
-    Container-related constants.
+    Names, labels and limits of the containers.
     """
     SERVER_RUNTIME_KEY: str = "cobalt_server_{server_id}"
     SERVER_INSTALLER_KEY: str = "cobalt_server_{server_id}_installer"

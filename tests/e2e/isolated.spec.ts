@@ -14,11 +14,7 @@ test.describe.configure({ mode: "default" })
 /**
  * Logs out through the menu button.
  *
- * Parameters:
- * - page: Playwright page instance.
- *
- * Returns:
- * - Promise<void>.
+ * @param page - Playwright page instance.
  */
 async function logout(page: Page): Promise<void> {
   const logoutButton = page.locator('.menu button[name="logout"]')
@@ -30,11 +26,7 @@ async function logout(page: Page): Promise<void> {
 /**
  * Opens the system tab of the settings page.
  *
- * Parameters:
- * - page: Playwright page instance.
- *
- * Returns:
- * - Promise<void>.
+ * @param page - Playwright page instance.
  */
 async function openSystemTab(page: Page): Promise<void> {
   await gotoWithRetry(page, "/settings")
@@ -69,6 +61,41 @@ test.describe("Logout", () => {
   })
 })
 
+test.describe("Ended session", () => {
+  test("Should open Login page on user delete without any action", async ({ api, browser, request }) => {
+    const role = await api.createRole(undefined, ["dashboard_view"])
+    const user = await api.createUser(undefined, role.id)
+
+    const page = await newSignedInPage(browser, user.login, user.password)
+    const connected = page.waitForEvent("websocket")
+    await gotoWithRetry(page, "/")
+    await connected
+    await expect(page.locator(".page .metrics")).toBeVisible()
+
+    const response = await request.delete(`/api/v1/users/${user.id}`)
+    expect(response.status()).toBe(204)
+
+    await expect(page).toHaveURL(/\/login/)
+    await page.context().close()
+  })
+
+  test("Should open Login page in another tab on logout", async ({ browser }) => {
+    const page = await newSignedInPage(browser, TEST_USER.login, TEST_USER.password)
+    await gotoWithRetry(page, "/")
+
+    const otherPage = await page.context().newPage()
+    const connected = otherPage.waitForEvent("websocket")
+    await gotoWithRetry(otherPage, "/")
+    await connected
+    await expect(otherPage.locator(".page .metrics")).toBeVisible()
+
+    await logout(page)
+
+    await expect(otherPage).toHaveURL(/\/login/)
+    await page.context().close()
+  })
+})
+
 test.describe("Settings page system tab", () => {
   test("Should return 204 on containers clear", async ({ page }) => {
     await openSystemTab(page)
@@ -92,5 +119,10 @@ test.describe("Settings page system tab", () => {
       "DELETE",
     )
     expect(response.status()).toBe(204)
+
+    // The session survives: the user stays signed in after a reload.
+    await expect(page.locator(".vue-notification.success")).toBeVisible()
+    await page.reload()
+    await expect(page).toHaveURL(/\/settings/)
   })
 })

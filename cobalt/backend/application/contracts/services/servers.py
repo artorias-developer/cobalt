@@ -21,7 +21,8 @@ from application.dtos import (
 
 class AbstractServersService(ABC):
     """
-    Abstract servers service.
+    Game servers. Long operations only start here and go on in an :class:`AbstractQueue`, their progress comes as live
+    states. Implemented by :class:`ServersService`.
     """
 
     @abstractmethod
@@ -30,13 +31,17 @@ class AbstractServersService(ABC):
         dto: ServersGetPageDto
     ) -> ServersPageDto:
         """
-        Gets a paginated list of servers.
+        Gets one page of servers.
 
         Parameters:
-        - dto: ServersGetPageDto object.
+        - dto: :class:`ServersGetPageDto` with the page, search and sorting.
 
         Returns:
-        - ServersPageDto: ServersPageDto object.
+        - ServersPageDto: :class:`ServersPageDto` with the rows and the total count.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         ...
 
@@ -46,13 +51,16 @@ class AbstractServersService(ABC):
         server_id: int
     ) -> ServerDto:
         """
-        Gets an existing server by ID.
+        Gets a server by the ID.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - ServerDto: ServerDto object.
+        - ServerDto: :class:`ServerDto` that was found.
+
+        Raises:
+        - NotFoundError: If the server does not exist.
         """
         ...
 
@@ -62,13 +70,21 @@ class AbstractServersService(ABC):
         dto: ServerCreateDto
     ) -> ServerDto:
         """
-        Creates a new server.
+        Creates a server and puts its installation into the queue.
 
         Parameters:
-        - dto: ServerCreateDto object.
+        - dto: :class:`ServerCreateDto` with the values of the new server.
 
         Returns:
-        - ServerDto: ServerDto object.
+        - ServerDto: :class:`ServerDto` that was created.
+
+        Raises:
+        - NotFoundError: If the game does not have this loader, if the loader does not have this version, or if the game
+          or the loader does not exist or is not enabled.
+        - UnexpectedError: If the source of the game files cannot be reached, or if the database rejects the data for an
+          unknown reason.
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another server.
         """
         ...
 
@@ -79,14 +95,24 @@ class AbstractServersService(ABC):
         dto: ServerUpgradeDto
     ) -> None:
         """
-        Upgrades an existing server.
+        Starts the upgrade of a server to a newer version. It goes on in the queue.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: ServerUpgradeDto object.
+        - server_id: ID of the server.
+        - dto: :class:`ServerUpgradeDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, if the game or the loader does not exist or is not enabled, or if
+          the loader does not have this version.
+        - ConflictError: If the server is still being installed, if the server is already being upgraded, if the server
+          is being deleted, if the game does not support upgrades, if the server already has this version, or if the
+          version is not newer than the installed one.
+        - UnexpectedError: If the source of the game files cannot be reached, or if the database rejects the data for an
+          unknown reason.
+        - ValidationError: If a value is not valid.
         """
         ...
 
@@ -97,14 +123,20 @@ class AbstractServersService(ABC):
         dto: ServerUpdateDto
     ) -> ServerDto:
         """
-        Updates an existing server.
+        Changes a server.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: ServerUpdateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`ServerUpdateDto` with the changed values.
 
         Returns:
-        - ServerDto: ServerDto object.
+        - ServerDto: :class:`ServerDto` after the change.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - ConflictError: If the name is taken by another server.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server does not exist.
         """
         ...
 
@@ -125,18 +157,36 @@ class AbstractServersService(ABC):
         ...
 
     @abstractmethod
+    async def resume_deletions(self) -> None:
+        """
+        Continues the deletions interrupted by a restart.
+
+        Parameters:
+        - None.
+
+        Returns:
+        - None.
+        """
+        ...
+
+    @abstractmethod
     async def delete_one(
         self,
         server_id: int
     ) -> None:
         """
-        Deletes an existing server.
+        Puts the deletion of a server with the containers and files into the queue.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game or the loader does not exist or is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, or if the state of a server has changed
+          in the meantime.
         """
         ...
 
@@ -146,13 +196,19 @@ class AbstractServersService(ABC):
         server_ids: List[int]
     ) -> None:
         """
-        Deletes multiple existing servers.
+        Puts the deletion of several servers with the containers and files into the queue.
 
         Parameters:
-        - server_ids: List of server IDs.
+        - server_ids: IDs of the servers.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If a server does not exist, or if the game or the loader does not exist or is not enabled.
+        - ConflictError: If a server is being installed, upgraded or deleted, or if the state of a server has changed in
+          the meantime.
         """
         ...
 
@@ -162,13 +218,17 @@ class AbstractServersService(ABC):
         server_id: int
     ) -> None:
         """
-        Cancels a running installation or upgrade of an existing server.
+        Cancels the installation or the upgrade that is running for a server.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game or the loader does not exist or is not enabled.
+        - ConflictError: If no installation or upgrade is running.
         """
         ...
 
@@ -178,13 +238,17 @@ class AbstractServersService(ABC):
         server_id: int
     ) -> None:
         """
-        Starts an existing server.
+        Starts the container of a server.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, or if the server is not installed.
         """
         ...
 
@@ -194,13 +258,17 @@ class AbstractServersService(ABC):
         server_id: int
     ) -> None:
         """
-        Stops an existing server.
+        Stops the container of a server and waits until the game has saved the world.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, or if the server is not installed.
         """
         ...
 
@@ -210,13 +278,17 @@ class AbstractServersService(ABC):
         server_id: int
     ) -> None:
         """
-        Restarts an existing server.
+        Stops the container of a server and starts it again.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - None.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, or if the server is not installed.
         """
         ...
 
@@ -227,14 +299,20 @@ class AbstractServersService(ABC):
         dto: ServerExecuteDto
     ) -> None:
         """
-        Executes a command inside the server container.
+        Sends a command to the console of the game. Its answer comes with the logs.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: ServerExecuteDto object.
+        - server_id: ID of the server.
+        - dto: :class:`ServerExecuteDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - ValidationError: If the command has control characters such as a line break, or if a value is not valid.
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - ConflictError: If the server is being installed, upgraded or deleted, if the server is not installed, or if
+          the server is not running.
         """
         ...
 
@@ -244,13 +322,16 @@ class AbstractServersService(ABC):
         server_id: int
     ) -> ServerStatusDto:
         """
-        Gets the server container status.
+        Gets whether the container of a server runs and the port of the server.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
-        - ServerStatusDto: ServerStatusDto object.
+        - ServerStatusDto: :class:`ServerStatusDto`.
+
+        Raises:
+        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
         """
         ...
 
@@ -260,10 +341,10 @@ class AbstractServersService(ABC):
         connection_id: int
     ) -> None:
         """
-        Subscribes to servers states.
+        Starts sending the state changes of all servers to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.
@@ -276,10 +357,10 @@ class AbstractServersService(ABC):
         connection_id: int
     ) -> None:
         """
-        Unsubscribes from servers states.
+        Stops sending the state changes of the servers to a connection.
 
         Parameters:
-        - connection_id: Connection ID.
+        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
 
         Returns:
         - None.

@@ -14,7 +14,7 @@ from application.dtos import (
 
 class AbstractSettingsRouterMapper(ABC):
     """
-    Abstract mapper for settings router.
+    Converts the settings between DTOs and schemas of the API. Implemented by :class:`SettingsRouterMapper`.
     """
 
     @abstractmethod
@@ -23,13 +23,13 @@ class AbstractSettingsRouterMapper(ABC):
         dto: SettingsDto
     ) -> Any:
         """
-        Converts SettingsDto object to schema object.
+        Converts :class:`SettingsDto` to a schema of the response.
 
         Parameters:
-        - dto: SettingsDto object.
+        - dto: :class:`SettingsDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -39,12 +39,12 @@ class AbstractSettingsRouterMapper(ABC):
         schema: Any
     ) -> SettingsUpdateDto:
         """
-        Converts schema object to SettingsUpdateDto object.
+        Converts a schema to :class:`SettingsUpdateDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - SettingsUpdateDto: SettingsUpdateDto object.
+        - SettingsUpdateDto: :class:`SettingsUpdateDto` with the same data.
         """
         ...

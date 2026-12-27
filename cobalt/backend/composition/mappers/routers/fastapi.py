@@ -34,37 +34,39 @@ from composition.dataclasses import RoutersMappersContainer
 
 def create_fastapi_attributes_router_mapper() -> AbstractAttributesRouterMapper:
     """
-    Creates the attributes router mapper.
+    Creates the attributes router mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractAttributesRouterMapper: AbstractAttributesRouterMapper object.
+    - AbstractAttributesRouterMapper: :class:`AttributesRouterMapper` that is ready to use.
     """
     return AttributesRouterMapper()
 
 def create_fastapi_auth_router_mapper() -> AbstractAuthRouterMapper:
     """
-    Creates the auth router mapper.
+    Creates the auth router mapper. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractAuthRouterMapper: AbstractAuthRouterMapper object.
+    - AbstractAuthRouterMapper: :class:`AuthRouterMapper` that is ready to use.
     """
     return AuthRouterMapper()
 
 def create_fastapi_loaders_router_mapper() -> AbstractLoadersRouterMapper:
     """
-    Creates the loaders router mapper.
+    Creates the loaders router mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractLoadersRouterMapper: AbstractLoadersRouterMapper object.
+    - AbstractLoadersRouterMapper: :class:`LoadersRouterMapper` that is ready to use.
     """
     return LoadersRouterMapper()
 
@@ -72,13 +74,14 @@ def create_fastapi_games_router_mapper(
     loaders_mapper: AbstractLoadersRouterMapper
 ) -> AbstractGamesRouterMapper:
     """
-    Creates the games router mapper.
+    Creates the games router mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - loaders_mapper: AbstractLoadersRouterMapper object.
+    - loaders_mapper: :class:`AbstractLoadersRouterMapper` for the conversions.
 
     Returns:
-    - AbstractGamesRouterMapper: AbstractGamesRouterMapper object.
+    - AbstractGamesRouterMapper: :class:`GamesRouterMapper` that is ready to use.
     """
     return GamesRouterMapper(
         loaders_mapper=loaders_mapper
@@ -86,37 +89,39 @@ def create_fastapi_games_router_mapper(
 
 def create_fastapi_logs_router_mapper() -> AbstractLogsRouterMapper:
     """
-    Creates the logs router mapper.
+    Creates the logs router mapper. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractLogsRouterMapper: AbstractLogsRouterMapper object.
+    - AbstractLogsRouterMapper: :class:`LogsRouterMapper` that is ready to use.
     """
     return LogsRouterMapper()
 
 def create_fastapi_metrics_router_mapper() -> AbstractMetricsRouterMapper:
     """
-    Creates the metrics router mapper.
+    Creates the metrics router mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractMetricsRouterMapper: AbstractMetricsRouterMapper object.
+    - AbstractMetricsRouterMapper: :class:`MetricsRouterMapper` that is ready to use.
     """
     return MetricsRouterMapper()
 
 def create_fastapi_roles_router_mapper() -> AbstractRolesRouterMapper:
     """
-    Creates the roles router mapper.
+    Creates the roles router mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractRolesRouterMapper: AbstractRolesRouterMapper object.
+    - AbstractRolesRouterMapper: :class:`RolesRouterMapper` that is ready to use.
     """
     return RolesRouterMapper()
 
@@ -126,15 +131,16 @@ def create_fastapi_servers_router_mapper(
     loaders_mapper: AbstractLoadersRouterMapper
 ) -> AbstractServersRouterMapper:
     """
-    Creates the servers router mapper.
+    Creates the servers router mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - attributes_mapper: AbstractAttributesRouterMapper object.
-    - games_mapper: AbstractGamesRouterMapper object.
-    - loaders_mapper: AbstractLoadersRouterMapper object.
+    - attributes_mapper: :class:`AbstractAttributesRouterMapper` for the conversions.
+    - games_mapper: :class:`AbstractGamesRouterMapper` for the conversions.
+    - loaders_mapper: :class:`AbstractLoadersRouterMapper` for the conversions.
 
     Returns:
-    - AbstractServersRouterMapper: AbstractServersRouterMapper object.
+    - AbstractServersRouterMapper: :class:`ServersRouterMapper` that is ready to use.
     """
     return ServersRouterMapper(
         attributes_mapper=attributes_mapper,
@@ -144,13 +150,14 @@ def create_fastapi_servers_router_mapper(
 
 def create_fastapi_settings_router_mapper() -> AbstractSettingsRouterMapper:
     """
-    Creates the settings router mapper.
+    Creates the settings router mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractSettingsRouterMapper: AbstractSettingsRouterMapper object.
+    - AbstractSettingsRouterMapper: :class:`SettingsRouterMapper` that is ready to use.
     """
     return SettingsRouterMapper()
 
@@ -159,14 +166,15 @@ def create_fastapi_users_router_mapper(
     settings_mapper: AbstractSettingsRouterMapper
 ) -> AbstractUsersRouterMapper:
     """
-    Creates the users router mapper.
+    Creates the users router mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
-    - roles_mapper: AbstractRolesRouterMapper object.
-    - settings_mapper: AbstractSettingsRouterMapper object.
+    - roles_mapper: :class:`AbstractRolesRouterMapper` for the conversions.
+    - settings_mapper: :class:`AbstractSettingsRouterMapper` for the conversions.
 
     Returns:
-    - AbstractUsersRouterMapper: AbstractUsersRouterMapper object.
+    - AbstractUsersRouterMapper: :class:`UsersRouterMapper` that is ready to use.
     """
     return UsersRouterMapper(
         roles_mapper=roles_mapper,
@@ -175,25 +183,26 @@ def create_fastapi_users_router_mapper(
 
 def create_fastapi_files_router_mapper() -> AbstractFilesRouterMapper:
     """
-    Creates the files router mapper.
+    Creates the files router mapper. It is called once while the application is built, see
+    :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - AbstractFilesRouterMapper: AbstractFilesRouterMapper object.
+    - AbstractFilesRouterMapper: :class:`FilesRouterMapper` that is ready to use.
     """
     return FilesRouterMapper()
 
 def create_fastapi_routers_mappers() -> RoutersMappersContainer:
     """
-    Creates the routers mappers.
+    Creates the routers mappers. It is called once while the application is built, see :class:`ApplicationContainer`.
 
     Parameters:
     - None.
 
     Returns:
-    - RoutersMappersContainer: RoutersMappersContainer object.
+    - RoutersMappersContainer: :class:`RoutersMappersContainer` that is ready to use.
     """
     attributes_router_mapper = create_fastapi_attributes_router_mapper()
 

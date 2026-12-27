@@ -7,3 +7,4 @@
 
 export * from "./game-modules"
 export * from "./providers"
+export * from "./websocket"

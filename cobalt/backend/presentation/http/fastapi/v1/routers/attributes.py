@@ -28,7 +28,8 @@ from presentation.http.fastapi.v1.schemas import (
 
 class HttpAttributesRouter(AbstractHttpAttributesRouter, HttpBaseRouter):
     """
-    Handles HTTP routes for attributes operations.
+    HTTP endpoints of the attributes. The router checks the permissions and converts the data, the work is done by
+    :class:`AbstractAttributesService`.
     """
     router: APIRouter
     attributes_service: AbstractAttributesService
@@ -49,7 +50,7 @@ class HttpAttributesRouter(AbstractHttpAttributesRouter, HttpBaseRouter):
 
     def register(self) -> None:
         """
-        Registers all handlers.
+        Registers the handlers of this class.
 
         Parameters:
         - None.
@@ -185,14 +186,18 @@ class HttpAttributesRouter(AbstractHttpAttributesRouter, HttpBaseRouter):
         schema: AttributesGetPageSchema = Depends()
     ) -> AttributesPageSchema:
         """
-        Gets a paginated list of attributes.
+        Gets one page of attributes. See :meth:`AbstractAttributesService.get_page`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: AttributesGetPageSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`AttributesGetPageSchema` with the page, search and sorting.
 
         Returns:
-        - AttributesPageSchema: AttributesPageSchema object.
+        - AttributesPageSchema: :class:`AttributesPageSchema` with the rows and the total count.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the page is empty.
         """
         request_dto = self.attributes_mapper.get_page_schema_to_dto(
             schema=schema
@@ -213,14 +218,17 @@ class HttpAttributesRouter(AbstractHttpAttributesRouter, HttpBaseRouter):
         attribute_id: int
     ) -> AttributeSchema:
         """
-        Gets an existing attribute.
+        Gets an attribute by the ID. See :meth:`AbstractAttributesService.get_one_by_id`.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_id: Attribute ID.
+        - server_id: ID of the server.
+        - attribute_id: ID of the attribute.
 
         Returns:
-        - AttributeSchema: AttributeSchema object.
+        - AttributeSchema: :class:`AttributeSchema` that was found.
+
+        Raises:
+        - NotFoundError: If the server or the attribute does not exist.
         """
         response_dto = await self.attributes_service.get_one_by_id(
             server_id=server_id,
@@ -237,14 +245,20 @@ class HttpAttributesRouter(AbstractHttpAttributesRouter, HttpBaseRouter):
         schema: AttributeCreateSchema = Body(...)
     ) -> AttributeSchema:
         """
-        Creates a new attribute.
+        Creates an attribute. See :meth:`AbstractAttributesService.create_one`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: AttributeCreateSchema objects.
+        - server_id: ID of the server.
+        - schema: :class:`AttributeCreateSchema` objects.
 
         Returns:
-        - AttributeSchema: AttributeSchema object.
+        - AttributeSchema: :class:`AttributeSchema` that was created.
+
+        Raises:
+        - ValidationError: If a value is not valid.
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         request_dto = self.attributes_mapper.create_schema_to_dto(
             schema=schema
@@ -265,14 +279,20 @@ class HttpAttributesRouter(AbstractHttpAttributesRouter, HttpBaseRouter):
         schemas: List[AttributeCreateSchema] = Body(...)
     ) -> List[AttributeSchema]:
         """
-        Creates the new attributes.
+        Creates several attributes at once: all of them, or none. See :meth:`AbstractAttributesService.create_many`.
 
         Parameters:
-        - server_id: Server ID.
-        - schemas: List of AttributeCreateSchema objects.
+        - server_id: ID of the server.
+        - schemas: :class:`AttributeCreateSchema` objects.
 
         Returns:
-        - List: List of AttributeSchema objects.
+        - List: :class:`AttributeSchema` objects.
+
+        Raises:
+        - ValidationError: If the list is empty or too long, or if a value is not valid.
+        - NotFoundError: If the server does not exist.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
         """
         request_dtos = self.attributes_mapper.create_schemas_to_dtos(
             schemas=schemas
@@ -294,15 +314,21 @@ class HttpAttributesRouter(AbstractHttpAttributesRouter, HttpBaseRouter):
         schema: AttributeUpdateSchema = Body(...)
     ) -> AttributeSchema:
         """
-        Updates an existing attribute.
+        Changes an attribute. See :meth:`AbstractAttributesService.update_one`.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_id: Attribute ID.
-        - schema: AttributeUpdateSchema object.
+        - server_id: ID of the server.
+        - attribute_id: ID of the attribute.
+        - schema: :class:`AttributeUpdateSchema` with the changed values.
 
         Returns:
-        - AttributeSchema: AttributeSchema object.
+        - AttributeSchema: :class:`AttributeSchema` after the change.
+
+        Raises:
+        - ValidationError: If neither a key nor a value is given, or if a value is not valid.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server or the attribute does not exist.
         """
         request_dto = self.attributes_mapper.update_schema_to_dto(
             attribute_id=attribute_id,
@@ -324,14 +350,20 @@ class HttpAttributesRouter(AbstractHttpAttributesRouter, HttpBaseRouter):
         schemas: List[AttributesUpdateSchema] = Body(...)
     ) -> List[AttributeSchema]:
         """
-        Updates an existing attributes.
+        Changes several attributes in one transaction. See :meth:`AbstractAttributesService.update_many`.
 
         Parameters:
-        - server_id: Server ID.
-        - schemas: List of AttributesUpdateSchema objects.
+        - server_id: ID of the server.
+        - schemas: :class:`AttributesUpdateSchema` objects.
 
         Returns:
-        - List: List of AttributeSchema objects.
+        - List: :class:`AttributeSchema` objects.
+
+        Raises:
+        - ValidationError: If the list is empty or too long, or if a value is not valid.
+        - ConflictError: If the server already has an attribute with this key.
+        - UnexpectedError: If the database rejects the data for an unknown reason.
+        - NotFoundError: If the server or an attribute does not exist.
         """
         request_dtos = self.attributes_mapper.update_schemas_to_dtos(
             schemas=schemas
@@ -352,14 +384,17 @@ class HttpAttributesRouter(AbstractHttpAttributesRouter, HttpBaseRouter):
         attribute_id: int
     ) -> Response:
         """
-        Deletes an existing attribute.
+        Deletes an attribute. See :meth:`AbstractAttributesService.delete_one`.
 
         Parameters:
-        - server_id: Server ID.
-        - attribute_id: Attribute ID.
+        - server_id: ID of the server.
+        - attribute_id: ID of the attribute.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - NotFoundError: If the server or the attribute does not exist.
         """
         await self.attributes_service.delete_one(
             server_id=server_id,
@@ -376,14 +411,18 @@ class HttpAttributesRouter(AbstractHttpAttributesRouter, HttpBaseRouter):
         schema: AttributesDeleteSchema = Body(...)
     ) -> Response:
         """
-        Deletes an existing attributes.
+        Deletes several attributes in one transaction. See :meth:`AbstractAttributesService.delete_many`.
 
         Parameters:
-        - server_id: Server ID.
-        - schema: AttributesDeleteSchema object.
+        - server_id: ID of the server.
+        - schema: :class:`AttributesDeleteSchema`.
 
         Returns:
-        - Response: Response object.
+        - Response: Empty response with the status 204.
+
+        Raises:
+        - ValidationError: If the list is empty or too long.
+        - NotFoundError: If the server or an attribute does not exist.
         """
         await self.attributes_service.delete_many(
             server_id=server_id,

@@ -15,7 +15,7 @@ from application.contracts.loggers import AbstractLogger
 
 class BcryptHasher(AbstractHasher):
     """
-    Bcrypt hasher.
+    Hasher built on bcrypt with a salt of the user and a pepper of the installation.
     """
     logger: AbstractLogger
     pepper: str
@@ -41,7 +41,7 @@ class BcryptHasher(AbstractHasher):
 
         Parameters:
         - password: Password to prepare.
-        - salt: Secret salt.
+        - salt: Salt of the user.
 
         Returns:
         - bytes: SHA256 hash of the password with pepper and salt.
@@ -50,6 +50,7 @@ class BcryptHasher(AbstractHasher):
         peppered_hash = sha256(peppered_password).hexdigest()
 
         salted_hash = f"{salt}{peppered_hash}".encode("utf-8")
+        # bcrypt uses no more than 72 bytes, the digest is always shorter.
         return sha256(salted_hash).hexdigest().encode("utf-8")
 
     def generate_salt(
@@ -57,7 +58,7 @@ class BcryptHasher(AbstractHasher):
         length: int = 32
     ) -> str:
         """
-        Generates a random hex salt of given length in bytes.
+        Generates a random salt.
 
         Parameters:
         - length: Length in bytes.
@@ -76,8 +77,8 @@ class BcryptHasher(AbstractHasher):
         Hashes a plain text using salt + pepper + SHA256 + bcrypt.
 
         Parameters:
-        - plain: Plain text to hash.
-        - salt: Secret salt.
+        - plain: Password as it was typed.
+        - salt: Salt of the user.
 
         Returns:
         - str: Hashed text.
@@ -87,6 +88,7 @@ class BcryptHasher(AbstractHasher):
             salt=salt
         )
 
+        # bcrypt is slow on purpose and would block the event loop.
         bcrypt_hash = await to_thread(
             hashpw,
             sha256_hash,
@@ -102,12 +104,12 @@ class BcryptHasher(AbstractHasher):
         salt: str
     ) -> bool:
         """
-        Verifies a plain text against the hash.
+        Checks a password against its hash.
 
         Parameters:
-        - plain: Plain text to verify.
-        - hashed: Hashed version of the plain text.
-        - salt: Secret salt.
+        - plain: Password as it was typed.
+        - hashed: Stored hash.
+        - salt: Salt of the user.
 
         Returns:
         - bool: True if plain text matches hash.
@@ -117,6 +119,7 @@ class BcryptHasher(AbstractHasher):
             salt=salt
         )
 
+        # bcrypt is slow on purpose and would block the event loop.
         return await to_thread(
             checkpw,
             sha256_hash,

@@ -8,7 +8,7 @@ from enum import StrEnum
 
 class IntegrityCodesEnum(StrEnum):
     """
-    Integrity error codes enum.
+    Postgres codes of the integrity errors.
     """
     UNIQUE_VIOLATION = "23505"
     FOREIGN_KEY_VIOLATION = "23503"

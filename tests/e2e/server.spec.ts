@@ -6,21 +6,19 @@
  */
 
 import type { Page, Response } from "@playwright/test"
-import { test, expect, uniqueFileName, type ServerData } from "./helpers/fixtures.js"
+import { test, expect, uniqueFileName, uniqueName, type ServerData } from "./helpers/fixtures.js"
 import { gotoWithRetry, waitForApi, clickAndWaitForApi, createZip } from "./helpers/api.js"
+import { emptyMetricHistory, expectLiveChart, trackMetric } from "./helpers/live.js"
 
 const FILES_API = /\/files(\/|$|\?)/
 
 /**
  * Creates a file or directory through the file-create popup.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - name: Name of the file or directory to create.
- * - type: "file" | "directory" - entry type to create.
- *
- * Returns:
- * - Promise<Response>: the API response for the create request.
+ * @param page - Playwright page instance.
+ * @param name - Name of the file or directory to create.
+ * @param type - entry type to create.
+ * @returns the API response for the create request.
  */
 async function createFile(
   page: Page,
@@ -49,12 +47,9 @@ async function createFile(
 /**
  * Finds a table row by file or directory name.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - name: File or directory name to locate.
- *
- * Returns:
- * - Locator: locator for the matching row.
+ * @param page - Playwright page instance.
+ * @param name - File or directory name to locate.
+ * @returns locator for the matching row.
  */
 async function getFileRow(page: Page, name: string) {
   return page.locator("tr").filter({
@@ -65,12 +60,8 @@ async function getFileRow(page: Page, name: string) {
 /**
  * Opens the actions menu for a given file row.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - name: File or directory name.
- *
- * Returns:
- * - Promise<void>.
+ * @param page - Playwright page instance.
+ * @param name - File or directory name.
  */
 async function openFileActions(page: Page, name: string) {
   const row = await getFileRow(page, name)
@@ -80,12 +71,8 @@ async function openFileActions(page: Page, name: string) {
 /**
  * Selects a file row via its checkbox.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - name: File or directory name.
- *
- * Returns:
- * - Promise<void>.
+ * @param page - Playwright page instance.
+ * @param name - File or directory name.
  */
 async function selectFile(page: Page, name: string) {
   const row = await getFileRow(page, name)
@@ -95,12 +82,8 @@ async function selectFile(page: Page, name: string) {
 /**
  * Opens the server page directly by its URL.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - server: Server to open.
- *
- * Returns:
- * - Promise<void>.
+ * @param page - Playwright page instance.
+ * @param server - Server to open.
  */
 async function openServerPage(page: Page, server: ServerData): Promise<void> {
   await gotoWithRetry(page, `/servers/${server.gameName}/${server.id}`)
@@ -114,12 +97,8 @@ async function openServerPage(page: Page, server: ServerData): Promise<void> {
 /**
  * Opens the server page and switches to the files tab.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - server: Server to open.
- *
- * Returns:
- * - Promise<void>.
+ * @param page - Playwright page instance.
+ * @param server - Server to open.
  */
 async function openFilesTab(page: Page, server: ServerData): Promise<void> {
   await openServerPage(page, server)
@@ -134,12 +113,8 @@ async function openFilesTab(page: Page, server: ServerData): Promise<void> {
 /**
  * Opens a directory by clicking its row.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - name: Directory name.
- *
- * Returns:
- * - Promise<void>.
+ * @param page - Playwright page instance.
+ * @param name - Directory name.
  */
 async function openDirectory(page: Page, name: string): Promise<void> {
   const row = await getFileRow(page, name)
@@ -149,12 +124,9 @@ async function openDirectory(page: Page, name: string): Promise<void> {
 /**
  * Fills the move popup destination and submits it.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - destination: Destination directory path.
- *
- * Returns:
- * - Promise<Response>: the API response for the move request.
+ * @param page - Playwright page instance.
+ * @param destination - Destination directory path.
+ * @returns the API response for the move request.
  */
 async function submitMove(page: Page, destination: string): Promise<Response> {
   await page.locator('input[name="file-move-destination"]').fill(destination)
@@ -164,12 +136,9 @@ async function submitMove(page: Page, destination: string): Promise<Response> {
 /**
  * Sends a server command through the console input.
  *
- * Parameters:
- * - page: Playwright page instance.
- * - command: Command to send.
- *
- * Returns:
- * - Promise<Response>: the API response for the execute request.
+ * @param page - Playwright page instance.
+ * @param command - Command to send.
+ * @returns the API response for the execute request.
  */
 async function sendServerCommand(page: Page, command: string): Promise<Response> {
   const consoleInput = page.locator('input[name="server-console"]')
@@ -288,6 +257,50 @@ test.describe("Server page files tab", () => {
 
     await expect(page.locator(".editor")).not.toBeVisible()
     await expect(await getFileRow(page, file)).toBeVisible()
+  })
+
+  test("Should ask before losing unsaved file changes", async ({ page, api, server }) => {
+    const file = uniqueFileName("file.txt")
+
+    await api.createFile(server.id, `/${file}`)
+    await openFilesTab(page, server)
+
+    await openFileActions(page, file)
+    await page.locator('button[name="file-open"]').click()
+    await page.locator(".editor .cm-content").click()
+    await page.keyboard.type("changed")
+
+    const confirmButton = page.locator('button[name="confirm"]')
+
+    await page.locator('.menu a[aria-label="servers"]').click()
+    await expect(confirmButton).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(confirmButton).not.toBeVisible()
+    await expect(page.locator(".editor")).toContainText("changed")
+
+    await page.locator('button[name="file-close"]').click()
+    await confirmButton.click()
+    await expect(page.locator(".editor")).not.toBeVisible()
+  })
+
+  test("Should close the file editor without questions after save", async ({ page, api, server }) => {
+    const file = uniqueFileName("file.txt")
+
+    await api.createFile(server.id, `/${file}`)
+    await openFilesTab(page, server)
+
+    await openFileActions(page, file)
+    await page.locator('button[name="file-open"]').click()
+    await page.locator(".editor .cm-content").click()
+    await page.keyboard.type("changed")
+
+    const response = await clickAndWaitForApi(page, 'button[name="file-save"]', FILES_API, "PUT")
+    expect(response.status()).toBe(204)
+    await expect(page.locator('button[name="file-save"]')).toBeEnabled()
+
+    await page.locator('button[name="file-close"]').click()
+
+    await expect(page.locator(".editor")).not.toBeVisible()
   })
 
   test("Should return 204 on file rename", async ({ page, api, server }) => {
@@ -537,12 +550,12 @@ test.describe("Server page overview tab", () => {
     expect(response.status()).toBe(204)
   })
 
-  test("Should return 500 on server command with stopped server", async ({ page, api, server }) => {
+  test("Should return 409 on server command with stopped server", async ({ page, api, server }) => {
     await api.stopServer(server.id)
     await openServerPage(page, server)
 
     const response = await sendServerCommand(page, "/help")
-    expect(response.status()).toBe(500)
+    expect(response.status()).toBe(409)
   })
 
   test("Should return 204 on server stop", async ({ page, api, server }) => {
@@ -598,4 +611,42 @@ test.describe("Server page overview tab", () => {
     )
     expect(response.status()).toBe(204)
   })
+})
+
+test.describe("Server page live data", () => {
+  test("Should show the answer to a server command in the console", async ({ page, api, server }) => {
+    await api.startServer(server.id)
+    await openServerPage(page, server)
+
+    // The game repeats an unknown command in its answer.
+    const command = uniqueName("command")
+    await sendServerCommand(page, command)
+
+    await expect(page.locator("section.console .item:visible", { hasText: command })).toHaveCount(1)
+  })
+
+  test("Should show the logs again after a reload", async ({ page, api, server }) => {
+    await api.startServer(server.id)
+    await openServerPage(page, server)
+
+    const command = uniqueName("command")
+    const answer = page.locator("section.console .item:visible", { hasText: command })
+    await sendServerCommand(page, command)
+    await expect(answer).toHaveCount(1)
+
+    await page.reload()
+    await expect(answer).toHaveCount(1)
+  })
+
+  for (const metric of ["cpu", "ram"] as const) {
+    test(`Should add live ${metric} values to the chart`, async ({ page, api, server }) => {
+      await api.startServer(server.id)
+
+      const getValue = trackMetric(page, `server_${metric}_metric`)
+      await emptyMetricHistory(page, metric)
+      await openServerPage(page, server)
+
+      await expectLiveChart(page, metric, getValue)
+    })
+  }
 })

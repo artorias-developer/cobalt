@@ -12,7 +12,7 @@ from infrastructure.schedulers.apscheduler.jobs import BaseApschedulerJob
 
 class FailedServersCheckerJob(BaseApschedulerJob):
     """
-    Job for checking failed servers.
+    Finds servers whose installation or upgrade takes too long, see :meth:`AbstractServersService.fail_stuck`.
     """
     _STUCK_TIMEOUT: ClassVar[timedelta] = timedelta(hours=3)
 
@@ -29,8 +29,8 @@ class FailedServersCheckerJob(BaseApschedulerJob):
 
     async def execute(self) -> None:
         """
-        Marks servers that have been installing or upgrading for longer than the timeout as
-        INSTALL_FAILED (or UPGRADE_FAILED).
+        Marks servers that have been installing or upgrading for longer than the timeout as INSTALL_FAILED (or
+        UPGRADE_FAILED).
 
         Parameters:
         - None.

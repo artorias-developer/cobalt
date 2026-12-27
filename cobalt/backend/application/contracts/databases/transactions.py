@@ -14,7 +14,8 @@ AbstractRepository = TypeVar("AbstractRepository")
 
 class AbstractTransactionsManager(ABC):
     """
-    Abstract class for database transactions manager.
+    Transaction around several repository calls: they are committed together or not at all. Implemented by
+    :class:`TransactionsManager`.
     """
     logger: AbstractLogger
 
@@ -30,8 +31,8 @@ class AbstractTransactionsManager(ABC):
         """
         Returns the session of the transaction active in the current context.
 
-        The manager may be shared between concurrent tasks, so the session
-        must be bound to the execution context, not to the manager instance.
+        The manager may be shared between concurrent tasks, so the session must be bound to the execution context, not
+        to the manager instance.
 
         Parameters:
         - None.

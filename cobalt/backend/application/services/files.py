@@ -4,10 +4,13 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from asyncio import to_thread
+from contextlib import suppress
 from datetime import datetime, timezone
-from os import O_NOFOLLOW, open as open_descriptor, scandir, stat_result
+from functools import partial
+from os import O_EXCL, O_NOFOLLOW, fchmod, fchown, open as open_descriptor, scandir, stat_result
 from pathlib import Path, PurePosixPath
-from stat import S_ISDIR, S_ISREG
+from secrets import token_hex
+from stat import S_IMODE, S_ISDIR, S_ISREG
 from typing import List, AsyncIterable, Optional, Tuple
 
 from aioshutil import copytree, rmtree, move, copy2
@@ -42,10 +45,12 @@ from application.dtos import (
 
 class FilesService(AbstractFilesService):
     """
-    Server filesystem service.
+    Files of the game servers. Every path from a request is resolved inside the server root first, so nothing outside it
+    can be read or changed.
     """
     _MAX_FILE_READ_SIZE = 1 * 1024 * 1024
     _NEW_FILE_MODE = 0o666
+    _TEMPORARY_FILE_NAME = ".cobalt-{token}.tmp"
 
     app_containers_dir: Path
     archives_manager: AbstractArchivesManager
@@ -66,7 +71,7 @@ class FilesService(AbstractFilesService):
         Returns the resolved absolute root path for the given server container.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
 
         Returns:
         - Path: Resolved absolute root path.
@@ -87,7 +92,7 @@ class FilesService(AbstractFilesService):
         Resolves and validates that the given relative path stays within the server root.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
         - relative_path: Relative path from the server root.
         - allow_root: Whether the server root itself is an acceptable result.
 
@@ -116,20 +121,20 @@ class FilesService(AbstractFilesService):
         """
         Resolves the parent directory of the given relative path and keeps the last component as it is.
 
-        Operations on an entry itself (delete, rename, move, duplicate) use this path, so a symbolic link
-        is handled as the link and never as its target. The parent must stay within the server root and
-        the entry can never be the root itself.
+        Operations on an entry itself (delete, rename, move, duplicate) use this path, so a symbolic link is handled as
+        the link and never as its target. The parent must stay within the server root and the entry can never be the
+        root itself.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
         - relative_path: Relative path from the server root.
 
         Returns:
         - Path: Absolute path of the entry.
 
         Raises:
-        - PermissionsError: If the parent escapes the server root, the path is the root or its last
-          component is not a plain name.
+        - PermissionsError: If the parent escapes the server root, the path is the root or its last component is not a
+          plain name.
         """
         relative = PurePosixPath("/" + relative_path.lstrip("/"))
 
@@ -143,36 +148,90 @@ class FilesService(AbstractFilesService):
         return parent / relative.name
 
     @staticmethod
-    def _open_for_writing(
+    def _open_temporary_file(
         file_path: str,
-        flags: int
+        flags: int,
+        replaced_stat: Optional[stat_result]
     ) -> int:
         """
-        Opens a file for writing without following a symbolic link in its last component.
+        Creates a temporary file with the mode and the owner of the file it is going to replace.
 
-        Used as the `opener` of `open`: if the file is (or was replaced by) a symbolic link,
-        opening fails instead of writing through the link. New files get the same mode as with
-        plain `open` (0o666 minus the umask).
+        Used as the `opener` of `open`. It never opens an existing file or follows a symbolic link. Without a file to
+        replace it gets the same mode as with plain `open` (0o666 minus the umask).
 
         Parameters:
         - file_path: File path.
         - flags: Flags from `open`.
+        - replaced_stat: Stat of the file to replace, None for a new file.
 
         Returns:
         - int: File descriptor.
         """
-        return open_descriptor(file_path, flags | O_NOFOLLOW, FilesService._NEW_FILE_MODE)
+        descriptor = open_descriptor(file_path, flags | O_EXCL | O_NOFOLLOW, FilesService._NEW_FILE_MODE)
+
+        if replaced_stat is not None:
+            # Only root can give a file to another user.
+            with suppress(PermissionError):
+                fchown(descriptor, replaced_stat.st_uid, replaced_stat.st_gid)
+
+            # After fchown, which clears the setuid and setgid bits.
+            with suppress(PermissionError):
+                fchmod(descriptor, S_IMODE(replaced_stat.st_mode))
+
+        return descriptor
+
+    async def _write_file(
+        self,
+        target: Path,
+        chunks: AsyncIterable[bytes]
+    ) -> None:
+        """
+        Writes a file through a temporary file in the same directory, which replaces the target only when everything is
+        written: an interrupted write leaves the old file untouched. An existing symbolic link is replaced, never
+        written through.
+
+        Parameters:
+        - target: Absolute path of the file.
+        - chunks: Content of the file.
+
+        Returns:
+        - None.
+        """
+        try:
+            target_stat = await os.stat(target, follow_symlinks=False)
+        except FileNotFoundError:
+            target_stat = None
+
+        replaced_stat = target_stat if target_stat and S_ISREG(target_stat.st_mode) else None
+        temporary = target.parent / self._TEMPORARY_FILE_NAME.format(token=token_hex(8))
+
+        try:
+            async with open(
+                temporary,
+                mode="wb",
+                opener=partial(self._open_temporary_file, replaced_stat=replaced_stat)
+            ) as file:
+                async for chunk in chunks:
+                    await file.write(chunk)
+
+            await os.replace(temporary, target)
+        finally:
+            # Still there only if the write was interrupted.
+            with suppress(FileNotFoundError):
+                await os.unlink(temporary)
 
     @staticmethod
     def _validate_name(
         name: str
     ) -> None:
         """
-        Validates that the given value is a plain file or directory name
-        (no separators, no traversal components).
+        Validates that the given value is a plain file or directory name (no separators, no traversal components).
 
         Parameters:
         - name: File or directory name.
+
+        Returns:
+        - None.
 
         Raises:
         - PermissionsError: If the name is not a plain name.
@@ -195,7 +254,7 @@ class FilesService(AbstractFilesService):
         Returns the file extension without the leading dot, or None for directories.
 
         Parameters:
-        - path: Path object.
+        - file_path: Path of the file.
 
         Returns:
         - str: File extension.
@@ -214,14 +273,13 @@ class FilesService(AbstractFilesService):
         follow_symlinks: bool = False
     ) -> List[Path]:
         """
-        Resolves and validates that all given relative paths exist.
-        The server root itself is not accepted.
+        Resolves and validates that all given relative paths exist. The server root itself is not accepted.
 
         Parameters:
-        - server_id: Server ID.
+        - server_id: ID of the server.
         - relative_paths: List of relative paths to resolve.
-        - follow_symlinks: Resolve symbolic links to their targets (reading content); by default the
-          entries themselves are returned (changing entries), see `_resolve_entry_path`.
+        - follow_symlinks: Resolve symbolic links to their targets (reading content); by default the entries themselves
+          are returned (changing entries), see :meth:`_resolve_entry_path`.
 
         Returns:
         - List: List of absolute paths.
@@ -254,8 +312,8 @@ class FilesService(AbstractFilesService):
         """
         Lists a directory with the stat of every entry; blocking, run it in a worker thread.
 
-        Entries are stat'ed through `DirEntry.stat()` (symlinks followed, as before); entries that
-        vanish or whose link target is missing are skipped.
+        Entries are stat'ed through `DirEntry.stat()` (symlinks followed, as before); entries that vanish or cannot be
+        read (a link to a missing file or to itself) are skipped.
 
         Parameters:
         - target: Directory path.
@@ -273,7 +331,7 @@ class FilesService(AbstractFilesService):
             for entry in iterator:
                 try:
                     entry_stat = entry.stat()
-                except FileNotFoundError:
+                except OSError:
                     continue
 
                 entries.append((Path(entry.path), entry_stat, S_ISDIR(entry_stat.st_mode)))
@@ -286,14 +344,18 @@ class FilesService(AbstractFilesService):
         dto: FilesGetListDto
     ) -> FilesListDto:
         """
-        Gets a list of files in the given directory.
+        Lists a directory, directories first.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesListDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesListDto`.
 
         Returns:
-        - FilesListDto: FilesListDto object.
+        - FilesListDto: :class:`FilesListDto` that was found.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - NotFoundError: If the path does not exist, or if the path is not a directory.
         """
         root = self._get_server_root(server_id)
         target = self._resolve_path(server_id, dto.path)
@@ -344,14 +406,19 @@ class FilesService(AbstractFilesService):
         dto: FileGetContentDto
     ) -> FileContentDto:
         """
-        Gets the content of a file.
+        Reads a text file for the editor.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FileGetContentDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FileGetContentDto`.
 
         Returns:
-        - FileContentDto: FileContentDto object.
+        - FileContentDto: :class:`FileContentDto` that was found.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - NotFoundError: If the file does not exist, or if the path is not a file.
+        - ConflictError: If the file is too large for the editor.
         """
         root = self._get_server_root(server_id)
         target = self._resolve_path(server_id, dto.path)
@@ -392,24 +459,61 @@ class FilesService(AbstractFilesService):
         """
         Saves the content of an existing file. Does not create the file if it is missing.
 
+        The line endings of the file are kept. A file that is not UTF-8 text is not saved: its content was already
+        damaged when it was read for the editor.
+
         Parameters:
-        - server_id: Server ID.
-        - dto: FileSaveContentDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FileSaveContentDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - NotFoundError: If the file does not exist, or if the path is not a file.
+        - ConflictError: If the file is not UTF-8 text, or if the file is too large for the editor.
         """
         target = self._resolve_path(server_id, dto.path)
 
         try:
-            async with open(target, mode="r+", encoding="utf-8") as file:
-                await file.seek(0)
-                await file.write(dto.content)
-                await file.truncate()
+            stat = await os.stat(target)
+
+            if not S_ISREG(stat.st_mode):
+                raise NotFoundError('Path "{path}" is not a file', path=dto.path)
+
+            if stat.st_size > self._MAX_FILE_READ_SIZE:
+                raise ConflictError('File "{path}" exceeds the read limit', path=dto.path)
+
+            async with open(target, mode="rb") as file:
+                old_content = (await file.read()).decode("utf-8")
         except FileNotFoundError:
             raise NotFoundError('File "{path}" not found', path=dto.path)
-        except IsADirectoryError:
-            raise NotFoundError('Path "{path}" is not a file', path=dto.path)
+        except UnicodeDecodeError as e:
+            raise ConflictError('File "{path}" is not UTF-8 text and cannot be edited', path=dto.path) from e
+
+        content = dto.content
+
+        # The editor returns "\n" only. In a file with mixed line endings the more frequent one wins.
+        if old_content.count("\r\n") * 2 > old_content.count("\n"):
+            content = content.replace("\r\n", "\n").replace("\n", "\r\n")
+
+        async def _chunks() -> AsyncIterable[bytes]:
+            """
+            Yields the whole text as one chunk for `_replace_file`.
+
+            Parameters:
+            - None.
+
+            Returns:
+            - None.
+            """
+            yield content.encode("utf-8")
+
+        await self._write_file(
+            target=target,
+            chunks=_chunks()
+        )
 
     async def create(
         self,
@@ -417,14 +521,18 @@ class FilesService(AbstractFilesService):
         dto: FileCreateDto
     ) -> None:
         """
-        Creates a new file or directory.
+        Creates a file with its parent directories, or a directory.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FileCreateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FileCreateDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, or if the path is the server root itself.
+        - ConflictError: If the path already exists.
         """
         target = self._resolve_path(server_id, dto.path, allow_root=False)
 
@@ -445,15 +553,21 @@ class FilesService(AbstractFilesService):
         dto: FilesUploadDto
     ) -> None:
         """
-        Uploads new files. Existing files with the same name are overwritten; an existing symbolic
-        link is replaced by the uploaded file, never written through.
+        Uploads new files. Existing files with the same name are overwritten; an existing symbolic link is replaced by
+        the uploaded file, never written through. An interrupted upload leaves the existing file untouched.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FileCreateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FileCreateDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path is not a directory, or if the path does not exist.
+        - ConflictError: If a directory has the name of an uploaded file.
         """
         destination = self._resolve_path(server_id, dto.path)
 
@@ -466,13 +580,14 @@ class FilesService(AbstractFilesService):
         for filename, chunks in dto.files:
             target = destination / filename
 
-            if await os.path.islink(target):
-                await os.unlink(target)
+            if await os.path.isdir(target) and not await os.path.islink(target):
+                raise ConflictError('Path "{name}" is a directory', name=filename)
 
             try:
-                async with open(target, mode="wb", opener=self._open_for_writing) as file:
-                    async for chunk in chunks:
-                        await file.write(chunk)
+                await self._write_file(
+                    target=target,
+                    chunks=chunks
+                )
             except FileNotFoundError:
                 raise NotFoundError('Path "{path}" not found', path=dto.path)
             except IsADirectoryError:
@@ -484,14 +599,19 @@ class FilesService(AbstractFilesService):
         dto: FilesDownloadDto
     ) -> AsyncIterable[bytes]:
         """
-        Streams one or multiple files/directories as a zip archive.
+        Packs files and directories into a ZIP archive while it is being sent, so no temporary file is needed.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesDownloadDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesDownloadDto`.
 
         Returns:
         - AsyncGenerator: Zip archive byte chunks.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path does not exist.
         """
         paths = await self._collect_paths(
             server_id=server_id,
@@ -509,14 +629,22 @@ class FilesService(AbstractFilesService):
         dto: FilesMoveDto
     ) -> None:
         """
-        Moves one or multiple files/directories to the destination path.
+        Moves files and directories to another directory. It stops at the first name that is taken there, what was moved
+        before stays moved.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesMoveDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesMoveDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the destination does not exist, if the destination is not a directory, or if the path does
+          not exist.
+        - ConflictError: If a directory would be moved into itself, or if the name is taken.
         """
         destination = self._resolve_path(server_id, dto.destination_path)
 
@@ -530,6 +658,10 @@ class FilesService(AbstractFilesService):
             server_id=server_id,
             relative_paths=dto.paths
         )
+
+        for source in sources:
+            if destination.is_relative_to(source):
+                raise ConflictError('Directory "{name}" cannot be moved into itself', name=source.name)
 
         for source in sources:
             new_path = destination / source.name
@@ -548,15 +680,21 @@ class FilesService(AbstractFilesService):
         dto: FileRenameDto
     ) -> None:
         """
-        Renames a file or directory.
+        Renames a file or directory, it stays in its directory.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FileRenameDto object (dto.overwrite: replace an existing file with the new name,
-          disabled by default; directories are never overwritten).
+        - server_id: ID of the server.
+        - dto: :class:`FileRenameDto` object (dto.overwrite: replace an existing file with the new name, disabled by
+          default; directories are never overwritten).
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the name is not a plain file name, if the path is the server root itself, or if the path
+          is outside the server root.
+        - NotFoundError: If the path does not exist.
+        - ConflictError: If the name is taken, or if a directory would be overwritten.
         """
         self._validate_name(dto.name)
 
@@ -591,16 +729,20 @@ class FilesService(AbstractFilesService):
         dto: FilesDuplicateDto
     ) -> None:
         """
-        Duplicates one or multiple files/directories.
-        Symbolic links are copied as links, never followed, so a copy cannot bring in content from
-        outside the server root.
+        Duplicates one or multiple files/directories. Symbolic links are copied as links, never followed, so a copy
+        cannot bring in content from outside the server root.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesDuplicateDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesDuplicateDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path does not exist.
         """
         sources = await self._collect_paths(
             server_id=server_id,
@@ -629,14 +771,22 @@ class FilesService(AbstractFilesService):
         dto: FilesExtractDto
     ) -> None:
         """
-        Extracts a ZIP archive to the destination path.
+        Extracts a ZIP archive that is already on the server.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesExtractDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesExtractDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, if an entry
+          of the archive points outside the destination, or if an entry of the archive has a name that is not allowed.
+        - NotFoundError: If the file does not exist, if the path is not a file, or if the destination is not a
+          directory.
+        - ConflictError: If the archive is damaged or is not a ZIP file, if the archive has too many entries, if the
+          path already exists, or if the content is too large.
         """
         target = self._resolve_path(server_id, dto.path)
 
@@ -672,11 +822,16 @@ class FilesService(AbstractFilesService):
         Deletes one or multiple files/directories. A symbolic link is removed itself, its target is kept.
 
         Parameters:
-        - server_id: Server ID.
-        - dto: FilesDeleteDto object.
+        - server_id: ID of the server.
+        - dto: :class:`FilesDeleteDto`.
 
         Returns:
         - None.
+
+        Raises:
+        - PermissionsError: If the path is outside the server root, if the path is the server root itself, or if the
+          name is not a plain file name.
+        - NotFoundError: If the path does not exist.
         """
         targets = await self._collect_paths(
             server_id=server_id,

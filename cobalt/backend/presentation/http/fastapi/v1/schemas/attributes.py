@@ -15,6 +15,9 @@ from domain.enums import (
 
 
 class AttributeSchema(BaseModel):
+    """
+    Attribute of a server in a response.
+    """
     id: int = Field(
         ...,
         title="Attribute id",
@@ -66,6 +69,9 @@ class AttributeSchema(BaseModel):
     )
 
 class AttributesPageSchema(BaseModel):
+    """
+    One page of attributes with the total count in a response.
+    """
     attributes: List[AttributeSchema] = Field(
         ...,
         title="Attributes",
@@ -112,6 +118,9 @@ class AttributesPageSchema(BaseModel):
     )
 
 class AttributesGetPageSchema(BaseModel):
+    """
+    Query of a page of attributes with the page, search and sorting.
+    """
     page: int = Field(
         1,
         title="Page",
@@ -156,6 +165,9 @@ class AttributesGetPageSchema(BaseModel):
     )
 
 class AttributeCreateSchema(BaseModel):
+    """
+    Request body with the values of a new attribute of a server.
+    """
     key: str = Field(
         ...,
         title="Attribute key",
@@ -179,6 +191,9 @@ class AttributeCreateSchema(BaseModel):
     )
 
 class AttributeUpdateSchema(BaseModel):
+    """
+    Request body with the changed values of an attribute.
+    """
     key: Optional[str] = Field(
         None,
         title="Attribute key",
@@ -202,6 +217,9 @@ class AttributeUpdateSchema(BaseModel):
     )
 
 class AttributesUpdateSchema(AttributeUpdateSchema):
+    """
+    Changed values of one attribute in a request for several ones, found by its ID.
+    """
     id: int = Field(
         ...,
         title="Attribute id",
@@ -220,6 +238,9 @@ class AttributesUpdateSchema(AttributeUpdateSchema):
     )
 
 class AttributesDeleteSchema(RootModel):
+    """
+    Request body with the IDs of the attributes to delete.
+    """
     root: List[int] = Field(
         ...,
         title="Attribute ids",

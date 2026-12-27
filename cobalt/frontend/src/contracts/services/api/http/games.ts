@@ -8,30 +8,22 @@
 import type { GameEntity, GamesPageEntity, GamesPageRequest } from "@/types"
 
 /**
- * Interface for games API service operations.
- * Defines contract for managing games.
- * Implementation-agnostic - not tied to any specific HTTP client.
+ * Games the dashboard can install, with their loaders and versions. Implemented by {@link HttpGamesApiService}.
  */
 export interface IHttpGamesApiService {
   /**
-   * Gets a paginated list of games.
+   * Gets one page of games.
    *
-   * Parameters:
-   * - params: GamesPageRequest object.
-   *
-   * Returns:
-   * - Promise<GamesPageEntity>: Paginated list of games.
+   * @param params - Page, search and sorting.
+   * @returns Games of the page and the page count.
    */
   getPage(params: GamesPageRequest): Promise<GamesPageEntity>
 
   /**
-   * Gets an existing game by ID.
+   * Gets a game with its loaders and their versions.
    *
-   * Parameters:
-   * - gameId: Game ID.
-   *
-   * Returns:
-   * - Promise<GameEntity>: Game entity.
+   * @param gameId - Game ID.
+   * @returns The game.
    */
   getOne(gameId: number): Promise<GameEntity>
 }

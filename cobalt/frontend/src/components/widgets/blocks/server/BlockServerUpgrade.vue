@@ -61,6 +61,7 @@ import { useUserStore, useServerStore } from "@/stores"
 import { HTTP_SERVERS_API_SERVICE_KEY } from "@/constants"
 import { PermissionEnum, ServerStateEnum } from "@/types"
 import type { SelectOption } from "@/types"
+import { getErrorMessage } from "@/helpers"
 
 import Block from "@/components/ui/Block.vue"
 import Header from "@/components/ui/Header.vue"
@@ -87,41 +88,28 @@ const selectedVersion = ref<string>("")
 const isServerUpgrading = ref<boolean>(false)
 
 /**
- * Returns the server entity from the store for the given server ID.
+ * Gets the opened server.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - ServerEntity | null.
+ * @returns The server, or `null` until it is loaded.
  */
 const server = computed(() =>
   serverStore.getServer(props.serverId)
 )
 
 /**
- * Checks whether the server is currently in the upgrading state.
+ * Checks whether an upgrade is running.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the server is upgrading, `false` otherwise.
+ * @returns `true` in the state {@link ServerStateEnum.UPGRADING}.
  */
 const isUpgrading = computed((): boolean =>
   serverStore.getState(props.serverId) === ServerStateEnum.UPGRADING
 )
 
 /**
- * Builds the list of selectable upgrade versions from the store.
- * Only versions listed before the current one (newer) are shown.
- * If the loader only exposes a single "Latest" version, it's shown as-is.
+ * Lists the versions newer than the installed one. A loader without own versions has only `Latest`, it is always
+ * offered: the upgrade downloads the current one again.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - SelectOption[]: Available versions for upgrade.
+ * @returns Options for the select field.
  */
 const gameVersions = computed((): SelectOption[] => {
   const versions = serverStore.getLoaderVersions(props.serverId)
@@ -131,32 +119,23 @@ const gameVersions = computed((): SelectOption[] => {
   }
 
   const currentIndex = versions.findIndex(version => version === server.value?.version)
+  // The newest version comes first. A version that is not in the list any more can be replaced by any other one.
   const newerVersions = currentIndex === -1 ? versions : versions.slice(0, currentIndex)
 
   return newerVersions.map(version => ({ value: version, label: version }))
 })
 
 /**
- * Checks whether the current user has access to upgrade the server.
+ * Checks the right to use it.
  *
- * Parameters:
- * - null.
- *
- * Returns:
- * - boolean: `true` if the user has the required permission, `false` otherwise.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_UPDATE}.
  */
 const hasServerUpgradeAccess = computed((): boolean =>
   userStore.hasPermission(PermissionEnum.SERVER_UPDATE)
 )
 
 /**
- * Sends the upgrade request for the selected version and refreshes the server entity on success.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - Promise<void>.
+ * Starts the upgrade to the chosen version. Its progress comes as live states, see {@link IWsServersApiService}.
  */
 async function handleUpgrade(): Promise<void> {
   if (isServerUpgrading.value || !selectedVersion.value) return
@@ -174,10 +153,10 @@ async function handleUpgrade(): Promise<void> {
     })
 
     selectedVersion.value = ""
-  } catch (error: any) {
+  } catch (error: unknown) {
     notify({
       type: "error",
-      text: error?.response?.data?.message ?? t("servers.server.settings.upgrade.error")
+      text: getErrorMessage(error, t("servers.server.settings.upgrade.failed"))
     })
   } finally {
     isServerUpgrading.value = false

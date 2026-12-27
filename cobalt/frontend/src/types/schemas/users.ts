@@ -8,7 +8,7 @@
 import type { SortDirection } from "@/types"
 
 /**
- * Represents a paginated users list request.
+ * Query of {@link IHttpUsersApiService.getPage}. The backend fills in the values that are left out.
  */
 export interface UsersPageRequest {
   page?: number
@@ -19,7 +19,7 @@ export interface UsersPageRequest {
 }
 
 /**
- * Represents a user create request.
+ * Request body of {@link IHttpUsersApiService.createOne}.
  */
 export interface UserCreateRequest {
   login: string
@@ -28,7 +28,7 @@ export interface UserCreateRequest {
 }
 
 /**
- * Represents a user update request.
+ * Request body of {@link IHttpUsersApiService.updateOne}.
  */
 export interface UserUpdateRequest {
   login?: string

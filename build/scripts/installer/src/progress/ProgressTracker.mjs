@@ -1,23 +1,20 @@
 /*
- * Copyright (C) 2026 ArtoriasCode
- * Author: ArtoriasCode
- * Repository: https://github.com/ArtoriasCode/cobalt
+ * Copyright (C) 2026 Artorias
+ * Author: Artorias
+ * Repository: https://github.com/artorias-developer/cobalt
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 /**
- * Tracks weighted installation phases. The percentage only changes when
- * a real unit of work is reported as completed.
+ * Tracks weighted installation phases. The percentage only changes when a real unit of work is reported as completed.
+ * {@link ProgressRenderer} shows it.
  */
 export class ProgressTracker {
   /**
    * Creates a tracker from phase definitions.
    *
-   * Parameters:
-   * - phaseDefinitions (object[]): Phases with id (string), label (string) and weight (number).
-   *
-   * Returns:
-   * - ProgressTracker: A new tracker instance.
+   * @param {object[]} phaseDefinitions - Phases with id (string), label (string) and weight (number).
+   * @returns {ProgressTracker} A new tracker instance.
    */
   constructor(phaseDefinitions) {
     this.phases = phaseDefinitions.map((phaseDefinition) => ({
@@ -32,11 +29,8 @@ export class ProgressTracker {
   /**
    * Finds a phase by identifier.
    *
-   * Parameters:
-   * - phaseId (string): Phase identifier.
-   *
-   * Returns:
-   * - object: The matching phase.
+   * @param {string} phaseId - Phase identifier.
+   * @returns {object} The matching phase.
    */
   getPhase(phaseId) {
     return this.phases.find((phase) => phase.id === phaseId);
@@ -45,12 +39,9 @@ export class ProgressTracker {
   /**
    * Marks a phase as the current one.
    *
-   * Parameters:
-   * - phaseId (string): Phase identifier.
-   * - label (string|undefined): Optional replacement label.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @param {string} phaseId - Phase identifier.
+   * @param {string|undefined} label - Optional replacement label.
+   * @returns {void} Nothing.
    */
   start(phaseId, label) {
     this.currentPhaseId = phaseId;
@@ -61,12 +52,9 @@ export class ProgressTracker {
   /**
    * Sets how many units of work a phase contains.
    *
-   * Parameters:
-   * - phaseId (string): Phase identifier.
-   * - total (number): Number of units.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @param {string} phaseId - Phase identifier.
+   * @param {number} total - Number of units.
+   * @returns {void} Nothing.
    */
   setTotal(phaseId, total) {
     const phase = this.getPhase(phaseId);
@@ -77,12 +65,9 @@ export class ProgressTracker {
   /**
    * Sets completed units for a phase. Progress never moves backwards.
    *
-   * Parameters:
-   * - phaseId (string): Phase identifier.
-   * - done (number): Completed units.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @param {string} phaseId - Phase identifier.
+   * @param {number} done - Completed units.
+   * @returns {void} Nothing.
    */
   setDone(phaseId, done) {
     const phase = this.getPhase(phaseId);
@@ -92,12 +77,9 @@ export class ProgressTracker {
   /**
    * Adds completed units to a phase.
    *
-   * Parameters:
-   * - phaseId (string): Phase identifier.
-   * - amount (number): Units to add.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @param {string} phaseId - Phase identifier.
+   * @param {number} amount - Units to add.
+   * @returns {void} Nothing.
    */
   advance(phaseId, amount = 1) {
     this.setDone(phaseId, this.getPhase(phaseId).done + amount);
@@ -106,11 +88,8 @@ export class ProgressTracker {
   /**
    * Marks a phase as fully completed.
    *
-   * Parameters:
-   * - phaseId (string): Phase identifier.
-   *
-   * Returns:
-   * - void: Nothing.
+   * @param {string} phaseId - Phase identifier.
+   * @returns {void} Nothing.
    */
   finish(phaseId) {
     const phase = this.getPhase(phaseId);
@@ -120,11 +99,7 @@ export class ProgressTracker {
   /**
    * Overall completion percentage based on phase weights.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - number: A value between 0 and 100.
+   * @returns {number} A value between 0 and 100.
    */
   get percent() {
     const totalWeight = this.phases.reduce((sum, phase) => sum + phase.weight, 0);
@@ -138,11 +113,7 @@ export class ProgressTracker {
   /**
    * Human-readable description of the current activity.
    *
-   * Parameters:
-   * - null.
-   *
-   * Returns:
-   * - string: The label with counters and detail.
+   * @returns {string} The label with counters and detail.
    */
   get label() {
     const phase = this.currentPhaseId ? this.getPhase(this.currentPhaseId) : null;

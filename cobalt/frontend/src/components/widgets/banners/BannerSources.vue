@@ -30,13 +30,7 @@ import Header from "@/components/ui/Header.vue"
 import githubIcon from "@/assets/images/svg/github.svg?raw"
 
 /**
- * Opens the GitHub repository in a new tab.
- *
- * Parameters:
- * - null.
- *
- * Returns:
- * - void.
+ * Opens the repository of the project in a new tab.
  */
 function openGithub(): void {
   window.open("https://github.com/artorias-developer/cobalt", "_blank", "noopener,noreferrer")

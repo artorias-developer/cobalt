@@ -17,7 +17,7 @@ from application.dtos import (
 
 class AbstractUsersRouterMapper(ABC):
     """
-    Abstract mapper for users router.
+    Converts the users between DTOs and schemas of the API. Implemented by :class:`UsersRouterMapper`.
     """
 
     @abstractmethod
@@ -26,13 +26,13 @@ class AbstractUsersRouterMapper(ABC):
         dto: UserDto
     ) -> Any:
         """
-        Converts UserDto object to schema object.
+        Converts :class:`UserDto` to a schema of the response.
 
         Parameters:
-        - dto: UserDto object.
+        - dto: :class:`UserDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -42,13 +42,13 @@ class AbstractUsersRouterMapper(ABC):
         dto: UserDto
     ) -> Any:
         """
-        Converts UserDto object to schema object.
+        Converts :class:`UserDto` to a schema of the response.
 
         Parameters:
-        - dto: UserDto object.
+        - dto: :class:`UserDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -58,13 +58,13 @@ class AbstractUsersRouterMapper(ABC):
         dtos: List[UserDto]
     ) -> List[Any]:
         """
-        Converts UserDto objects to schema objects.
+        Converts several :class:`UserDto` to schemas of the response.
 
         Parameters:
-        - dtos: List of UserDto objects.
+        - dtos: :class:`UserDto` objects.
 
         Returns:
-        - List: List of any schema objects.
+        - List: Schemas of the response.
         """
         ...
 
@@ -74,13 +74,13 @@ class AbstractUsersRouterMapper(ABC):
         dto: UsersPageDto
     ) -> Any:
         """
-        Converts UsersPageDto object to schema object.
+        Converts :class:`UsersPageDto` to a schema of the response.
 
         Parameters:
-        - dto: UsersPageDto object.
+        - dto: :class:`UsersPageDto`.
 
         Returns:
-        - Any: Schema object.
+        - Any: Schema with the same data.
         """
         ...
 
@@ -90,13 +90,13 @@ class AbstractUsersRouterMapper(ABC):
         schema: Any
     ) -> UsersGetPageDto:
         """
-        Converts schema object to UsersGetPageDto object.
+        Converts a schema to :class:`UsersGetPageDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - UsersGetPageDto: UsersGetPageDto object.
+        - UsersGetPageDto: :class:`UsersGetPageDto` with the same data.
         """
         ...
 
@@ -106,13 +106,13 @@ class AbstractUsersRouterMapper(ABC):
         schema: Any
     ) -> UserCreateDto:
         """
-        Converts schema object to UserCreateDto object.
+        Converts a schema to :class:`UserCreateDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - UserCreateDto: UserCreateDto object.
+        - UserCreateDto: :class:`UserCreateDto` with the same data.
         """
         ...
 
@@ -122,12 +122,12 @@ class AbstractUsersRouterMapper(ABC):
         schema: Any
     ) -> UserUpdateDto:
         """
-        Converts schema object to UserUpdateDto object.
+        Converts a schema to :class:`UserUpdateDto`.
 
         Parameters:
-        - schema: Schema object.
+        - schema: Validated data of the request.
 
         Returns:
-        - UserUpdateDto: UserUpdateDto object.
+        - UserUpdateDto: :class:`UserUpdateDto` with the same data.
         """
         ...
