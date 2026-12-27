@@ -129,3 +129,32 @@ class TestCancel:
 
     async def test_unknown_key_does_nothing(self, queue):
         await queue.cancel(task_key="servers:404")
+
+
+class TestClose:
+    async def test_waits_for_cleanup_of_running_task_and_drops_waiting(self, queue):
+        started = Event()
+        finished = []
+
+        async def running():
+            try:
+                started.set()
+                await Event().wait()
+            finally:
+                await sleep(0.05)
+                finished.append("cleanup")
+
+        async def waiting():
+            finished.append("waiting")
+
+        await queue.enqueue(running)
+        await queue.enqueue(waiting)
+        await wait_for(started.wait(), timeout=2)
+
+        await wait_for(queue.close(), timeout=2)
+        await sleep(0.05)
+
+        assert finished == ["cleanup"]
+
+    async def test_unused_queue_can_be_closed(self, logger):
+        await AsyncioQueue(logger=logger).close()
