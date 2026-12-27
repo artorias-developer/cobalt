@@ -90,5 +90,5 @@ Since the certificates are self-signed, you'll see a security warning the first 
 :::
 
 ::: warning
-Change the default password immediately after your first login to keep your dashboard secure.
+The admin password is generated randomly and is also stored in `generated/prod/build/backend/.env` as `APP_ADMIN_PASSWORD`. Change it after your first login: later changes are made only in the dashboard, not in this file.
 :::
