@@ -76,10 +76,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, inject, onMounted, onUnmounted, watch } from "vue"
+import { ref, computed, inject, onMounted, onUnmounted } from "vue"
 
 import { FORM_KEY } from "@/constants"
 import type { FormContext, SelectOption } from "@/types"
+import { useDropdown } from "@/composables"
 
 import FormFieldLabel from "@/components/ui/forms/FormFieldLabel.vue"
 
@@ -101,30 +102,28 @@ const emit = defineEmits<{
 const form = inject<FormContext | null>(FORM_KEY, null)
 
 const id = Symbol()
-const isOpen = ref(false)
 const selectRef = ref<HTMLElement | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
-const style = ref<Record<string, string>>({})
 
 const DROPDOWN_MIN_ITEMS = 4
-const DROPDOWN_MOBILE_BREAKPOINT = 768
-const DROPDOWN_OFFSET_MOBILE = 10
-const DROPDOWN_OFFSET_DESKTOP = 20
-const DROPDOWN_GAP = 10
+
+const { isOpen, style, toggle: toggleDropdown, close } = useDropdown({
+  triggerRef: selectRef,
+  dropdownRef: dropdownRef,
+  itemSelector: ".option",
+  getMinimumItems: () => DROPDOWN_MIN_ITEMS,
+  getHorizontalStyle: (triggerRect) => ({
+    width: `${triggerRect.width}px`,
+    left: `${triggerRect.left}px`
+  })
+})
 
 /**
  * Opens the list, or closes it if it is open. A disabled field does not react.
  */
 function toggle(): void {
   if (props.disabled) return
-  isOpen.value = !isOpen.value
-}
-
-/**
- * Closes the list.
- */
-function close(): void {
-  isOpen.value = false
+  toggleDropdown()
 }
 
 /**
@@ -160,38 +159,6 @@ function selectPrev(): void {
 }
 
 /**
- * Closes the list after a click next to it. The list itself is checked separately: it is drawn at the end of
- * the page and not inside the field.
- *
- * @param event - Click anywhere on the page.
- */
-function handleClickOutside(event: MouseEvent): void {
-  const target = event.target as Node
-  const dropdown = document.querySelector(".select-dropdown")
-
-  if (
-    selectRef.value &&
-    !selectRef.value.contains(target) &&
-    !(dropdown && dropdown.contains(target))
-  ) {
-    close()
-  }
-}
-
-/**
- * Closes the open list on Escape. It listens in the capture phase and stops the event, so it runs before
- * {@link Popup} and the popup around the field stays open.
- *
- * @param event - Key press anywhere on the page.
- */
-function handleEscape(event: KeyboardEvent): void {
-  if (event.key !== "Escape" || !isOpen.value) return
-
-  event.stopPropagation()
-  close()
-}
-
-/**
  * Finds the chosen option.
  *
  * @returns The option, or `undefined` if nothing is chosen or it is not in the list any more.
@@ -209,42 +176,6 @@ const selectedLabel = computed((): string | undefined =>
   selectedOption.value?.label
 )
 
-/**
- * Computes dropdown position when it opens.
- *
- * @param value - Whether the dropdown is opening or closing.
- */
-watch(isOpen, async (value: boolean): Promise<void> => {
-  if (!value || !selectRef.value || !dropdownRef.value) return
-
-  const rect = selectRef.value.getBoundingClientRect()
-  const offset = window.innerWidth <= DROPDOWN_MOBILE_BREAKPOINT ? DROPDOWN_OFFSET_MOBILE : DROPDOWN_OFFSET_DESKTOP
-  const option = dropdownRef.value.querySelector(".option") as HTMLElement | null
-  const optionHeight = option?.getBoundingClientRect().height ?? 0
-  const minItemsHeight = optionHeight * DROPDOWN_MIN_ITEMS
-
-  const spaceBelow = window.innerHeight - rect.bottom - DROPDOWN_GAP - offset
-  const spaceAbove = rect.top - DROPDOWN_GAP - offset
-  const openUp = spaceBelow < minItemsHeight && spaceAbove > spaceBelow
-
-  style.value = {
-    position: "fixed",
-    width: `${rect.width}px`,
-    left: `${rect.left}px`,
-    zIndex: "1000",
-    ...(openUp
-        ? {
-          bottom: `${window.innerHeight - rect.top + DROPDOWN_GAP}px`,
-          maxHeight: `${spaceAbove}px`,
-        }
-        : {
-          top: `${rect.bottom + DROPDOWN_GAP}px`,
-          maxHeight: `${spaceBelow}px`,
-        }
-    ),
-  }
-}, { flush: "post" })
-
 onMounted(() => {
   if (props.required && props.validationName && form) {
     form.register(id, {
@@ -252,14 +183,10 @@ onMounted(() => {
       getValue: () => props.modelValue
     })
   }
-  document.addEventListener("click", handleClickOutside)
-  document.addEventListener("keydown", handleEscape, { capture: true })
 })
 
 onUnmounted(() => {
   form?.unregister(id)
-  document.removeEventListener("click", handleClickOutside)
-  document.removeEventListener("keydown", handleEscape, { capture: true })
 })
 </script>
 

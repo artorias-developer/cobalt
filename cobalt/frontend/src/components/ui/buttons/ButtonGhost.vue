@@ -32,15 +32,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue"
+import { computed } from "vue"
 
 import type { Color, ButtonAlign } from "@/types"
+import { useDelayedSpinner } from "@/composables"
 
 import Icon from "@/components/ui/Icon.vue"
 
 import spinnerIcon from "@/assets/images/svg/spinner.svg?raw"
-
-const SPINNER_DELAY_MS = 150
 
 const props = defineProps<{
   icon?: string
@@ -53,9 +52,7 @@ const props = defineProps<{
   isLoading?: boolean
 }>()
 
-const showSpinner = ref(false)
-
-let spinnerTimer: ReturnType<typeof setTimeout> | null = null
+const showSpinner = useDelayedSpinner(() => props.isLoading)
 
 /**
  * Checks whether the whole button is colored. Without a text only the icon gets the background.
@@ -81,38 +78,6 @@ const buttonClasses = computed((): string[] => [
   props.isLoading ? "loading" : "",
   showSpinner.value ? "content-hidden" : ""
 ])
-
-/**
- * Cancels the planned spinner. It appears only after a short delay ({@link SPINNER_DELAY_MS}),
- * so fast requests do not make the button blink.
- */
-function clearSpinnerTimer(): void {
-  if (spinnerTimer !== null) {
-    clearTimeout(spinnerTimer)
-    spinnerTimer = null
-  }
-}
-
-watch(
-  () => props.isLoading,
-  (loading) => {
-    clearSpinnerTimer()
-
-    if (!loading) {
-      showSpinner.value = false
-
-      return
-    }
-
-    spinnerTimer = setTimeout(() => {
-      showSpinner.value = true
-      spinnerTimer = null
-    }, SPINNER_DELAY_MS)
-  },
-  { immediate: true }
-)
-
-onBeforeUnmount(clearSpinnerTimer)
 </script>
 
 <style scoped lang="scss">
