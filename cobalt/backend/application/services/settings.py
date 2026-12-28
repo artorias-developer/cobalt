@@ -4,7 +4,7 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from pathlib import Path
-from typing import Awaitable, List, Set
+from typing import Awaitable, ClassVar, FrozenSet, Set
 
 from aioshutil import rmtree
 from aiofiles import os
@@ -30,8 +30,7 @@ from application.clients.caches.shared import CacheConstants
 from application.clients.containers.shared import ContainerConstants
 from application.dtos import (
     SettingsDto,
-    SettingsUpdateDto,
-    ServersGetPageDto
+    SettingsUpdateDto
 )
 
 
@@ -39,6 +38,12 @@ class SettingsService(AbstractSettingsService):
     """
     Settings of the users and the cleanup of the host, see :class:`AbstractSettingsService`.
     """
+    _BUSY_STATES: ClassVar[FrozenSet[ServerStateEnum]] = frozenset({
+        ServerStateEnum.PENDING,
+        ServerStateEnum.INSTALLATION,
+        ServerStateEnum.UPGRADING
+    })
+
     cache_client: AbstractCacheClient
     settings_repository: AbstractSettingsRepository
     settings_mapper: AbstractSettingsServiceMapper
@@ -74,42 +79,36 @@ class SettingsService(AbstractSettingsService):
         self.logger = logger
         self.app_containers_dir = app_containers_dir
 
-    async def _get_all_servers(self) -> List:
+    async def _get_protected_names(self) -> Set[str]:
         """
-        Gets all servers by walking through all pages.
+        Gets the names of the containers and directories that belong to the existing servers. Call it after listing what
+        may be removed: a server created in between is then already known.
 
         Parameters:
         - None.
 
         Returns:
-        - List: List of servers.
-
-        Raises:
-        - ValidationError: If a value is not valid.
+        - Set: Names of the containers of every server. The installer and the upgrader are needed only while the server
+          is being installed or upgraded, later they are remains.
         """
-        servers = []
-        current_page = 1
-        total_pages = 1
+        states = await self.servers_service.get_states()
 
-        while current_page <= total_pages:
-            servers_page_dto = ServersGetPageDto(
-                page=current_page,
-                limit=100
+        protected_names = set()
+
+        for server_id, state in states.items():
+            protected_names.add(
+                ContainerConstants.SERVER_RUNTIME_KEY.format(server_id=server_id)
             )
 
-            try:
-                servers_page = await self.servers_service.get_page(
-                    dto=servers_page_dto
+            if state in self._BUSY_STATES:
+                protected_names.add(
+                    ContainerConstants.SERVER_INSTALLER_KEY.format(server_id=server_id)
                 )
-            except NotFoundError:
-                break
+                protected_names.add(
+                    ContainerConstants.SERVER_UPGRADER_KEY.format(server_id=server_id)
+                )
 
-            servers.extend(servers_page.servers)
-
-            total_pages = servers_page.pages
-            current_page += 1
-
-        return servers
+        return protected_names
 
     async def _run_cleanup_step(
         self,
@@ -131,15 +130,12 @@ class SettingsService(AbstractSettingsService):
         except Exception:
             self.logger.exception(f'Error during cleanup ({description}):')
 
-    async def _remove_unused_containers(
-        self,
-        protected: Set[str]
-    ) -> None:
+    async def _remove_unused_containers(self) -> None:
         """
-        Removes all managed server containers except the protected ones.
+        Removes the managed server containers that belong to no server.
 
         Parameters:
-        - protected: Set of container names to protect from removal.
+        - None.
 
         Returns:
         - None.
@@ -157,6 +153,8 @@ class SettingsService(AbstractSettingsService):
             }
         )
 
+        protected = await self._get_protected_names()
+
         for container in containers:
             if not protected.isdisjoint(container.names):
                 continue
@@ -169,22 +167,52 @@ class SettingsService(AbstractSettingsService):
             except Exception:
                 self.logger.exception(f"Error while removing container {container.names}:")
 
-    async def _remove_unused_directories(
-        self,
-        protected: Set[str]
-    ) -> None:
+    async def _remove_unused_images(self) -> None:
         """
-        Removes all server directories except the protected ones.
+        Removes the managed images that no container uses. An image of a server that is being installed or upgraded has
+        no container yet, so nothing is removed while there is such a server.
 
         Parameters:
-        - protected: Set of directory names to protect from removal.
+        - None.
+
+        Returns:
+        - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        """
+        states = await self.servers_service.get_states()
+
+        if not self._BUSY_STATES.isdisjoint(states.values()):
+            self.logger.info("Images are not cleaned up: a server is being installed or upgraded.")
+
+            return
+
+        await self.containers_client.image_prune(
+            filters={
+                "label": [
+                    f"managed_by={ContainerConstants.MANAGED_BY}"
+                ],
+                "dangling": [
+                    "false"
+                ]
+            }
+        )
+
+    async def _remove_unused_directories(self) -> None:
+        """
+        Removes the server directories that belong to no server.
+
+        Parameters:
+        - None.
 
         Returns:
         - None.
         """
-        container_dir = await os.scandir(self.app_containers_dir)
+        directories = list(await os.scandir(self.app_containers_dir))
+        protected = await self._get_protected_names()
 
-        for directory in container_dir:
+        for directory in directories:
             if directory.name in protected:
                 continue
 
@@ -194,16 +222,13 @@ class SettingsService(AbstractSettingsService):
                 except Exception:
                     self.logger.exception(f'Error removing folder "{directory.path}":')
 
-    async def _cleanup_containers(
-        self,
-        protected_names: List[str]
-    ) -> None:
+    async def _cleanup_containers(self) -> None:
         """
         Performs the cleanup of unused containers, images, volumes and directories. Every step runs independently: a
         failure in one does not stop the others.
 
         Parameters:
-        - protected_names: List of container names to protect from removal.
+        - None.
 
         Returns:
         - None.
@@ -211,25 +236,14 @@ class SettingsService(AbstractSettingsService):
         Raises:
         - UnexpectedError: If the container engine reports an error or cannot be reached.
         """
-        protected = set(protected_names)
-
         await self._run_cleanup_step(
             description="containers",
-            step=self._remove_unused_containers(protected)
+            step=self._remove_unused_containers()
         )
 
         await self._run_cleanup_step(
             description="images",
-            step=self.containers_client.image_prune(
-                filters={
-                    "label": [
-                        f"managed_by={ContainerConstants.MANAGED_BY}"
-                    ],
-                    "dangling": [
-                        "false"
-                    ]
-                }
-            )
+            step=self._remove_unused_images()
         )
 
         await self._run_cleanup_step(
@@ -255,7 +269,7 @@ class SettingsService(AbstractSettingsService):
 
         await self._run_cleanup_step(
             description="directories",
-            step=self._remove_unused_directories(protected)
+            step=self._remove_unused_directories()
         )
 
     async def update_one(
@@ -347,32 +361,14 @@ class SettingsService(AbstractSettingsService):
         - ValidationError: If a value is not valid.
         - ConflictError: If a server is being installed, or if a server is being upgraded.
         """
-        servers = await self._get_all_servers()
+        states = set((await self.servers_service.get_states()).values())
 
-        installing = any(
-            server.state in (ServerStateEnum.PENDING, ServerStateEnum.INSTALLATION)
-            for server in servers
-        )
-
-        if installing:
+        if states & {ServerStateEnum.PENDING, ServerStateEnum.INSTALLATION}:
             raise ConflictError("Cannot clear containers while servers are being created")
 
-        upgrading = any(
-            server.state == ServerStateEnum.UPGRADING
-            for server in servers
-        )
-
-        if upgrading:
+        if ServerStateEnum.UPGRADING in states:
             raise ConflictError("Cannot clear containers while servers are being upgraded")
 
-        server_container_names = [
-            ContainerConstants.SERVER_RUNTIME_KEY.format(
-                server_id=server.id
-            )
-            for server in servers
-        ]
-
         await self.queue.enqueue(
-            self._cleanup_containers,
-            protected_names=server_container_names
+            self._cleanup_containers
         )
