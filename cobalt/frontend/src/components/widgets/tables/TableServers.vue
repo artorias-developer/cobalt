@@ -1084,7 +1084,7 @@ const hasServerViewAccess = computed((): boolean =>
 onMounted(() => {
   if (hasServersViewAccess.value) {
     fetchServers()
-    wsServersApiService.subscribeStates(handleStateUpdate)
+    wsServersApiService.subscribeStates(handleStateUpdate, fetchServers)
   }
 
   if (hasServersCreateAccess.value) {
@@ -1094,7 +1094,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   tableStore.clear(tableStoreId)
-  wsServersApiService.unsubscribeStates(handleStateUpdate)
+  wsServersApiService.unsubscribeStates(handleStateUpdate, fetchServers)
 })
 </script>
 

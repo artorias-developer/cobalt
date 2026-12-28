@@ -33,7 +33,8 @@
       v-model="activeTab"
     >
       <template v-for="tab in logTabs" :key="tab.value" #[tab.value]>
-        <div class="items">
+        <!-- The tabs stay on the page while they are hidden, so only the opened one gets the rows. -->
+        <div v-if="tab.value === activeTab" class="items">
           <div v-for="log in filteredLogs" :key="log.id" class="item">
             <template v-for="(line, lineIndex) in log.lines" :key="lineIndex">
               <div class="line">

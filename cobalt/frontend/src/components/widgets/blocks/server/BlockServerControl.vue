@@ -55,7 +55,7 @@
         align="center"
         name="server-stop"
         :disabled="isServerBusy"
-        :is-loading="isServerStoping"
+        :is-loading="isServerStopping"
         @click="handleServerStop"
       />
       <ButtonGhost
@@ -109,7 +109,7 @@ const { notify } = useNotification()
 const { t } = useI18n()
 
 const isServerStarting = ref<boolean>(false)
-const isServerStoping = ref<boolean>(false)
+const isServerStopping = ref<boolean>(false)
 const isServerRestarting = ref<boolean>(false)
 
 /**
@@ -146,14 +146,7 @@ async function handleServerStart(): Promise<void> {
     })
   }
 
-  try {
-    await fetchServerStatus()
-  } catch (error: unknown) {
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("servers.server.overview.control.fetch.error"))
-    })
-  }
+  await fetchServerStatus()
 
   isServerStarting.value = false
 }
@@ -164,7 +157,7 @@ async function handleServerStart(): Promise<void> {
 async function handleServerStop(): Promise<void> {
   if (isServerBusy.value) return
 
-  isServerStoping.value = true
+  isServerStopping.value = true
 
   try {
     await httpServersApiService.stop(props.serverId)
@@ -175,16 +168,9 @@ async function handleServerStop(): Promise<void> {
     })
   }
 
-  try {
-    await fetchServerStatus()
-  } catch (error: unknown) {
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("servers.server.overview.control.fetch.error"))
-    })
-  }
+  await fetchServerStatus()
 
-  isServerStoping.value = false
+  isServerStopping.value = false
 }
 
 /**
@@ -204,14 +190,7 @@ async function handleServerRestart(): Promise<void> {
     })
   }
 
-  try {
-    await fetchServerStatus()
-  } catch (error: unknown) {
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("servers.server.overview.control.fetch.error"))
-    })
-  }
+  await fetchServerStatus()
 
   isServerRestarting.value = false
 }
@@ -279,7 +258,7 @@ const hasAnyVisibleButton = computed((): boolean => {
  * @returns `true` while the server starts, stops or restarts.
  */
 const isServerBusy = computed((): boolean =>
-  isServerStarting.value || isServerStoping.value || isServerRestarting.value
+  isServerStarting.value || isServerStopping.value || isServerRestarting.value
 )
 
 /**

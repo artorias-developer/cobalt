@@ -20,13 +20,21 @@ export class WsServersApiService implements IWsServersApiService {
   }
 
   /** {@inheritDoc IWsServersApiService.subscribeStates} */
-  subscribeStates(handler: (states: WsMessageEntity<ServerStateEntity>) => void): void {
+  subscribeStates(
+    handler: (states: WsMessageEntity<ServerStateEntity>) => void,
+    reconnectHandler: () => void
+  ): void {
+    this.client.listenReconnect(reconnectHandler)
     this.client.listen(ServerEventEnum.SERVER_STATE, handler)
     this.client.subscribe(ServerEventEnum.SUBSCRIBE_STATES)
   }
 
   /** {@inheritDoc IWsServersApiService.unsubscribeStates} */
-  unsubscribeStates(handler: (states: WsMessageEntity<ServerStateEntity>) => void): void {
+  unsubscribeStates(
+    handler: (states: WsMessageEntity<ServerStateEntity>) => void,
+    reconnectHandler: () => void
+  ): void {
+    this.client.unlistenReconnect(reconnectHandler)
     this.client.unlisten(ServerEventEnum.SERVER_STATE, handler)
     this.client.unsubscribe(ServerEventEnum.SUBSCRIBE_STATES, ServerEventEnum.UNSUBSCRIBE_STATES)
   }
