@@ -70,13 +70,13 @@ export interface IHttpFilesApiService {
   upload(serverId: number, data: FilesUploadRequest, onProgress?: (percent: number) => void): Promise<void>
 
   /**
-   * Downloads files and folders packed into one ZIP archive.
+   * Downloads files and folders packed into one ZIP archive, see {@link IHttpClient.download}.
    *
    * @param serverId - Server ID.
    * @param data - Paths to pack.
-   * @returns The archive.
+   * @param onError - Called with the message of the backend if there is no archive, `null` if it cannot be read.
    */
-  download(serverId: number, data: FilesDownloadRequest): Promise<Blob>
+  download(serverId: number, data: FilesDownloadRequest, onError: (message: string | null) => void): void
 
   /**
    * Moves files and folders to another folder.

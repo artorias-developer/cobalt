@@ -153,13 +153,18 @@ class TestGetList:
         assert len(calls) == 1
         assert len(result.files) == 3
 
-    async def test_broken_symlink_is_skipped(self, service, root):
+    async def test_broken_symlink_is_listed_and_can_be_deleted(self, service, root):
         (root / "dangling").symlink_to(root / "missing-target")
         (root / "loop").symlink_to("loop")
 
         result = await service.get_list(SERVER_ID, FilesGetListDto(path="/"))
 
-        assert "dangling" not in {f.name for f in result.files}
+        assert {"dangling", "loop"} <= {f.name for f in result.files}
+
+        await service.delete(SERVER_ID, FilesDeleteDto(paths=["/dangling", "/loop"]))
+
+        assert not (root / "dangling").is_symlink()
+        assert not (root / "loop").is_symlink()
 
 
 class TestContent:

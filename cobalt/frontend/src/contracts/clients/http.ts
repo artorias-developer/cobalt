@@ -57,4 +57,14 @@ export interface IHttpClient {
    * @returns Body of the response as `T`. The type is not checked at runtime.
    */
   delete<T = unknown>(url: string, config?: Record<string, unknown>): Promise<T>
+
+  /**
+   * Sends a POST form and lets the browser save the response as a file. The file goes to the disk while it is being
+   * received, so its size does not matter for the memory. The end of the download is not reported.
+   *
+   * @param url - Path of the endpoint, starting with `/api`. It must answer with `Content-Disposition: attachment`.
+   * @param fields - Form fields, every field can have several values.
+   * @param onError - Called if the server answers with an error: with its message, or `null` if it cannot be read.
+   */
+  download(url: string, fields: Record<string, string[]>, onError: (message: string | null) => void): void
 }

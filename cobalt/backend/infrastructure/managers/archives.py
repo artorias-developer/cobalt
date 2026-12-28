@@ -6,7 +6,7 @@
 from contextlib import aclosing
 from datetime import datetime, timezone
 from pathlib import Path
-from stat import S_IFREG
+from stat import S_IFDIR, S_IFREG
 from typing import AsyncGenerator, AsyncIterable, ClassVar, List
 from zlib import MAX_WBITS, compressobj
 
@@ -30,6 +30,9 @@ class ArchivesManager(AbstractArchivesManager):
     _EXTRACT_MAX_ENTRIES: ClassVar[int] = 100_000
     _EXTRACT_MAX_TOTAL_SIZE: ClassVar[int] = 10 * 1024 * 1024 * 1024
     _EXTRACT_FREE_SPACE_RESERVE: ClassVar[int] = 1024 * 1024 * 1024
+    # The dates a ZIP entry can hold: the DOS date starts in 1980, the Unix timestamp has 32 bits.
+    _MODIFIED_AT_MINIMUM: ClassVar[datetime] = datetime(1980, 1, 1, tzinfo=timezone.utc)
+    _MODIFIED_AT_MAXIMUM: ClassVar[datetime] = datetime(2038, 1, 19, tzinfo=timezone.utc)
     _BYTES_IN_MEGABYTE: ClassVar[int] = 1024 * 1024
 
     @staticmethod
@@ -75,6 +78,38 @@ class ArchivesManager(AbstractArchivesManager):
             # Encoding of old archives without the UTF-8 flag. Every byte is valid in it.
             return raw_name.decode("cp437")
 
+    @staticmethod
+    async def _get_empty_content() -> AsyncGenerator[bytes, None]:
+        """
+        Gives the content of a directory entry: nothing.
+
+        Parameters:
+        - None.
+
+        Yields:
+        - bytes: Never.
+        """
+        for chunk in ():
+            yield chunk
+
+    def _get_modified_at(
+        self,
+        timestamp: float
+    ) -> datetime:
+        """
+        Converts the modification time of a file to the closest date a ZIP entry can hold.
+
+        Parameters:
+        - timestamp: Modification time in seconds.
+
+        Returns:
+        - datetime: Date between 1980 and 2038.
+        """
+        timestamp = max(timestamp, self._MODIFIED_AT_MINIMUM.timestamp())
+        timestamp = min(timestamp, self._MODIFIED_AT_MAXIMUM.timestamp())
+
+        return datetime.fromtimestamp(timestamp, tz=timezone.utc)
+
     async def _walk_dir(
         self,
         base: Path,
@@ -83,7 +118,7 @@ class ArchivesManager(AbstractArchivesManager):
         """
         Recursively walks a directory and yields async_stream_zip member tuples. Symlinks and special files (sockets,
         FIFOs, devices) are skipped, so the archive can never include anything from outside the walked directory and
-        cannot loop. Entries that disappear during the walk are skipped.
+        cannot loop. Entries that disappear during the walk are skipped. An empty directory gets an entry of its own.
 
         Parameters:
         - base: Absolute path to the root directory being archived (used for arc name).
@@ -93,8 +128,20 @@ class ArchivesManager(AbstractArchivesManager):
         - AsyncMemberFile: Member tuple for async_stream_zip.
         """
         try:
-            entries = await os.scandir(current)
+            entries = list(await os.scandir(current))
+            current_stat = await os.stat(current)
         except (FileNotFoundError, NotADirectoryError):
+            return
+
+        if not entries:
+            yield (
+                f"{Path(base.name) / current.relative_to(base)}/",
+                self._get_modified_at(current_stat.st_mtime),
+                S_IFDIR | 0o700,
+                ZIP_64,
+                self._get_empty_content()
+            )
+
             return
 
         directories = []
@@ -121,7 +168,7 @@ class ArchivesManager(AbstractArchivesManager):
             except FileNotFoundError:
                 continue
 
-            modified_at = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc)
+            modified_at = self._get_modified_at(stat.st_mtime)
             arc_name = str(Path(base.name) / file_path.relative_to(base))
 
             yield (
@@ -159,7 +206,7 @@ class ArchivesManager(AbstractArchivesManager):
                 except FileNotFoundError:
                     continue
 
-                modified_at = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc)
+                modified_at = self._get_modified_at(stat.st_mtime)
 
                 yield (
                     target.name,

@@ -240,7 +240,7 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         - FilesDownloadDto: :class:`FilesDownloadDto` with the same data.
         """
         return FilesDownloadDto(
-            paths=schema.root
+            paths=schema.paths
         )
 
     def move_schema_to_dto(

@@ -51,7 +51,6 @@
                 :text="$t('common.download')"
                 color="gray"
                 name="files-download"
-                :is-loading="isFilesDownloading"
                 @click="handleDownloadSelected"
               />
               <ButtonSolid
@@ -424,8 +423,8 @@ const listedDepth = ref<number>(0)
 
 const isFileLoading = ref<boolean>(false)
 const isFilesLoading = ref<boolean>(false)
+let lastRequestNumber = 0
 const isFilesReloading = ref<boolean>(false)
-const isFilesDownloading = ref<boolean>(false)
 const isFilesDuplicating = ref<boolean>(false)
 const isFilesDeleting = ref<boolean>(false)
 const isFileExtracting = ref<boolean>(false)
@@ -654,41 +653,49 @@ function getEditorLanguage(name: string): string {
 
 /**
  * Loads the opened folder. The search of {@link useTableStore} is applied here, the backend always sends the whole
- * folder; the counters then count only the files that were found.
+ * folder; the counters then count only the files that were found. A new call replaces the one that is still loading.
  */
 async function fetchFiles(): Promise<void> {
-  if (isFilesLoading.value) return
+  const requestNumber = ++lastRequestNumber
 
   isFilesLoading.value = true
   const search = tableStore.getSearch(tableStoreId)
 
   try {
-    listData.value = await httpFilesApiService.getList(props.serverId!, {
+    const loadedList = await httpFilesApiService.getList(props.serverId!, {
       path: currentPath.value,
     })
 
+    if (requestNumber !== lastRequestNumber) return
+
+    listData.value = loadedList
+
     if (search) {
       const searchLower = search.toLowerCase()
-      const filtered = listData.value.files.filter(
+      const filtered = loadedList.files.filter(
         file => file.name.toLowerCase().includes(searchLower)
       )
 
       listData.value = {
-        ...listData.value,
+        ...loadedList,
         files: filtered,
         total_files: filtered.filter(file => file.type !== "directory").length,
         total_directories: filtered.filter(file => file.type === "directory").length,
       }
     }
   } catch (error: unknown) {
+    if (requestNumber !== lastRequestNumber) return
+
     notify({
       type: "error",
       text: getErrorMessage(error, t("servers.server.files.fetch.error")),
     })
     listData.value = null
   } finally {
-    listedDepth.value = pathHistory.value.length
-    isFilesLoading.value = false
+    if (requestNumber === lastRequestNumber) {
+      listedDepth.value = pathHistory.value.length
+      isFilesLoading.value = false
+    }
   }
 }
 
@@ -846,45 +853,29 @@ function closeEditor(): void {
  *
  * @param row - File or folder.
  */
-async function handleDownloadOne(row: FileTableRow): Promise<void> {
-  await downloadPaths([row.path])
+function handleDownloadOne(row: FileTableRow): void {
+  downloadPaths([row.path])
 }
 
 /**
  * Downloads the selected rows as one archive.
  */
-async function handleDownloadSelected(): Promise<void> {
-  await downloadPaths(selectedPaths.value)
+function handleDownloadSelected(): void {
+  downloadPaths(selectedPaths.value)
 }
 
 /**
- * Asks for a ZIP archive and hands it to the browser as a download.
+ * Asks for a ZIP archive, the browser saves it as a download and shows its progress.
  *
  * @param paths - Paths to pack.
  */
-async function downloadPaths(paths: string[]): Promise<void> {
-  if (isFilesDownloading.value) return
-
-  isFilesDownloading.value = true
-
-  try {
-    const blob = await httpFilesApiService.download(props.serverId!, { paths })
-    const url = URL.createObjectURL(blob)
-    const element = document.createElement("a")
-    element.href = url
-    element.download = `cobalt_server_${props.serverId}_files.zip`
-    document.body.appendChild(element)
-    element.click()
-    element.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } catch (error: unknown) {
+function downloadPaths(paths: string[]): void {
+  httpFilesApiService.download(props.serverId!, { paths }, (message) => {
     notify({
       type: "error",
-      text: getErrorMessage(error, t("servers.server.files.download.error")),
+      text: message ?? t("servers.server.files.download.error"),
     })
-  } finally {
-    isFilesDownloading.value = false
-  }
+  })
 }
 
 /**

@@ -315,11 +315,11 @@ class FilesDeleteSchema(RootModel):
         }
     )
 
-class FilesDownloadSchema(RootModel):
+class FilesDownloadSchema(BaseModel):
     """
-    Request body with the paths to download.
+    Form with the paths to download. A form and not JSON, so the browser can save the archive by itself.
     """
-    root: List[str] = Field(
+    paths: List[str] = Field(
         ...,
         title="Paths",
         description="List of paths to download"
@@ -327,7 +327,9 @@ class FilesDownloadSchema(RootModel):
 
     model_config = ConfigDict(
         json_schema_extra={
-            "example": ["/server.properties", "/world"]
+            "example": {
+                "paths": ["/server.properties", "/world"]
+            }
         }
     )
 
