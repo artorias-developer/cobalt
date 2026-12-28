@@ -28,6 +28,9 @@ from composition.dataclasses import (
     ServicesContainer
 )
 
+# The list of allowed origins is compared exactly, a wildcard for the subdomain needs a regular expression.
+_DEVELOPMENT_TUNNEL_ORIGIN_REGEX = r"https://[a-z0-9-]+\.ngrok-free\.app"
+
 
 def setup_fastapi_trusted_host_middleware(
     app: FastAPI,
@@ -82,18 +85,21 @@ def setup_fastapi_cors_middleware(
         f"https://admin.{config.server.domain}",
     ]
 
+    allowed_origin_regex = None
+
     if config.server.environment == EnvironmentEnum.DEVELOPMENT:
         allowed_origins.extend([
             "http://localhost",
-            "http://127.0.0.1",
-            "https://*.ngrok-free.app"
+            "http://127.0.0.1"
         ])
+        allowed_origin_regex = _DEVELOPMENT_TUNNEL_ORIGIN_REGEX
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=allowed_origins,
+        allow_origin_regex=allowed_origin_regex,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["*"],
     )
 
@@ -181,10 +187,7 @@ def setup_fastapi_http_validation_middleware(
         logger=logger
     )
 
-    app.add_exception_handler(
-        RequestValidationError,
-        handler.dispatch
-    )
+    app.exception_handler(RequestValidationError)(handler.dispatch)
 
 def setup_fastapi_ws_locale_middleware(
     app: FastAPI,

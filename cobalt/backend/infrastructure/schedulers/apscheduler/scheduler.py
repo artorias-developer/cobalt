@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from typing import Any
+from typing import Any, Dict
 
 from apscheduler.job import Job
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -23,7 +23,7 @@ class ApschedulerScheduler(AbstractScheduler):
     """
     scheduler: AsyncIOScheduler
     logger: AbstractLogger
-    jobs: dict[str, Job]
+    jobs: Dict[str, Job]
 
     def __init__(
         self,

@@ -44,7 +44,7 @@ class GamesServiceMapper(AbstractGamesServiceMapper):
         loaders_mapper: AbstractLoadersServiceMapper
     ):
         self.loaders_mapper = loaders_mapper
-        
+
     def entity_to_dto(
         self,
         entity: GameEntity

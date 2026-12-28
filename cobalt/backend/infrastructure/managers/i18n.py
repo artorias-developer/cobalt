@@ -6,6 +6,7 @@
 from contextvars import ContextVar
 from gettext import translation, NullTranslations
 from pathlib import Path
+from typing import Dict
 
 from domain.enums import LanguageEnum
 from application.contracts.managers import AbstractI18nManager
@@ -21,7 +22,7 @@ class I18nManager(AbstractI18nManager):
     _locales_dir: Path
     _domain: str
     _default_language: LanguageEnum
-    _cache: dict[LanguageEnum, NullTranslations]
+    _cache: Dict[LanguageEnum, NullTranslations]
 
     def __init__(
         self,

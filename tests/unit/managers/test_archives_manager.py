@@ -4,6 +4,7 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from io import BytesIO
+from os import urandom
 from pathlib import Path
 from typing import Dict, List
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -146,3 +147,28 @@ class TestStreamZip:
         await manager.extract_zip(source=source, destination=destination)
 
         assert (destination / "Мир.txt").read_bytes() == b"world"
+
+    async def test_big_file_is_streamed_and_not_collected_in_memory(self, manager, tmp_path):
+        path = tmp_path / "world.bin"
+        path.write_bytes(urandom(4 * 1024 * 1024))
+        read_size = 0
+        read_chunks = manager._read_file_chunks
+
+        async def counting_read(path, chunk_size):
+            nonlocal read_size
+
+            async for chunk in read_chunks(path, chunk_size):
+                read_size += len(chunk)
+                yield chunk
+
+        manager._read_file_chunks = counting_read
+        stream = await manager.stream_zip(paths=[path])
+        written_size = 0
+        largest_gap = 0
+
+        async for chunk in stream:
+            written_size += len(chunk)
+            largest_gap = max(largest_gap, read_size - written_size)
+
+        assert written_size > 4 * 1024 * 1024
+        assert largest_gap < 1024 * 1024

@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from os import getenv
+from os import environ, getenv
 from pathlib import Path
 
 from domain.enums import (
@@ -31,26 +31,29 @@ def get_application_config() -> ApplicationConfig:
     - None.
 
     Returns:
-    - ApplicationConfig: :class:`ApplicationConfig` that was found.
+    - ApplicationConfig: :class:`ApplicationConfig` with the values of the environment variables.
+
+    Raises:
+    - KeyError: If a required environment variable is missing.
     """
     database_url = "postgresql+asyncpg://{user}:{password}@{host}:{port}/{db}".format(
-        user=getenv("POSTGRES_USER"),
-        password=getenv("POSTGRES_PASSWORD"),
-        host=getenv("POSTGRES_HOST"),
-        port=getenv("POSTGRES_PORT"),
-        db=getenv("POSTGRES_DB")
+        user=environ["POSTGRES_USER"],
+        password=environ["POSTGRES_PASSWORD"],
+        host=environ["POSTGRES_HOST"],
+        port=environ["POSTGRES_PORT"],
+        db=environ["POSTGRES_DB"]
     )
 
     redis_url = "redis://:{password}@{host}:{port}/{db}".format(
-        password=getenv("REDIS_PASSWORD"),
-        host=getenv("REDIS_HOST"),
-        port=getenv("REDIS_PORT"),
-        db=getenv("REDIS_DB")
+        password=environ["REDIS_PASSWORD"],
+        host=environ["REDIS_HOST"],
+        port=environ["REDIS_PORT"],
+        db=environ["REDIS_DB"]
     )
 
     prometheus_url = "http://{host}:{port}".format(
-        host=getenv("PROMETHEUS_HOST"),
-        port=getenv("PROMETHEUS_PORT")
+        host=environ["PROMETHEUS_HOST"],
+        port=environ["PROMETHEUS_PORT"]
     )
 
     if getenv("APP_ENVIRONMENT") == "dev":
@@ -61,19 +64,19 @@ def get_application_config() -> ApplicationConfig:
     generated_dir = Path(__file__).parents[5] / "generated" / "backend"
 
     server = ServerSettings(
-        host=getenv("BACKEND_HOST"),
-        port=int(getenv("BACKEND_PORT")),
-        domain=getenv("APP_DOMAIN"),
-        host_containers_dir=Path(getenv("HOST_CONTAINERS_ROOT")),
+        host=environ["BACKEND_HOST"],
+        port=int(environ["BACKEND_PORT"]),
+        domain=environ["APP_DOMAIN"],
+        host_containers_dir=Path(environ["HOST_CONTAINERS_ROOT"]),
         app_containers_dir=generated_dir / "containers",
         environment=environment
     )
 
     database = DatabaseSettings(
         url=database_url,
-        pool_size=int(getenv("POSTGRES_POOL_SIZE")),
-        pool_recycle=int(getenv("POSTGRES_POOL_RECYCLE")),
-        pool_timeout=int(getenv("POSTGRES_POOL_TIMEOUT")),
+        pool_size=int(environ["POSTGRES_POOL_SIZE"]),
+        pool_recycle=int(environ["POSTGRES_POOL_RECYCLE"]),
+        pool_timeout=int(environ["POSTGRES_POOL_TIMEOUT"]),
         pool_pre_ping=getenv("POSTGRES_POOL_PRE_PING") == "1",
         echo=getenv("POSTGRES_ECHO") == "1",
         expire_on_commit=getenv("POSTGRES_EXPIRE_ON_COMMIT") == "1"
@@ -88,19 +91,19 @@ def get_application_config() -> ApplicationConfig:
     )
 
     security = SecuritySettings(
-        pepper=getenv("APP_PEPPER"),
-        bcrypt_rounds=int(getenv("APP_BCRYPT_ROUNDS")),
+        pepper=environ["APP_PEPPER"],
+        bcrypt_rounds=int(environ["APP_BCRYPT_ROUNDS"]),
         admin_password=getenv("APP_ADMIN_PASSWORD")
     )
 
     logging = LoggerSettings(
-        logger_name=getenv("LOGGER_NAME"),
-        format=getenv("LOGGER_FORMAT"),
-        date_fmt=getenv("LOGGER_DATE_FMT"),
-        max_size=int(getenv("LOGGER_MAX_SIZE")),
-        backup_count=int(getenv("LOGGER_BACKUP_COUNT")),
+        logger_name=environ["LOGGER_NAME"],
+        format=environ["LOGGER_FORMAT"],
+        date_fmt=environ["LOGGER_DATE_FMT"],
+        max_size=int(environ["LOGGER_MAX_SIZE"]),
+        backup_count=int(environ["LOGGER_BACKUP_COUNT"]),
         log_dir=generated_dir / "logs",
-        log_file=getenv("LOGGER_FILE")
+        log_file=environ["LOGGER_FILE"]
     )
 
     i18n = I18nSettings(
@@ -110,9 +113,9 @@ def get_application_config() -> ApplicationConfig:
     )
 
     containers = ContainersSettings(
-        socket_path=getenv("CONTAINERS_SOCKET_PATH"),
-        base_url=getenv("CONTAINERS_BASE_URL"),
-        cli_path=getenv("CONTAINERS_CLI_PATH")
+        socket_path=environ["CONTAINERS_SOCKET_PATH"],
+        base_url=environ["CONTAINERS_BASE_URL"],
+        cli_path=environ["CONTAINERS_CLI_PATH"]
     )
 
     return ApplicationConfig(

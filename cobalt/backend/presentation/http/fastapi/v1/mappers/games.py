@@ -7,6 +7,7 @@ from typing import List
 
 from application.dtos import (
     GameDto,
+    GameShortDto,
     GamesGetPageDto,
     GamesPageDto
 )
@@ -77,13 +78,13 @@ class GamesRouterMapper(AbstractGamesRouterMapper):
 
     def dto_to_short_schema(
         self,
-        dto: GameDto
+        dto: GameShortDto
     ) -> GameShortSchema:
         """
-        Converts :class:`GameDto` to :class:`GameShortSchema`.
+        Converts :class:`GameShortDto` to :class:`GameShortSchema`.
 
         Parameters:
-        - dto: :class:`GameDto`.
+        - dto: :class:`GameShortDto`.
 
         Returns:
         - GameShortSchema: :class:`GameShortSchema` with the same data.

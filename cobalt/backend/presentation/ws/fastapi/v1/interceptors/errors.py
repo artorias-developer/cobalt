@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from typing import Callable, Tuple, Dict, Type, Any
+from typing import Callable, Tuple, Dict, Type, Any, Optional
 
 from fastapi import WebSocket, status
 from pydantic import ValidationError as PydanticValidationError
@@ -107,7 +107,7 @@ class WsErrorsInterceptor(AbstractInterceptor):
                 error=e
             )
 
-            websocket: WebSocket = kwargs.get("websocket")
+            websocket: Optional[WebSocket] = kwargs.get("websocket")
 
             if not websocket:
                 return

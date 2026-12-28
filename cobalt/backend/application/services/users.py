@@ -22,6 +22,7 @@ from application.contracts.hashers import AbstractHasher
 from application.contracts.mappers import AbstractUsersServiceMapper
 from application.clients.caches.shared import CacheConstants
 from application.managers.events.shared import RoleEventEnum
+from application.shared import gather_in_batches
 from application.dtos import (
     UserDto,
     UserCredentialsDto,
@@ -470,27 +471,34 @@ class UsersService(AbstractUsersService):
             connections = await self.connections_manager.get_connections()
             data_dict = mapped_dto.role.model_dump(mode="json")
 
-            for connection_id, connection in connections.items():
-                connection_user = connection.state.user
+            connection_ids = [
+                connection_id
+                for connection_id, connection in connections.items()
+                if connection.state.user.id == user_id and connection.state.user.role.id != mapped_dto.role.id
+            ]
 
-                if connection_user.id != user_id:
-                    continue
+            await gather_in_batches(
+                awaitables=[
+                    self.connections_manager.send_to_connection(
+                        connection_id=connection_id,
+                        data={
+                            "type": "message",
+                            "event": RoleEventEnum.USER_ROLE_UPDATE,
+                            "data": data_dict
+                        }
+                    )
+                    for connection_id in connection_ids
+                ]
+            )
 
-                if connection_user.role.id == mapped_dto.role.id:
-                    continue
-
-                await self.connections_manager.send_to_connection(
-                    connection_id=connection_id,
-                    data={
-                        "type": "message",
-                        "event": RoleEventEnum.USER_ROLE_UPDATE,
-                        "data": data_dict
-                    }
-                )
-
-                await self.connections_manager.reconnect(
-                    connection_id=connection_id
-                )
+            await gather_in_batches(
+                awaitables=[
+                    self.connections_manager.reconnect(
+                        connection_id=connection_id
+                    )
+                    for connection_id in connection_ids
+                ]
+            )
 
         if sessions_version is not None and with_reconnect:
             await self.connections_manager.reconnect_user(

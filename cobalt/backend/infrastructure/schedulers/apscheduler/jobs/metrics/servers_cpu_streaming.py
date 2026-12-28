@@ -3,84 +3,37 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from domain.exceptions import NotFoundError
-from application.contracts.services import AbstractMetricsService
-from application.contracts.managers import AbstractConnectionsManager
-from application.contracts.loggers import AbstractLogger
+from typing import Dict, List
+
+from application.dtos import MetricDto
 from application.managers.events.shared import MetricEventEnum
-from infrastructure.schedulers.apscheduler.jobs import BaseApschedulerJob
+
+from .base import BaseServersMetricsStreamingJob
 
 
-class ServersCpuMetricsStreamingJob(BaseApschedulerJob):
+class ServersCpuMetricsStreamingJob(BaseServersMetricsStreamingJob):
     """
     Sends the current CPU load of the servers to the subscribed connections.
     """
-    metrics_service: AbstractMetricsService
-    connections_manager: AbstractConnectionsManager
+    _ROOM_TYPE = "metrics_cpu"
+    _EVENT = MetricEventEnum.SERVER_CPU_METRIC
 
-    def __init__(
+    async def _get_metrics(
         self,
-        metrics_service: AbstractMetricsService,
-        connections_manager: AbstractConnectionsManager,
-        logger: AbstractLogger
-    ):
-        super().__init__(logger)
-
-        self.metrics_service = metrics_service
-        self.connections_manager = connections_manager
-
-    async def execute(self) -> None:
+        server_ids: List[int]
+    ) -> Dict[str, MetricDto]:
         """
-        Sends last server CPU metrics to all subscribers.
+        Reads the last CPU load of the servers with one request.
 
         Parameters:
-        - None.
+        - server_ids: IDs of the servers.
 
         Returns:
-        - None.
+        - Dict: Last metrics by container name.
+
+        Raises:
+        - NotFoundError: If there are no metrics yet.
         """
-        server_ids = []
-        container_to_room = {}
-
-        rooms = await self.connections_manager.find_rooms_by_metadata(
-            type="metrics_cpu",
-            target="server"
+        return await self.metrics_service.servers_last_cpu(
+            server_ids=server_ids
         )
-
-        for room_name, room in rooms:
-            if not room.connections:
-                continue
-
-            server_id = room.metadata.get("server_id")
-            container_name = room.metadata.get("container_name")
-
-            server_ids.append(server_id)
-            container_to_room[container_name] = (room_name, server_id)
-
-        if not server_ids:
-            return
-
-        try:
-            metrics = await self.metrics_service.servers_last_cpu(
-                server_ids=server_ids
-            )
-        except NotFoundError:
-            return
-
-        for container_name, metric in metrics.items():
-            room_data = container_to_room.get(container_name)
-
-            if not room_data:
-                continue
-
-            room_name, server_id = room_data
-
-            await self.connections_manager.send_to_room(
-                room_name=room_name,
-                data={
-                    "type": "message",
-                    "event": MetricEventEnum.SERVER_CPU_METRIC,
-                    "server_id": server_id,
-                    "data": metric.model_dump(mode="json")
-                }
-            )

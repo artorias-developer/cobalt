@@ -107,6 +107,26 @@ class TestSendToRoom:
         assert 2 in await manager.get_connections()
         logger.error.assert_called_once()
 
+    async def test_hung_connection_is_closed_and_others_get_the_message(self, manager, monkeypatch):
+        monkeypatch.setattr(ConnectionsManager, "_SEND_TIMEOUT_SECONDS", 0.05)
+
+        async def hang(text):
+            await Event().wait()
+
+        hung = make_socket()
+        hung.send_text.side_effect = hang
+        healthy = make_socket()
+
+        for connection_id, socket in ((1, hung), (2, healthy)):
+            await manager.register(connection_id=connection_id, connection=socket)
+            await manager.join_room(connection_id=connection_id, room_name="logs:host")
+
+        await wait_for(manager.send_to_room(room_name="logs:host", data={"type": "message"}), timeout=2)
+
+        assert set(await manager.get_connections()) == {2}
+        hung.close.assert_awaited_once()
+        healthy.send_text.assert_awaited_once()
+
     async def test_empty_room_sends_nothing(self, manager):
         socket = make_socket()
         await manager.register(connection_id=1, connection=socket)
@@ -114,6 +134,21 @@ class TestSendToRoom:
         await manager.send_to_room(room_name="logs:host", data={"type": "message"})
 
         socket.send_text.assert_not_awaited()
+
+
+class TestFindRooms:
+    async def test_returns_copies_of_matching_rooms(self, manager):
+        await manager.register(connection_id=1, connection=make_socket())
+        await manager.join_room(connection_id=1, room_name="cpu:1", metadata={"type": "cpu", "server_id": 1})
+        await manager.join_room(connection_id=1, room_name="ram:1", metadata={"type": "ram", "server_id": 1})
+
+        rooms = await manager.find_rooms_by_metadata(type="cpu")
+
+        assert [room_name for room_name, _ in rooms] == ["cpu:1"]
+
+        rooms[0][1].connections.clear()
+
+        assert await manager.has_connections(room_name="cpu:1") is True
 
 
 class TestReconnectUser:

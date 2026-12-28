@@ -31,12 +31,10 @@
     <section class="console">
       <BlockServerConsole
         :key="serverId ?? 'none'"
-        :mode="serverId ? 'server' : 'empty'"
         :server-id="serverId"
         :title="$t('servers.server.overview.console.title')"
         :description="$t('servers.server.overview.console.description')"
         :max-logs="maxLogs"
-        :logs-regex="logsRegex"
       />
     </section>
   </div>
@@ -49,7 +47,6 @@ import BlockServerControl from "@/components/widgets/blocks/server/BlockServerCo
 
 defineProps<{
   serverId: number
-  logsRegex?: RegExp
 }>()
 
 const maxPoints = 300

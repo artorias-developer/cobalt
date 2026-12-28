@@ -179,6 +179,16 @@ class TestPages:
 
         assert await client._redis_client.exists(f"items:page:{version}:1")
 
+    async def test_placeholder_in_a_value_is_plain_text(self, client):
+        entry = await client.get_page(
+            key_template=PAGE_KEY,
+            key_values={"page": "{version}"},
+            version_key=VERSION_KEY,
+            dto_type=ItemDto
+        )
+
+        assert entry.key == f"items:page:{entry.version}:{{version}}"
+
 
 @requires_redis
 class TestPlainValues:
@@ -190,6 +200,15 @@ class TestPlainValues:
         await client.delete(keys="session:abc")
 
         assert await client.get(key="session:abc") is None
+
+    async def test_get_prolongs_the_value_only_when_asked(self, client):
+        await client.set(key="session:abc", value="8", expire=60)
+
+        assert await client.get(key="session:abc") == b"8"
+        assert await client._redis_client.ttl("session:abc") <= 60
+
+        assert await client.get(key="session:abc", expire=600) == b"8"
+        assert await client._redis_client.ttl("session:abc") > 60
 
 
 @requires_redis

@@ -4,7 +4,7 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from pathlib import Path
-from typing import Awaitable, Dict, List, Optional, Set
+from typing import Awaitable, List, Set
 
 from aioshutil import rmtree
 from aiofiles import os
@@ -28,7 +28,6 @@ from application.contracts.services import (
 from application.contracts.mappers import AbstractSettingsServiceMapper
 from application.clients.caches.shared import CacheConstants
 from application.clients.containers.shared import ContainerConstants
-from application.shared import gather_in_batches
 from application.dtos import (
     SettingsDto,
     SettingsUpdateDto,
@@ -132,26 +131,6 @@ class SettingsService(AbstractSettingsService):
         except Exception:
             self.logger.exception(f'Error during cleanup ({description}):')
 
-    async def _inspect_container(
-        self,
-        container
-    ) -> Optional[Dict]:
-        """
-        Inspects a container. Returns None if the container cannot be inspected (for example, it was removed in the
-        meantime).
-
-        Parameters:
-        - container: Reference to the container, as `container_list` returns it.
-
-        Returns:
-        - Optional[Dict]: Container inspect data or None.
-        """
-        try:
-            return await container.show()
-        except Exception:
-            self.logger.exception("Error while inspecting container:")
-            return None
-
     async def _remove_unused_containers(
         self,
         protected: Set[str]
@@ -178,23 +157,17 @@ class SettingsService(AbstractSettingsService):
             }
         )
 
-        inspects = await gather_in_batches(
-            awaitables=[self._inspect_container(container) for container in containers]
-        )
-
-        for container, inspect in zip(containers, inspects):
-            if inspect is None:
-                continue
-
-            name = inspect.get("Name", "").lstrip("/")
-
-            if name in protected:
+        for container in containers:
+            if not protected.isdisjoint(container.names):
                 continue
 
             try:
-                await container.delete(force=True)
+                await self.containers_client.container_remove(
+                    container_name=container.container_id,
+                    force=True
+                )
             except Exception:
-                self.logger.exception(f'Error while removing container "{name}":')
+                self.logger.exception(f"Error while removing container {container.names}:")
 
     async def _remove_unused_directories(
         self,

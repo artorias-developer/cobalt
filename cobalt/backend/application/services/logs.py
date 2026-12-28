@@ -6,7 +6,7 @@
 from asyncio import CancelledError, Task, Event, Lock, create_task, sleep, current_task
 from contextlib import aclosing
 from time import time_ns
-from typing import ClassVar, List, Dict, Optional, Tuple
+from typing import ClassVar, List, Dict, Optional, Tuple, cast
 
 from domain.enums import EnvironmentEnum
 from domain.exceptions import NotFoundError, UnexpectedError
@@ -15,6 +15,7 @@ from application.contracts.services import (
     AbstractServersService
 )
 from application.contracts.games import AbstractGameModule
+from application.contracts.loggers import AbstractLogger
 from application.contracts.mappers import AbstractLogsServiceMapper
 from application.contracts.clients import AbstractContainersClient
 from application.contracts.managers import AbstractConnectionsManager
@@ -45,6 +46,7 @@ class LogsService(AbstractLogsService):
     connections_manager: AbstractConnectionsManager
     servers_service: AbstractServersService
     game_modules: Dict[str, AbstractGameModule]
+    logger: AbstractLogger
 
     def __init__(
         self,
@@ -53,13 +55,15 @@ class LogsService(AbstractLogsService):
         connections_manager: AbstractConnectionsManager,
         servers_service: AbstractServersService,
         game_modules: Dict[str, AbstractGameModule],
-        app_environment: EnvironmentEnum
+        app_environment: EnvironmentEnum,
+        logger: AbstractLogger
     ):
         self.logs_mapper = logs_mapper
         self.containers_client = containers_client
         self.connections_manager = connections_manager
         self.servers_service = servers_service
         self.game_modules = game_modules
+        self.logger = logger
 
         self._streaming_tasks = {}
         self._cursors = {}
@@ -264,7 +268,8 @@ class LogsService(AbstractLogsService):
         Returns:
         - None.
         """
-        stream_task = current_task()
+        # The method always runs as a task, so there is a current one.
+        stream_task = cast(Task, current_task())
         batch = []
         batch_lock = Lock()
         stop_requested = Event()
@@ -315,6 +320,8 @@ class LogsService(AbstractLogsService):
                 except (NotFoundError, UnexpectedError):
                     # The container is stopped or is being replaced: the stream is opened again after the delay.
                     pass
+                except Exception:
+                    self.logger.exception(f'Error while streaming logs to room "{room_name}":')
 
                 async with batch_lock:
                     await self._flush(room_name, batch, event, server_id)
@@ -342,8 +349,16 @@ class LogsService(AbstractLogsService):
 
         Returns:
         - bool: True if container timestamps are required, False otherwise.
+
+        Raises:
+        - NotFoundError: If the module of the game is not enabled.
         """
-        return not self.game_modules[game_name].has_logs_timestamp
+        game_module = self.game_modules.get(game_name)
+
+        if not game_module:
+            raise NotFoundError('Game "{name}" not found', name=game_name)
+
+        return not game_module.has_logs_timestamp
 
     async def host_all(self) -> List[LogDto]:
         """
@@ -391,9 +406,6 @@ class LogsService(AbstractLogsService):
         server = await self.servers_service.get_one_by_id(
             server_id=server_id
         )
-
-        if not server:
-            raise NotFoundError("Server {server_id} not found", server_id=server_id)
 
         container_name = ContainerConstants.SERVER_RUNTIME_KEY.format(
             server_id=server_id
@@ -477,6 +489,15 @@ class LogsService(AbstractLogsService):
             server_id=dto.server_id
         )
 
+        # Before the room is joined: a connection must not wait in the room of a server that does not exist.
+        server = await self.servers_service.get_one_by_id(
+            server_id=dto.server_id
+        )
+
+        with_timestamps = self._requires_container_timestamps(
+            game_name=server.game.name
+        )
+
         await self.connections_manager.join_room(
             connection_id=connection_id,
             room_name=room_name,
@@ -486,17 +507,6 @@ class LogsService(AbstractLogsService):
                 "server_id": dto.server_id,
                 "container_name": container_name
             }
-        )
-
-        if self._is_streaming(room_name):
-            return
-
-        server = await self.servers_service.get_one_by_id(
-            server_id=dto.server_id
-        )
-
-        with_timestamps = self._requires_container_timestamps(
-            game_name=server.game.name
         )
 
         if self._is_streaming(room_name):

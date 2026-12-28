@@ -4,14 +4,15 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from enum import StrEnum
-from inspect import signature, iscoroutine
+from functools import lru_cache
+from inspect import Parameter, signature, iscoroutine
 from itertools import count
-from typing import Awaitable, Callable, Any, Dict, Iterator, List, Optional, Tuple
+from typing import Awaitable, Callable, Any, Dict, Iterator, List, Mapping, Optional, Tuple
 
 from fastapi import WebSocket
+from fastapi.params import Depends
 from orjson import JSONDecodeError, loads
 from pydantic import BaseModel
-from pydantic import ValidationError as PydanticValidationError
 
 from domain.exceptions import ValidationError
 from application.dtos import UserDto
@@ -39,27 +40,44 @@ class EventsManager(AbstractEventsManager):
         self._connection_ids = count(start=1)
 
     @staticmethod
+    @lru_cache(maxsize=None)
+    def _get_parameters(
+        function: Callable
+    ) -> Mapping[str, Parameter]:
+        """
+        Gets the parameters of a handler or a dependency. They are inspected once and not for every message: the
+        handlers are registered at startup, so the cache does not grow.
+
+        Parameters:
+        - function: Handler or dependency.
+
+        Returns:
+        - Mapping: Parameters by name.
+        """
+        return signature(function).parameters
+
     async def _call_with_context(
-        func: Callable,
+        self,
+        function: Callable,
         context: Dict[str, Any]
     ) -> Any:
         """
         Executes a function with parameters automatically injected from context.
 
         Parameters:
-        - func: Callable to be executed.
+        - function: Callable to be executed.
         - context: Dictionary with available context values.
 
         Returns:
         - Any: Result of the function execution.
         """
-        func_kwargs = {
-            param_name: context[param_name]
-            for param_name in signature(func).parameters.keys()
-            if param_name in context
+        function_kwargs = {
+            name: context[name]
+            for name in self._get_parameters(function)
+            if name in context
         }
 
-        result = func(**func_kwargs)
+        result = function(**function_kwargs)
 
         if iscoroutine(result):
             result = await result
@@ -68,21 +86,21 @@ class EventsManager(AbstractEventsManager):
 
     async def execute_event_dependencies(
         self,
-        dependencies: List[Callable],
+        dependencies: List[Depends],
         context: Dict[str, Any]
     ) -> None:
         """
         Runs event dependencies in order.
 
         Parameters:
-        - dependencies: List of callables to be executed.
+        - dependencies: Dependencies to be executed.
         - context: Dictionary with available context values.
 
         Returns:
         - None.
         """
         for dependency in dependencies:
-            if hasattr(dependency, "dependency"):
+            if dependency.dependency is not None:
                 await self._call_with_context(dependency.dependency, context)
 
     async def resolve_handler_dependencies(
@@ -102,8 +120,8 @@ class EventsManager(AbstractEventsManager):
         """
         kwargs = {}
 
-        for name, param in signature(handler).parameters.items():
-            if hasattr(param.default, "dependency"):
+        for name, param in self._get_parameters(handler).items():
+            if isinstance(param.default, Depends) and param.default.dependency is not None:
                 kwargs[name] = await self._call_with_context(param.default.dependency, context)
                 continue
 
@@ -115,16 +133,13 @@ class EventsManager(AbstractEventsManager):
             if name in context:
                 value = context[name]
                 if is_model and not isinstance(value, param.annotation):
-                    kwargs[name] = param.annotation.from_dict(value)
+                    kwargs[name] = param.annotation.model_validate(value)
                 else:
                     kwargs[name] = value
                 continue
 
             if is_model:
-                try:
-                    kwargs[name] = param.annotation.from_dict(context.get("data", {}))
-                except PydanticValidationError:
-                    raise
+                kwargs[name] = param.annotation.model_validate(context.get("data", {}))
 
         return kwargs
 
@@ -146,8 +161,8 @@ class EventsManager(AbstractEventsManager):
         """
         try:
             message = loads(text or "")
-        except JSONDecodeError as e:
-            raise ValidationError("Invalid message format") from e
+        except JSONDecodeError as error:
+            raise ValidationError("Invalid message format") from error
 
         if not isinstance(message, dict):
             raise ValidationError("Invalid message format")
@@ -182,18 +197,18 @@ class EventsManager(AbstractEventsManager):
             current_chain = chain
 
             # The default values keep the interceptor of this step, a closure would only see the last one.
-            async def call_next_wrapper(m=current_interceptor, c=current_chain) -> None:
+            async def call_next_wrapper(step_interceptor=current_interceptor, next_function=current_chain) -> None:
                 """
                 Calls the next interceptor, or the function itself after the last one.
 
                 Parameters:
-                - m: Interceptor of this step.
-                - c: Function the interceptor calls next. The default value binds the one of this step.
+                - step_interceptor: Interceptor of this step.
+                - next_function: Function the interceptor calls next. The default value binds the one of this step.
 
                 Returns:
                 - None.
                 """
-                await m.dispatch(c, websocket=websocket)
+                await step_interceptor.dispatch(next_function, websocket=websocket)
 
             chain = call_next_wrapper
 
@@ -266,7 +281,7 @@ class EventsManager(AbstractEventsManager):
         self,
         event: StrEnum,
         handler: Callable,
-        dependencies: Optional[List[Callable]] = None
+        dependencies: Optional[List[Depends]] = None
     ) -> None:
         """
         Decorator that registers a function as the handler of an event.
@@ -286,7 +301,7 @@ class EventsManager(AbstractEventsManager):
 
     async def _execute_event(
         self,
-        event: StrEnum,
+        event: str,
         data: Any,
         websocket: WebSocket,
         connection_id: int,
@@ -332,50 +347,3 @@ class EventsManager(AbstractEventsManager):
         )
 
         await event_data["handler"](**handler_kwargs)
-
-    async def dispatch_event(
-        self,
-        event: StrEnum,
-        data: Any,
-        websocket: WebSocket,
-        connection_id: int,
-        user: UserDto
-    ) -> None:
-        """
-        Calls registered event handler wrapped in the interceptors.
-
-        Parameters:
-        - event: Name of the event.
-        - data: Data to be processed.
-        - websocket: WebSocket connection of the client.
-        - connection_id: ID of the WebSocket connection. Every browser tab has its own.
-        - user: :class:`UserDto`.
-
-        Returns:
-        - None.
-        """
-        async def _dispatch() -> None:
-            """
-            Runs the handler inside the interceptors.
-
-            Parameters:
-            - None.
-
-            Returns:
-            - None.
-
-            Raises:
-            - ValidationError: If there is no handler for the event.
-            """
-            await self._execute_event(
-                event=event,
-                data=data,
-                websocket=websocket,
-                connection_id=connection_id,
-                user=user
-            )
-
-        await self._run_with_interceptors(
-            function=_dispatch,
-            websocket=websocket
-        )

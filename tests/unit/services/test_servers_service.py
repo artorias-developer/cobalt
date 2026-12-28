@@ -121,7 +121,7 @@ class TestRead:
     async def test_get_one_caches_with_game_tag(self, service, cache_client, servers_repository):
         servers_repository.get_one_by_id.return_value = make_server_entity()
 
-        result = await service.get_one_by_id(1)
+        await service.get_one_by_id(1)
 
         arguments = cache_client.get_item.await_args.kwargs
         assert arguments["key"] == "servers:item:id:1"
@@ -245,6 +245,7 @@ class TestUpgrade:
             if versions is not None:
                 entity.loader.versions = [LoaderVersion(v) for v in versions]
             servers_repository.get_one_by_id.return_value = entity
+            servers_repository.update_many_states.return_value = [entity.id]
             return entity
         return _server_on
 
@@ -252,7 +253,6 @@ class TestUpgrade:
         self, service, server_on, servers_repository, loader, transactions_manager
     ):
         server_on("1.0.0")
-        servers_repository.update_one.return_value = make_server_entity(version="1.2.0")
 
         async def get_download_link(version):
             assert transactions_manager.__aenter__.await_count == 0
@@ -275,20 +275,26 @@ class TestUpgrade:
             await service.upgrade_one(1, ServerUpgradeDto(version="1.2.0"))
 
         transactions_manager.__aenter__.assert_not_awaited()
-        servers_repository.update_one.assert_not_awaited()
+        servers_repository.update_many_states.assert_not_awaited()
         queue.enqueue.assert_not_awaited()
 
     async def test_upgrades_to_newer_version(self, service, server_on, servers_repository, queue, loader, cache_client):
         server_on("1.0.0")
-        servers_repository.update_one.return_value = make_server_entity(version="1.0.0")
 
         await service.upgrade_one(1, ServerUpgradeDto(version="1.2.0"))
 
-        entity = servers_repository.update_one.await_args.kwargs["entity"]
-        # The upgrade task writes the new version after it succeeds.
-        assert entity.version is None
-        assert entity.state == ServerStateEnum.UPGRADING
-        assert servers_repository.update_one.await_args.kwargs["session"] is sentinel.session
+        # Only the state changes: the upgrade task writes the new version after it succeeds.
+        servers_repository.update_one.assert_not_awaited()
+        servers_repository.update_many_states.assert_awaited_once_with(
+            from_states=[
+                ServerStateEnum.INSTALLED,
+                ServerStateEnum.UPGRADE_FAILED,
+                ServerStateEnum.UPGRADE_CANCELED
+            ],
+            to_state=ServerStateEnum.UPGRADING,
+            server_ids=Batch([1]),
+            session=sentinel.session
+        )
         cache_client.invalidate.assert_awaited_once_with(
             keys=["servers:item:id:1"],
             tags=[],
@@ -316,7 +322,7 @@ class TestUpgrade:
         with pytest.raises(error):
             await service.upgrade_one(1, ServerUpgradeDto(version=target))
 
-        servers_repository.update_one.assert_not_awaited()
+        servers_repository.update_many_states.assert_not_awaited()
 
     async def test_rejects_game_without_upgrade(self, service, server_on, servers_repository, queue, loader):
         server_on("1.0.0")
@@ -325,29 +331,29 @@ class TestUpgrade:
         with pytest.raises(ConflictError):
             await service.upgrade_one(1, ServerUpgradeDto(version="1.2.0"))
 
-        servers_repository.update_one.assert_not_awaited()
+        servers_repository.update_many_states.assert_not_awaited()
         queue.enqueue.assert_not_awaited()
 
-    async def test_server_deleted_during_request(self, service, server_on, servers_repository, queue):
+    async def test_state_changed_during_request(self, service, server_on, servers_repository, queue, cache_client):
+        # For example, the deletion of the server has started while the download link was requested.
         server_on("1.0.0")
-        servers_repository.update_one.return_value = None
+        servers_repository.update_many_states.return_value = []
 
-        with pytest.raises(NotFoundError):
+        with pytest.raises(ConflictError):
             await service.upgrade_one(1, ServerUpgradeDto(version="1.2.0"))
 
+        cache_client.invalidate.assert_not_awaited()
         queue.enqueue.assert_not_awaited()
 
     async def test_server_on_removed_version_can_upgrade_to_any_listed(self, service, server_on, servers_repository):
         server_on("0.9.0")
-        servers_repository.update_one.return_value = make_server_entity(version="1.0.0")
 
         await service.upgrade_one(1, ServerUpgradeDto(version="1.0.0"))
 
-        servers_repository.update_one.assert_awaited_once()
+        servers_repository.update_many_states.assert_awaited_once()
 
     async def test_latest_only_loader(self, service, server_on, servers_repository):
         server_on("latest", versions=["latest"])
-        servers_repository.update_one.return_value = make_server_entity(version="latest")
 
         await service.upgrade_one(1, ServerUpgradeDto(version="latest"))
 
@@ -361,16 +367,18 @@ class TestUpgrade:
             ServerStateEnum.INSTALLATION,
             ServerStateEnum.UPGRADING,
             ServerStateEnum.DELETING,
-            ServerStateEnum.DELETE_FAILED
+            ServerStateEnum.DELETE_FAILED,
+            ServerStateEnum.INSTALL_FAILED,
+            ServerStateEnum.INSTALL_CANCELED
         ]
     )
-    async def test_busy_server_cannot_upgrade(self, service, server_on, servers_repository, state):
+    async def test_busy_or_not_installed_server_cannot_upgrade(self, service, server_on, servers_repository, state):
         server_on("1.0.0", state=state)
 
         with pytest.raises(ConflictError):
             await service.upgrade_one(1, ServerUpgradeDto(version="1.2.0"))
 
-        servers_repository.update_one.assert_not_awaited()
+        servers_repository.update_many_states.assert_not_awaited()
 
 
 class TestUpdate:

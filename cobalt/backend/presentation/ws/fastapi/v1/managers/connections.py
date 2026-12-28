@@ -3,8 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from asyncio import Lock
-from copy import deepcopy
+from asyncio import Lock, wait_for
 from typing import ClassVar, Dict, Optional, Any, List, Tuple
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -21,6 +20,8 @@ class ConnectionsManager(AbstractConnectionsManager):
     WebSocket connections of this process and the rooms they are in.
     """
     _BATCH_SIZE: ClassVar[int] = 50
+    _SEND_TIMEOUT_SECONDS: ClassVar[float] = 10
+    _CLOSE_TIMEOUT_SECONDS: ClassVar[float] = 10
 
     _connections: Dict[int, WebSocket]
     _rooms: Dict[str, Room]
@@ -139,7 +140,10 @@ class ConnectionsManager(AbstractConnectionsManager):
 
         # Outside the lock: a slow client must not block the other connections.
         try:
-            await connection.close(code=code, reason=reason)
+            await wait_for(
+                connection.close(code=code, reason=reason),
+                timeout=self._CLOSE_TIMEOUT_SECONDS
+            )
         except Exception:
             self.logger.exception(f"Error while closing connection {connection_id}:")
         finally:
@@ -252,15 +256,18 @@ class ConnectionsManager(AbstractConnectionsManager):
         Returns:
         - List: List of tuples with room name and Room object.
         """
-        async with self._lock:
-            matched = []
-
-            for room_name, room in self._rooms.items():
-                if all(room.metadata.get(key) == value for key, value in filters.items()):
-                    # A copy, because the caller reads it without the lock.
-                    matched.append((room_name, deepcopy(room)))
-
-        return matched
+        # Nothing is awaited here, so the rooms cannot change meanwhile. The caller gets copies, because it does await.
+        return [
+            (
+                room_name,
+                Room(
+                    connections=room.connections.copy(),
+                    metadata=room.metadata.copy()
+                )
+            )
+            for room_name, room in self._rooms.items()
+            if all(room.metadata.get(key) == value for key, value in filters.items())
+        ]
 
     async def join_room(
         self,
@@ -319,7 +326,8 @@ class ConnectionsManager(AbstractConnectionsManager):
         Sends data to all connections in a room.
 
         The message is serialized once with orjson and sent to the connections concurrently in batches, so a slow client
-        does not delay the others of its batch.
+        does not delay the others of its batch. A connection that does not take the message in time is closed, so a hung
+        client cannot hold up the next messages of the room.
 
         Parameters:
         - room_name: Name of the room, see :class:`RoomsConstants`.
@@ -347,7 +355,10 @@ class ConnectionsManager(AbstractConnectionsManager):
         # Outside the lock: a slow client must not block the other connections.
         results = await gather_in_batches(
             awaitables=[
-                connection.send_text(text)
+                wait_for(
+                    connection.send_text(text),
+                    timeout=self._SEND_TIMEOUT_SECONDS
+                )
                 for connection in connections.values()
             ],
             batch_size=self._BATCH_SIZE,
@@ -355,10 +366,13 @@ class ConnectionsManager(AbstractConnectionsManager):
         )
 
         disconnected = set()
+        hung = []
 
         for connection_id, result in zip(connections.keys(), results):
             if isinstance(result, WebSocketDisconnect):
                 disconnected.add(connection_id)
+            elif isinstance(result, TimeoutError):
+                hung.append(connection_id)
             elif isinstance(result, Exception):
                 self.logger.error(
                     f'Error while sending message to room "{room_name}": {result!r}'
@@ -368,6 +382,16 @@ class ConnectionsManager(AbstractConnectionsManager):
             async with self._lock:
                 for connection_id in disconnected:
                     self._unregister(connection_id)
+
+        await gather_in_batches(
+            awaitables=[
+                self.reconnect(
+                    connection_id=connection_id
+                )
+                for connection_id in hung
+            ],
+            batch_size=self._BATCH_SIZE
+        )
 
     async def send_to_connection(
         self,
@@ -391,9 +415,16 @@ class ConnectionsManager(AbstractConnectionsManager):
             return
 
         try:
-            await connection.send_text(dumps(data).decode())
+            await wait_for(
+                connection.send_text(dumps(data).decode()),
+                timeout=self._SEND_TIMEOUT_SECONDS
+            )
         except WebSocketDisconnect:
             async with self._lock:
                 self._unregister(connection_id)
+        except TimeoutError:
+            await self.reconnect(
+                connection_id=connection_id
+            )
         except Exception:
             self.logger.exception(f"Error while sending message to connection {connection_id}:")

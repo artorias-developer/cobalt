@@ -28,61 +28,9 @@ from application.clients.sockets.shared import (
 )
 from application.clients.containers.shared import (
     ContainerLog,
+    ContainerReference,
     ContainerStatus
 )
-
-
-class ContainerHandle:
-    """
-    Lightweight container reference returned by "container_list". Exposes the same "show" and "delete" methods the
-    cleanup code uses.
-    """
-    id: str
-    names: List[str]
-
-    def __init__(
-        self,
-        client: "DockerClient",
-        container_id: str,
-        names: List[str]
-    ):
-        self._client = client
-
-        self.id = container_id
-        self.names = names
-
-    async def show(self) -> Dict[str, Any]:
-        """
-        Gets the full container inspect.
-
-        Parameters:
-        - None.
-
-        Returns:
-        - Dict: Container inspect.
-        """
-        return await self._client._container_inspect(self.id)
-
-    async def delete(
-        self,
-        force: bool = False,
-        v: bool = False
-    ) -> None:
-        """
-        Removes a container.
-
-        Parameters:
-        - force: Force removal of running container.
-        - v: Remove associated volumes.
-
-        Returns:
-        - None.
-        """
-        await self._client.container_remove(
-            container_name=self.id,
-            force=force,
-            volumes=v
-        )
 
 
 class DockerClient(AbstractContainersClient):
@@ -96,6 +44,9 @@ class DockerClient(AbstractContainersClient):
     _BUILD_TERMINATE_TIMEOUT_SECONDS = 10
     _REQUEST_TIMEOUT_SECONDS = 30
     _CLEANUP_TIMEOUT_SECONDS = 600
+    _LOG_DRIVER = "json-file"
+    _LOG_MAX_SIZE = "10m"
+    _LOG_MAX_FILES = "3"
     _BUILD_ENVIRONMENT_VARIABLES = (
         "PATH",
         "HOME",
@@ -343,8 +294,8 @@ class DockerClient(AbstractContainersClient):
     async def image_build(
         self,
         context_path: Path,
+        tag: str,
         container_file: Optional[str] = None,
-        tag: Optional[str] = None,
         build_args: Optional[Dict[str, Any]] = None,
         labels: Optional[Dict[str, str]] = None,
         **kwargs: Any
@@ -354,8 +305,8 @@ class DockerClient(AbstractContainersClient):
 
         Parameters:
         - context_path: Path to build context.
-        - container_file: Container file to build, relative to the context.
         - tag: Image tag.
+        - container_file: Container file to build, relative to the context.
         - build_args: Build arguments.
         - labels: Image labels.
         - **kwargs: Build options: nocache, pull, target, platform, network.
@@ -386,8 +337,7 @@ class DockerClient(AbstractContainersClient):
             if container_file:
                 command += ["--file", str(Path(context_path) / container_file)]
 
-            if tag:
-                command += ["--tag", tag]
+            command += ["--tag", tag]
 
             for key, value in (build_args or {}).items():
                 command += ["--build-arg", f"{key}={value}"]
@@ -569,8 +519,7 @@ class DockerClient(AbstractContainersClient):
         )
 
         return [
-            ContainerHandle(
-                client=self,
+            ContainerReference(
                 container_id=item["Id"],
                 names=[name.lstrip("/") for name in item.get("Names", [])]
             )
@@ -591,6 +540,8 @@ class DockerClient(AbstractContainersClient):
     ) -> None:
         """
         Creates a container. It is not started, see :meth:`container_start`.
+
+        Docker keeps the whole output of a container by default, so the size of its log files is limited here.
 
         Parameters:
         - image: Image name or ID.
@@ -622,7 +573,14 @@ class DockerClient(AbstractContainersClient):
                 "RestartPolicy": {
                     "Name": kwargs.get("restart_policy", "unless-stopped")
                 },
-                "Init": kwargs.get("init", False)
+                "Init": kwargs.get("init", False),
+                "LogConfig": {
+                    "Type": self._LOG_DRIVER,
+                    "Config": {
+                        "max-size": self._LOG_MAX_SIZE,
+                        "max-file": self._LOG_MAX_FILES
+                    }
+                }
             }
         }
 

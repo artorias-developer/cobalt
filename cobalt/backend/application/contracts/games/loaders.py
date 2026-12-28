@@ -61,8 +61,7 @@ class AbstractLoader(ABC):
         """
         ...
 
-    @staticmethod
-    def get_unsupported_versions() -> List[str]:
+    def get_unsupported_versions(self) -> List[str]:
         """
         Lists the versions the source offers but that do not work with the images of the dashboard.
 

@@ -16,6 +16,7 @@ from domain.enums import LanguageEnum, ThemeEnum
 from domain.exceptions import NotFoundError, UnexpectedError
 from domain.repositories import AbstractSettingsRepository
 from application.clients.caches.shared import CacheConstants
+from application.clients.containers.shared import ContainerReference
 from application.mappers import SettingsServiceMapper
 from application.services import SettingsService
 from application.dtos import SettingsUpdateDto
@@ -97,3 +98,37 @@ class TestClearCache:
 
         cache_client.clear.assert_awaited_once_with(kept_prefixes=["session:"], raise_on_error=True)
         assert CacheConstants.SESSION_KEY.startswith(CacheConstants.SESSION_KEYS_PREFIX)
+
+
+class TestRemoveUnusedContainers:
+    async def test_removes_all_but_protected_containers(self, service, containers_client):
+        containers_client.container_list.return_value = [
+            ContainerReference(container_id="a", names=["cobalt_server_1"]),
+            ContainerReference(container_id="b", names=["cobalt_server_2"])
+        ]
+
+        await service._remove_unused_containers(protected={"cobalt_server_1"})
+
+        containers_client.container_remove.assert_awaited_once_with(container_name="b", force=True)
+
+    async def test_failed_removal_does_not_stop_the_others(self, service, containers_client, logger):
+        containers_client.container_list.return_value = [
+            ContainerReference(container_id="a", names=["cobalt_server_1"]),
+            ContainerReference(container_id="b", names=["cobalt_server_2"])
+        ]
+        containers_client.container_remove.side_effect = [UnexpectedError("docker is down"), None]
+
+        await service._remove_unused_containers(protected=set())
+
+        assert containers_client.container_remove.await_count == 2
+        logger.exception.assert_called_once()
+
+
+class TestMapper:
+    def test_settings_keep_the_id_of_their_user(self):
+        entity = make_settings_entity(user_id=2)
+        entity.id = 7
+
+        dto = SettingsServiceMapper().entity_to_dto(entity=entity)
+
+        assert (dto.id, dto.user_id) == (7, 2)

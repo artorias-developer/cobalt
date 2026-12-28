@@ -36,7 +36,7 @@
             v-html="selectedOption.icon"
           />
           <span class="value" :class="{ placeholder: !modelValue }">
-            {{ selectedLabel ?? placeholder ?? 'Select...' }}
+            {{ selectedLabel ?? placeholder ?? $t('common.select') }}
           </span>
         </div>
         <div class="arrow" />

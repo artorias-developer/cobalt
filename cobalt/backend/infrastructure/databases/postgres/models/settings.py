@@ -3,8 +3,8 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from sqlalchemy import Column, Integer, ForeignKey, Enum, event
-from sqlalchemy.orm import relationship
+from sqlalchemy import Integer, ForeignKey, Enum, event
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from domain.enums import (
     LanguageEnum,
@@ -20,11 +20,16 @@ class SettingsModel(BaseModel):
     """
     __tablename__ = "users_settings"
 
-    id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
-    language = Column(Enum(LanguageEnum), nullable=False, default=LanguageEnum.EN)
-    theme = Column(Enum(ThemeEnum), nullable=False, default=ThemeEnum.COBALT_DARK)
-    timezone = Column(Enum(TimezoneEnum), nullable=False, default=TimezoneEnum.UTC)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True
+    )
+    language: Mapped[LanguageEnum] = mapped_column(Enum(LanguageEnum), nullable=False, default=LanguageEnum.EN)
+    theme: Mapped[ThemeEnum] = mapped_column(Enum(ThemeEnum), nullable=False, default=ThemeEnum.COBALT_DARK)
+    timezone: Mapped[TimezoneEnum] = mapped_column(Enum(TimezoneEnum), nullable=False, default=TimezoneEnum.UTC)
 
     user = relationship(
         "UserModel",

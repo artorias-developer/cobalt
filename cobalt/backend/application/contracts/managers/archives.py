@@ -5,7 +5,7 @@
 
 from pathlib import Path
 from abc import ABC, abstractmethod
-from typing import AsyncIterable, Optional, Any, List
+from typing import AsyncIterable, List
 
 
 class AbstractArchivesManager(ABC):
@@ -16,17 +16,13 @@ class AbstractArchivesManager(ABC):
     @abstractmethod
     async def stream_zip(
         self,
-        paths: List[Path],
-        chunk_size: Optional[int] = None,
-        compression: Optional[Any] = None
+        paths: List[Path]
     ) -> AsyncIterable[bytes]:
         """
         Packs files and directories into an archive and yields it while it is being created.
 
         Parameters:
         - paths: List of resolved absolute paths to archive.
-        - chunk_size: File read chunk size in bytes.
-        - compression: Compression method.
 
         Returns:
         - AsyncIterable: Archive byte chunks.

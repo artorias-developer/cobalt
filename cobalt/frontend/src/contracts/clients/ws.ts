@@ -77,6 +77,21 @@ export interface IWsClient {
   unlisten<T>(event: string, handler: MessageHandler<T>): void
 
   /**
+   * Registers a callback for a restored connection. The events sent while there was no connection are lost, so the
+   * data they change has to be loaded again. It is not called for the first connection.
+   *
+   * @param handler - Callback called after every reconnect, when the subscriptions are sent again.
+   */
+  listenReconnect(handler: () => void): void
+
+  /**
+   * Removes a callback registered with {@link IWsClient.listenReconnect}.
+   *
+   * @param handler - The same function that was registered.
+   */
+  unlistenReconnect(handler: () => void): void
+
+  /**
    * Sets what happens when the server closes the connection because the session is no longer valid
    * (new password, deleted user, logout). The client does not connect again in this case.
    *

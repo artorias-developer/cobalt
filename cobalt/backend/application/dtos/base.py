@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 from typing import TypeVar, Type, Dict, Any
 
 
-T = TypeVar('T', bound='BaseDto')
+T = TypeVar("T", bound="BaseDto")
 
 class BaseDto(BaseModel):
     """

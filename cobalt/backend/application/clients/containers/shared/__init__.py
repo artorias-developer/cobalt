@@ -6,11 +6,15 @@
 from .constants import ContainerConstants
 from .dataclasses import (
     ContainerLog,
+    ContainerParameters,
+    ContainerReference,
     ContainerStatus
 )
 
 __all__ = [
     "ContainerConstants",
     "ContainerLog",
+    "ContainerParameters",
+    "ContainerReference",
     "ContainerStatus"
 ]

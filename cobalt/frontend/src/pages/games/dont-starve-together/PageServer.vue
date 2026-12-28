@@ -14,7 +14,6 @@
     <template #overview>
       <ServerTabOverview
         :server-id="serverId"
-        :logs-regex="logsRegex"
       />
     </template>
     <template #files>
@@ -46,7 +45,6 @@ defineProps<{
 const { t } = useI18n()
 
 const activeTab = ref<string | null>(null)
-const logsRegex = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})\.\d+Z\s+(?:\d+\.\d+\s+)?(Info|Warning|Error|Debug|Critical)?\s*(?:\[\d+:\d+:\d+\]:\s*)?(.*)/s
 
 const tabs = [
   {

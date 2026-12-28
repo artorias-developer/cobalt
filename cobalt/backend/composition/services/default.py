@@ -248,7 +248,8 @@ def create_logs_service(
     connections_manager: AbstractConnectionsManager,
     servers_service: AbstractServersService,
     game_modules: Dict[str, AbstractGameModule],
-    environment: EnvironmentEnum
+    environment: EnvironmentEnum,
+    logger: AbstractLogger
 ) -> AbstractLogsService:
     """
     Creates the logs service. It is called once while the application is built, see :class:`ApplicationContainer`.
@@ -260,6 +261,7 @@ def create_logs_service(
     - servers_service: :class:`AbstractServersService`.
     - game_modules: Enabled game modules by their names.
     - environment: :class:`EnvironmentEnum` value.
+    - logger: Logger of the application.
 
     Returns:
     - AbstractLogsService: :class:`LogsService` that is ready to use.
@@ -270,7 +272,8 @@ def create_logs_service(
         connections_manager=connections_manager,
         servers_service=servers_service,
         game_modules=game_modules,
-        app_environment=environment
+        app_environment=environment,
+        logger=logger
     )
 
 def create_metrics_service(
@@ -480,7 +483,8 @@ def create_services_container(
         connections_manager=managers.connections,
         servers_service=servers_service,
         game_modules=game_modules,
-        environment=config.server.environment
+        environment=config.server.environment,
+        logger=logger
     )
 
     metrics_service = create_metrics_service(

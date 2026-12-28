@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Tuple, Dict
 
 from application.contracts.clients import (
-    AbstractMetricsClient, 
+    AbstractMetricsClient,
     AbstractHttpClient
 )
 from application.clients.metrics.shared import MetricPoint

@@ -83,3 +83,30 @@ async def test_search_wildcards_are_escaped(repository_class, entity_class, argu
 
     assert patterns and set(patterns) == {"a/_b/%"}
     assert query.string.count("ESCAPE '/'") == len(patterns)
+
+
+@pytest.mark.parametrize(
+    ("repository_class", "entity_class", "sort_field", "arguments"),
+    [
+        (AttributesRepository, AttributesGetPageEntity, next(iter(AttributeSortFieldEnum)), {"server_id": 1}),
+        (GamesRepository, GamesGetPageEntity, next(iter(GameSortFieldEnum)), {}),
+        (RolesRepository, RolesGetPageEntity, next(iter(RoleSortFieldEnum)), {}),
+        (ServersRepository, ServersGetPageEntity, next(iter(ServerSortFieldEnum)), {}),
+        (UsersRepository, UsersGetPageEntity, next(iter(UserSortFieldEnum)), {})
+    ]
+)
+async def test_equal_rows_are_ordered_by_id(repository_class, entity_class, sort_field, arguments):
+    # Without the second key rows with equal values may be repeated on one page and missing on another.
+    repository = repository_class(MagicMock(), MagicMock(), MagicMock())
+    repository.paginate = AsyncMock(return_value=([], 0, 1, 1))
+
+    await repository.get_page(
+        entity=entity_class(page=PageNumber(1), sort_field=sort_field),
+        session=MagicMock(),
+        **arguments
+    )
+
+    order = [str(clause) for clause in repository.paginate.await_args.kwargs["stmt"]._order_by_clauses]
+
+    assert len(order) == 2
+    assert order[-1].endswith(".id ASC")

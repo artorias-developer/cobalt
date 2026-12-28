@@ -8,6 +8,7 @@ from typing import Any, List
 
 from application.dtos import (
     GameDto,
+    GameShortDto,
     GamesGetPageDto,
     GamesPageDto
 )
@@ -53,13 +54,13 @@ class AbstractGamesRouterMapper(ABC):
     @abstractmethod
     def dto_to_short_schema(
         self,
-        dto: GameDto
+        dto: GameShortDto
     ) -> Any:
         """
-        Converts :class:`GameDto` object to short schema object.
+        Converts :class:`GameShortDto` object to short schema object.
 
         Parameters:
-        - dto: :class:`GameDto`.
+        - dto: :class:`GameShortDto`.
 
         Returns:
         - Any: Server schema object.

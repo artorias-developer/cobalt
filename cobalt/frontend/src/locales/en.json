@@ -11,7 +11,6 @@
     "upgrade": "Upgrade",
     "save": "Save",
     "clear": "Clear",
-    "reset": "Reset",
     "download": "Download",
     "duplicate": "Duplicate",
     "move": "Move",
@@ -22,6 +21,8 @@
     "search": "Search",
     "actions": "Actions",
     "unknown": "Unknown",
+    "loading": "Loading...",
+    "select": "Select...",
     "form": {
       "required": "{field} is required"
     },
@@ -625,8 +626,7 @@
             "clear": "Clear cached data"
           },
           "containers": {
-            "clear": "Clear unused containers data",
-            "reset": "Reset server states"
+            "clear": "Clear unused containers data"
           }
         }
       }

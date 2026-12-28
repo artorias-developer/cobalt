@@ -53,7 +53,7 @@ class ServersServiceMapper(AbstractServersServiceMapper):
         self.attributes_mapper = attributes_mapper
         self.games_mapper = games_mapper
         self.loaders_mapper = loaders_mapper
-    
+
     def entity_to_dto(
         self,
         entity: ServerEntity

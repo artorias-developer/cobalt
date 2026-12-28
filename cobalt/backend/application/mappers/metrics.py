@@ -14,7 +14,7 @@ class MetricsServiceMapper(AbstractMetricsServiceMapper):
     """
     Converts the metrics between entities and DTOs.
     """
-    
+
     def dataclass_to_dto(
         self,
         dataclass: MetricPoint

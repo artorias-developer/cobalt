@@ -3,8 +3,10 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from sqlalchemy import Column, Integer, String, Enum, ARRAY
-from sqlalchemy.orm import relationship
+from typing import List
+
+from sqlalchemy import Integer, String, Enum, ARRAY
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from domain.enums import PermissionEnum
 from infrastructure.databases.postgres.models import BaseModel
@@ -16,9 +18,9 @@ class RoleModel(BaseModel):
     """
     __tablename__ = "users_roles"
 
-    id = Column(Integer, primary_key=True)
-    name = Column(String(32), unique=True, nullable=False)
-    permissions = Column(ARRAY(Enum(PermissionEnum)), nullable=False, default=list)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    permissions: Mapped[List[PermissionEnum]] = mapped_column(ARRAY(Enum(PermissionEnum)), nullable=False, default=list)
 
     users = relationship(
         "UserModel",
