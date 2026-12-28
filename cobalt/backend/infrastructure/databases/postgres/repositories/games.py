@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from typing import Optional, List, cast
+from typing import NoReturn, Optional, List, cast
 
 from sqlalchemy import select, delete
 from sqlalchemy.orm import selectinload
@@ -57,7 +57,7 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
         self,
         e: IntegrityError,
         operation: RepositoryOperationsEnum
-    ) -> None:
+    ) -> NoReturn:
         """
         Turns an integrity error of Postgres into an error for the user. An unknown one is logged and hidden from the
         user.
@@ -67,7 +67,7 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
         - operation: Operation that failed.
 
         Returns:
-        - None.
+        - NoReturn: It always raises.
 
         Raises:
         - ConflictError: If a game with this name exists.
@@ -126,6 +126,10 @@ class GamesRepository(AbstractGamesRepository, BaseRepository):
                 stmt = stmt.order_by(
                     sort_col.desc() if entity.sort_direction == "desc" else sort_col.asc()
                 )
+
+            stmt = stmt.order_by(
+                GameModel.id.asc()
+            )
 
             records, total, page, pages = await self.paginate(
                 session=session,

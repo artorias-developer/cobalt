@@ -61,7 +61,7 @@ class VanillaLoader(AbstractLoader):
         Raises:
         - NotImplementedError: Always, the files come from SteamCMD.
         """
-        raise NotImplementedError(f"Project Zomboid does not support direct download links")
+        raise NotImplementedError("Project Zomboid does not support direct download links")
 
     def get_unsupported_versions(self) -> List[str]:
         """

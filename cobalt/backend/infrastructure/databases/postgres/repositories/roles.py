@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from typing import Optional, cast, List
+from typing import NoReturn, Optional, cast, List
 
 from sqlalchemy import select, delete
 from sqlalchemy.exc import IntegrityError
@@ -54,7 +54,7 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
         self,
         e: IntegrityError,
         operation: RepositoryOperationsEnum
-    ) -> None:
+    ) -> NoReturn:
         """
         Turns an integrity error of Postgres into an error for the user. An unknown one is logged and hidden from the
         user.
@@ -64,7 +64,7 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
         - operation: Operation that failed.
 
         Returns:
-        - None.
+        - NoReturn: It always raises.
 
         Raises:
         - ConflictError: If the name is taken by another role, or if a role is still assigned to users.
@@ -119,6 +119,10 @@ class RolesRepository(AbstractRolesRepository, BaseRepository):
                 stmt = stmt.order_by(
                     sort_col.desc() if entity.sort_direction == "desc" else sort_col.asc()
                 )
+
+            stmt = stmt.order_by(
+                RoleModel.id.asc()
+            )
 
             records, total, page, pages = await self.paginate(
                 session=session,

@@ -365,10 +365,10 @@ class FilesService(AbstractFilesService):
                 self._scan_directory,
                 target
             )
-        except FileNotFoundError:
-            raise NotFoundError('Path "{path}" not found', path=dto.path)
-        except NotADirectoryError:
-            raise NotFoundError('Path "{path}" is not a directory', path=dto.path)
+        except FileNotFoundError as error:
+            raise NotFoundError('Path "{path}" not found', path=dto.path) from error
+        except NotADirectoryError as error:
+            raise NotFoundError('Path "{path}" is not a directory', path=dto.path) from error
 
         entries.sort(key=lambda t: (not t[2], t[0].name.lower()))
 
@@ -425,8 +425,8 @@ class FilesService(AbstractFilesService):
 
         try:
             stat = await os.stat(target)
-        except FileNotFoundError:
-            raise NotFoundError('File "{path}" not found', path=dto.path)
+        except FileNotFoundError as error:
+            raise NotFoundError('File "{path}" not found', path=dto.path) from error
 
         if not S_ISREG(stat.st_mode):
             raise NotFoundError('Path "{path}" is not a file', path=dto.path)
@@ -437,10 +437,10 @@ class FilesService(AbstractFilesService):
         try:
             async with open(target, mode="r", encoding="utf-8", errors="replace") as file:
                 content = await file.read()
-        except FileNotFoundError:
-            raise NotFoundError('File "{path}" not found', path=dto.path)
-        except IsADirectoryError:
-            raise NotFoundError('Path "{path}" is not a file', path=dto.path)
+        except FileNotFoundError as error:
+            raise NotFoundError('File "{path}" not found', path=dto.path) from error
+        except IsADirectoryError as error:
+            raise NotFoundError('Path "{path}" is not a file', path=dto.path) from error
 
         return FileContentDto(
             path="/" + str(target.relative_to(root)),
@@ -487,8 +487,8 @@ class FilesService(AbstractFilesService):
 
             async with open(target, mode="rb") as file:
                 old_content = (await file.read()).decode("utf-8")
-        except FileNotFoundError:
-            raise NotFoundError('File "{path}" not found', path=dto.path)
+        except FileNotFoundError as error:
+            raise NotFoundError('File "{path}" not found', path=dto.path) from error
         except UnicodeDecodeError as e:
             raise ConflictError('File "{path}" is not UTF-8 text and cannot be edited', path=dto.path) from e
 
@@ -537,15 +537,15 @@ class FilesService(AbstractFilesService):
         target = self._resolve_path(server_id, dto.path, allow_root=False)
 
         try:
-            if dto.type == "directory":
+            if dto.type == FileTypeEnum.DIRECTORY:
                 await os.makedirs(target, exist_ok=False)
             else:
                 await os.makedirs(target.parent, exist_ok=True)
 
                 async with open(target, mode="x", encoding="utf-8") as file:
                     await file.write(dto.content or "")
-        except (FileExistsError, NotADirectoryError):
-            raise ConflictError('Path "{path}" already exists', path=dto.path)
+        except (FileExistsError, NotADirectoryError) as error:
+            raise ConflictError('Path "{path}" already exists', path=dto.path) from error
 
     async def upload(
         self,
@@ -588,10 +588,10 @@ class FilesService(AbstractFilesService):
                     target=target,
                     chunks=chunks
                 )
-            except FileNotFoundError:
-                raise NotFoundError('Path "{path}" not found', path=dto.path)
-            except IsADirectoryError:
-                raise ConflictError('Path "{name}" is a directory', name=filename)
+            except FileNotFoundError as error:
+                raise NotFoundError('Path "{path}" not found', path=dto.path) from error
+            except IsADirectoryError as error:
+                raise ConflictError('Path "{name}" is a directory', name=filename) from error
 
     async def download(
         self,
@@ -629,8 +629,8 @@ class FilesService(AbstractFilesService):
         dto: FilesMoveDto
     ) -> None:
         """
-        Moves files and directories to another directory. It stops at the first name that is taken there, what was moved
-        before stays moved.
+        Moves files and directories to another directory. All names are checked first, so nothing is moved when one of
+        them is taken there or when two of the sources have the same name.
 
         Parameters:
         - server_id: ID of the server.
@@ -663,16 +663,21 @@ class FilesService(AbstractFilesService):
             if destination.is_relative_to(source):
                 raise ConflictError('Directory "{name}" cannot be moved into itself', name=source.name)
 
+        new_paths = set()
+
         for source in sources:
             new_path = destination / source.name
 
-            if await os.path.islink(new_path) or await os.path.exists(new_path):
+            if new_path in new_paths or await os.path.islink(new_path) or await os.path.exists(new_path):
                 raise ConflictError('Name "{name}" is already in use', name=source.name)
 
+            new_paths.add(new_path)
+
+        for source in sources:
             try:
-                await move(str(source), str(new_path))
-            except FileNotFoundError:
-                raise NotFoundError('Path "{path}" not found', path=source.name)
+                await move(str(source), str(destination / source.name))
+            except FileNotFoundError as error:
+                raise NotFoundError('Path "{path}" not found', path=source.name) from error
 
     async def rename(
         self,
@@ -718,10 +723,10 @@ class FilesService(AbstractFilesService):
                     raise ConflictError('Name "{name}" is already in use', name=dto.name)
 
                 await os.rename(target, destination)
-        except FileNotFoundError:
-            raise NotFoundError('Path "{path}" not found', path=dto.path)
-        except (IsADirectoryError, NotADirectoryError):
-            raise ConflictError('Name "{name}" is already in use', name=dto.name)
+        except FileNotFoundError as error:
+            raise NotFoundError('Path "{path}" not found', path=dto.path) from error
+        except (IsADirectoryError, NotADirectoryError) as error:
+            raise ConflictError('Name "{name}" is already in use', name=dto.name) from error
 
     async def duplicate(
         self,
@@ -762,8 +767,8 @@ class FilesService(AbstractFilesService):
                     await copytree(str(source), str(copy_path), symlinks=True)
                 else:
                     await copy2(str(source), str(copy_path), follow_symlinks=False)
-            except FileNotFoundError:
-                raise NotFoundError('Path "{path}" not found', path=source.name)
+            except FileNotFoundError as error:
+                raise NotFoundError('Path "{path}" not found', path=source.name) from error
 
     async def extract(
         self,
@@ -810,8 +815,8 @@ class FilesService(AbstractFilesService):
                 source=target,
                 destination=destination
             )
-        except FileNotFoundError:
-            raise NotFoundError('File "{path}" not found', path=dto.path)
+        except FileNotFoundError as error:
+            raise NotFoundError('File "{path}" not found', path=dto.path) from error
 
     async def delete(
         self,

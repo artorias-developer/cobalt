@@ -34,7 +34,7 @@ class BaseApschedulerJob(AbstractJob):
         try:
             await self.execute()
         except Exception:
-            self.logger.exception(f"Manual execution of job failed:")
+            self.logger.exception("Manual execution of job failed:")
 
     @abstractmethod
     async def execute(self) -> None:

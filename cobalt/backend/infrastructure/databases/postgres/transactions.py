@@ -117,7 +117,7 @@ class TransactionsManager(AbstractTransactionsManager):
         """
         transaction = self._current.get()
 
-        if transaction is None:
+        if transaction is None or transaction.token is None:
             return
 
         try:

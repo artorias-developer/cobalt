@@ -3,8 +3,8 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from asyncio import Task, Queue, Semaphore, create_task, sleep, wait
-from typing import Any, Callable, Dict, Optional, Set
+from asyncio import Task, Queue, create_task, wait
+from typing import Any, Callable, Dict, List, Optional, Set
 
 from application.contracts.queues import AbstractQueue
 from application.contracts.loggers import AbstractLogger
@@ -14,12 +14,11 @@ from application.shared import gather_in_batches
 
 class AsyncioQueue(AbstractQueue):
     """
-    Async in-process queue using asyncio.Queue with a semaphore-limited worker pool. Tasks enqueued with a key can be
+    Async in-process queue using asyncio.Queue with a limited worker pool. Tasks enqueued with a key can be
     canceled while waiting or running.
     """
     _queue: Queue
-    _semaphore: Semaphore
-    _workers: list[Task]
+    _workers: List[Task]
     _waiting: Dict[str, QueueItem]
     _running: Dict[str, Task]
     _tasks: Set[Task]
@@ -40,7 +39,7 @@ class AsyncioQueue(AbstractQueue):
 
     async def initialize(self) -> None:
         """
-        Initializes the queue, semaphore, and worker pool.
+        Initializes the queue and the worker pool.
 
         Parameters:
         - None.
@@ -49,7 +48,6 @@ class AsyncioQueue(AbstractQueue):
         - None.
         """
         self._queue = Queue()
-        self._semaphore = Semaphore(self.max_workers)
         self._workers = [
             create_task(self._worker())
             for _ in range(self.max_workers)
@@ -75,11 +73,9 @@ class AsyncioQueue(AbstractQueue):
                 del self._waiting[item.task_key]
 
             if not item.canceled:
-                async with self._semaphore:
-                    await self._run(item)
+                await self._run(item)
 
             self._queue.task_done()
-            await sleep(0.01)
 
     async def _run(
         self,

@@ -3,8 +3,8 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from sqlalchemy import Column, Integer, String, ForeignKey
-from sqlalchemy.orm import relationship
+from sqlalchemy import Integer, String, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from infrastructure.databases.postgres.models import BaseModel
 
@@ -15,12 +15,12 @@ class UserModel(BaseModel):
     """
     __tablename__ = "users"
 
-    id = Column(Integer, primary_key=True)
-    login = Column(String(32), unique=True, nullable=False)
-    hashed_password = Column(String(128), nullable=False)
-    salt = Column(String(128), nullable=False)
-    role_id = Column(Integer, ForeignKey("users_roles.id"), nullable=False)
-    sessions_version = Column(String(32), nullable=False)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    login: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    hashed_password: Mapped[str] = mapped_column(String(128), nullable=False)
+    salt: Mapped[str] = mapped_column(String(128), nullable=False)
+    role_id: Mapped[int] = mapped_column(Integer, ForeignKey("users_roles.id"), nullable=False)
+    sessions_version: Mapped[str] = mapped_column(String(32), nullable=False)
 
     role = relationship(
         "RoleModel",

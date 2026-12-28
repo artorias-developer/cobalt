@@ -47,7 +47,7 @@ class FilesGetListDto(BaseDto):
     """
     Directory to list, see :meth:`AbstractFilesService.get_list`.
     """
-    path: Optional[str] = None
+    path: str = "/"
 
 class FileGetContentDto(BaseDto):
     """
@@ -109,8 +109,8 @@ class FilesUploadDto(BaseDto):
     Uploaded files as streams of chunks, so they are never held in memory as a whole. See
     :meth:`AbstractFilesService.upload`.
     """
+    # Added to the settings inherited from the base class.
     model_config = ConfigDict(
-        **BaseDto.model_config,
         arbitrary_types_allowed=True
     )
 

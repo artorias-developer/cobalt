@@ -304,8 +304,10 @@ class AuthService(AbstractAuthService):
             session_id=session_id
         )
 
+        # Every request prolongs the session.
         cached = await self.cache_client.get(
             key=key,
+            expire=CacheConstants.EXPIRATION_1_DAY,
             raise_on_error=True
         )
 
@@ -333,10 +335,5 @@ class AuthService(AbstractAuthService):
             )
 
             return None
-
-        await self.cache_client.expire(
-            key=key,
-            seconds=CacheConstants.EXPIRATION_1_DAY
-        )
 
         return received_user

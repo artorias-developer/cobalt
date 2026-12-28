@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from typing import Optional
+from typing import NoReturn, Optional
 
 from sqlalchemy import select, delete
 from sqlalchemy.exc import IntegrityError
@@ -51,7 +51,7 @@ class LoadersRepository(AbstractLoadersRepository, BaseRepository):
         self,
         e: IntegrityError,
         operation: RepositoryOperationsEnum
-    ) -> None:
+    ) -> NoReturn:
         """
         Turns an integrity error of Postgres into an error for the user. An unknown one is logged and hidden from the
         user.
@@ -61,7 +61,7 @@ class LoadersRepository(AbstractLoadersRepository, BaseRepository):
         - operation: Operation that failed.
 
         Returns:
-        - None.
+        - NoReturn: It always raises.
 
         Raises:
         - ConflictError: If the game already has a loader with this name.

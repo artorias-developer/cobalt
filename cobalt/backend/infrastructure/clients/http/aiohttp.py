@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from typing import Optional, Dict, Any, Literal, Union
+from typing import Optional, Dict, Any, Literal
 
 from aiohttp import ClientSession, ClientTimeout, ContentTypeError
 
@@ -111,7 +111,7 @@ class AiohttpClient(AbstractHttpClient):
         headers: Optional[Dict[str, str]] = None,
         proxy: Optional[str] = None,
         timeout: Optional[float] = None
-    ) -> Optional[Union[Dict, str]]:
+    ) -> Optional[Any]:
         """
         Performs a request of any method. All other calls of the client are built on it.
 
@@ -126,7 +126,7 @@ class AiohttpClient(AbstractHttpClient):
         - timeout: Per-request timeout in seconds. Overrides the client's default timeout if set.
 
         Returns:
-        - Dict: Dict response or text, None on error.
+        - Any: Decoded JSON (an object or a list) or text, None on error.
         """
         session = self._get_session()
         request_timeout = ClientTimeout(total=timeout) if timeout is not None else self.timeout

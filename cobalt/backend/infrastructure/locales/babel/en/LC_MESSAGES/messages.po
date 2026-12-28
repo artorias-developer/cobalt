@@ -420,26 +420,6 @@ msgstr ""
 msgid "\"{value}\" must be at most {max_value}"
 msgstr ""
 
-#: cobalt/backend/domain/value_objects/base.py:154
-#, python-brace-format
-msgid "\"{value}\" must be greater than {threshold}"
-msgstr ""
-
-#: cobalt/backend/domain/value_objects/base.py:176
-#, python-brace-format
-msgid "\"{value}\" must be greater than or equal to {threshold}"
-msgstr ""
-
-#: cobalt/backend/domain/value_objects/base.py:198
-#, python-brace-format
-msgid "\"{value}\" must be less than {threshold}"
-msgstr ""
-
-#: cobalt/backend/domain/value_objects/base.py:220
-#, python-brace-format
-msgid "\"{value}\" must be less than or equal to {threshold}"
-msgstr ""
-
 #: cobalt/backend/domain/value_objects/network.py:58
 #, python-brace-format
 msgid "Invalid IP address \"{ip_address}\""

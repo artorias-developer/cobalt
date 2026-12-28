@@ -62,17 +62,3 @@ class AbstractEventsManager(ABC):
         - None.
         """
         ...
-
-    @abstractmethod
-    async def dispatch_event(self, *args: Any, **kwargs: Any) -> Any:
-        """
-        Calls registered event handler.
-
-        Parameters:
-        - *args: Positional arguments.
-        - **kwargs: Keyword arguments.
-
-        Returns:
-        - None.
-        """
-        ...

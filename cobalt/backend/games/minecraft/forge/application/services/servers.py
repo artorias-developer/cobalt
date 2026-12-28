@@ -86,7 +86,7 @@ class ForgeServersService(AbstractServersService):
         self,
         server_id: int,
         version: str,
-        download_link: str
+        download_link: Optional[str]
     ) -> None:
         """
         Installs a server and starts it. It runs in the queue, so an error is not raised but logged, and the server gets

@@ -178,29 +178,22 @@ class ServersService(AbstractServersService):
         except NotImplementedError:
             return None
 
-    async def _get_server_module(
+    def _get_server_module(
         self,
-        server_id: int
+        server: ServerDto
     ) -> AbstractGameModule:
         """
         Gets a server game module.
 
         Parameters:
-        - server_id: ID of the server.
+        - server: :class:`ServerDto`.
 
         Returns:
         - AbstractGameModule: :class:`AbstractGameModule`.
 
         Raises:
-        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - NotFoundError: If the module of the game is not enabled.
         """
-        server = await self.get_one_by_id(
-            server_id=server_id
-        )
-
-        if not server:
-            raise NotFoundError("Server {server_id} not found", server_id=server_id)
-
         game_module = self.game_modules.get(server.game.name)
 
         if not game_module:
@@ -241,8 +234,8 @@ class ServersService(AbstractServersService):
         if server.state not in self._CONTROLLABLE_STATES:
             raise ConflictError("Server {server_id} is not installed", server_id=server_id)
 
-        return await self._get_server_module(
-            server_id=server_id
+        return self._get_server_module(
+            server=server
         )
 
     def _get_server_tags(
@@ -512,9 +505,9 @@ class ServersService(AbstractServersService):
         Raises:
         - NotFoundError: If the server does not exist, if the game or the loader does not exist or is not enabled, or if
           the loader does not have this version.
-        - ConflictError: If the server is still being installed, if the server is already being upgraded, if the server
-          is being deleted, if the game does not support upgrades, if the server already has this version, or if the
-          version is not newer than the installed one.
+        - ConflictError: If the server is not installed or is being installed, upgraded or deleted, if its state has
+          changed in the meantime, if the game does not support upgrades, if the server already has this version, or if
+          the version is not newer than the installed one.
         - UnexpectedError: If the source of the game files cannot be reached, or if the database rejects the data for an
           unknown reason.
         - ValidationError: If a value is not valid.
@@ -531,6 +524,9 @@ class ServersService(AbstractServersService):
 
         if received_entity.state in (ServerStateEnum.DELETING, ServerStateEnum.DELETE_FAILED):
             raise ConflictError("Server {server_id} is being deleted", server_id=server_id)
+
+        if received_entity.state not in self._CONTROLLABLE_STATES:
+            raise ConflictError("Server {server_id} is not installed", server_id=server_id)
 
         game_module, loader = self._get_game_loader(
             game_name=received_entity.game.name,
@@ -571,21 +567,17 @@ class ServersService(AbstractServersService):
             version=dto.version
         )
 
-        mapped_entity = self.servers_mapper.update_dto_to_entity(
-            server_id=server_id,
-            dto=ServerUpdateDto(
-                state=ServerStateEnum.UPGRADING
-            )
-        )
-
+        # The state may have changed while the download link was requested, for example by a deletion.
         async with self.transactions_manager as transaction:
-            updated_entity = await self.servers_repository.update_one(
-                entity=mapped_entity,
+            updated_ids = await self.servers_repository.update_many_states(
+                from_states=list(self._CONTROLLABLE_STATES),
+                to_state=ServerStateEnum.UPGRADING,
+                server_ids=Batch([server_id]),
                 session=transaction.session
             )
 
-        if not updated_entity:
-            raise NotFoundError("Server {server_id} not found", server_id=server_id)
+            if not updated_ids:
+                raise ConflictError("The server state has changed, try again")
 
         await self._invalidate_servers(
             server_ids=[server_id]
@@ -594,9 +586,9 @@ class ServersService(AbstractServersService):
         await self.queue.enqueue(
             loader.servers_service.upgrade,
             task_key=QueueConstants.SERVER_TASK_KEY.format(
-                server_id=updated_entity.id
+                server_id=server_id
             ),
-            server_id=updated_entity.id,
+            server_id=server_id,
             version=dto.version,
             download_link=download_link
         )
@@ -1127,8 +1119,12 @@ class ServersService(AbstractServersService):
         Raises:
         - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
         """
-        game_module = await self._get_server_module(
+        server = await self.get_one_by_id(
             server_id=server_id
+        )
+
+        game_module = self._get_server_module(
+            server=server
         )
 
         container = ContainerConstants.SERVER_RUNTIME_KEY.format(

@@ -6,7 +6,7 @@
 """First migration
 
 Revision ID: ddb37cbe47f9
-Revises: 
+Revises:
 Create Date: 2026-04-19 20:31:00.531939
 
 """
