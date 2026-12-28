@@ -20,19 +20,22 @@ export class WsLogsApiService implements IWsLogsApiService {
   }
 
   /** {@inheritDoc IWsLogsApiService.subscribeHost} */
-  subscribeHost(handler: (message: WsMessageEntity<LogEntity[]>) => void): void {
+  subscribeHost(handler: (message: WsMessageEntity<LogEntity[]>) => void, reconnectHandler: () => void): void {
+    this.client.listenReconnect(reconnectHandler)
     this.client.listen(LogEventEnum.HOST_LOG, handler)
     this.client.subscribe(LogEventEnum.SUBSCRIBE_HOST)
   }
 
   /** {@inheritDoc IWsLogsApiService.unsubscribeHost} */
-  unsubscribeHost(handler: (message: WsMessageEntity<LogEntity[]>) => void): void {
+  unsubscribeHost(handler: (message: WsMessageEntity<LogEntity[]>) => void, reconnectHandler: () => void): void {
+    this.client.unlistenReconnect(reconnectHandler)
     this.client.unlisten(LogEventEnum.HOST_LOG, handler)
     this.client.unsubscribe(LogEventEnum.SUBSCRIBE_HOST, LogEventEnum.UNSUBSCRIBE_HOST)
   }
 
   /** {@inheritDoc IWsLogsApiService.subscribeServer} */
-  subscribeServer(serverId: number, handler: (message: WsServerMessageEntity<LogEntity[]>) => void): void {
+  subscribeServer(serverId: number, handler: (message: WsServerMessageEntity<LogEntity[]>) => void, reconnectHandler: () => void): void {
+    this.client.listenReconnect(reconnectHandler)
     this.client.listen(LogEventEnum.SERVER_LOG, handler)
     this.client.subscribe(LogEventEnum.SUBSCRIBE_SERVER, {
       server_id: serverId
@@ -40,7 +43,8 @@ export class WsLogsApiService implements IWsLogsApiService {
   }
 
   /** {@inheritDoc IWsLogsApiService.unsubscribeServer} */
-  unsubscribeServer(serverId: number, handler: (message: WsServerMessageEntity<LogEntity[]>) => void): void {
+  unsubscribeServer(serverId: number, handler: (message: WsServerMessageEntity<LogEntity[]>) => void, reconnectHandler: () => void): void {
+    this.client.unlistenReconnect(reconnectHandler)
     this.client.unlisten(LogEventEnum.SERVER_LOG, handler)
     this.client.unsubscribe(LogEventEnum.SUBSCRIBE_SERVER, LogEventEnum.UNSUBSCRIBE_SERVER, {
       server_id: serverId

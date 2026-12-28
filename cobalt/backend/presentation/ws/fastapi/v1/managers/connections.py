@@ -3,7 +3,7 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from asyncio import Lock, wait_for
+from asyncio import wait_for
 from typing import ClassVar, Dict, Optional, Any, List, Tuple
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -18,6 +18,9 @@ from application.shared import gather_in_batches
 class ConnectionsManager(AbstractConnectionsManager):
     """
     WebSocket connections of this process and the rooms they are in.
+
+    There is no lock: the dictionaries are used only from the event loop and nothing is awaited between reading and
+    changing them, so no other task can run in the middle. Keep it so, and copy what is needed before an `await`.
     """
     _BATCH_SIZE: ClassVar[int] = 50
     _SEND_TIMEOUT_SECONDS: ClassVar[float] = 10
@@ -25,7 +28,6 @@ class ConnectionsManager(AbstractConnectionsManager):
 
     _connections: Dict[int, WebSocket]
     _rooms: Dict[str, Room]
-    _lock: Lock
 
     logger: AbstractLogger
 
@@ -36,7 +38,6 @@ class ConnectionsManager(AbstractConnectionsManager):
         self.logger = logger
         self._connections = {}
         self._rooms = {}
-        self._lock = Lock()
 
     def _leave_room(
         self,
@@ -44,7 +45,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         room_name: str
     ) -> None:
         """
-        Takes a connection out of a room. The caller must hold `_lock`.
+        Takes a connection out of a room and deletes the room if it is empty.
 
         Parameters:
         - connection_id: ID of the WebSocket connection. Every browser tab has its own.
@@ -64,7 +65,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         connection_id: int
     ) -> None:
         """
-        Removes a connection from all rooms. The caller must hold `_lock`.
+        Removes a connection from all rooms.
 
         Parameters:
         - connection_id: ID of the WebSocket connection. Every browser tab has its own.
@@ -96,8 +97,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         Returns:
         - None.
         """
-        async with self._lock:
-            self._connections[connection_id] = connection
+        self._connections[connection_id] = connection
 
     async def unregister(
         self,
@@ -112,8 +112,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         Returns:
         - None.
         """
-        async with self._lock:
-            self._unregister(connection_id)
+        self._unregister(connection_id)
 
     async def _close(
         self,
@@ -132,13 +131,11 @@ class ConnectionsManager(AbstractConnectionsManager):
         Returns:
         - None.
         """
-        async with self._lock:
-            connection = self._connections.get(connection_id)
+        connection = self._connections.get(connection_id)
 
         if not connection:
             return
 
-        # Outside the lock: a slow client must not block the other connections.
         try:
             await wait_for(
                 connection.close(code=code, reason=reason),
@@ -147,8 +144,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         except Exception:
             self.logger.exception(f"Error while closing connection {connection_id}:")
         finally:
-            async with self._lock:
-                self._unregister(connection_id)
+            self._unregister(connection_id)
 
     async def disconnect(
         self,
@@ -220,8 +216,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         Returns:
         - Dict: Dictionary of connections.
         """
-        async with self._lock:
-            return self._connections.copy()
+        return self._connections.copy()
 
     async def has_connections(
         self,
@@ -229,9 +224,6 @@ class ConnectionsManager(AbstractConnectionsManager):
     ) -> bool:
         """
         Checks whether a room has at least one connection.
-
-        Reads the rooms without the lock and without copying: the check does not await, so it cannot interleave with a
-        change of the rooms.
 
         Parameters:
         - room_name: Name of the room, see :class:`RoomsConstants`.
@@ -286,18 +278,17 @@ class ConnectionsManager(AbstractConnectionsManager):
         Returns:
         - None.
         """
-        async with self._lock:
-            # The connection was closed while its event was handled.
-            if connection_id not in self._connections:
-                return
+        # The connection was closed while its event was handled.
+        if connection_id not in self._connections:
+            return
 
-            if room_name not in self._rooms:
-                self._rooms[room_name] = Room(
-                    connections=set(),
-                    metadata=metadata or {}
-                )
+        if room_name not in self._rooms:
+            self._rooms[room_name] = Room(
+                connections=set(),
+                metadata=metadata or {}
+            )
 
-            self._rooms[room_name].connections.add(connection_id)
+        self._rooms[room_name].connections.add(connection_id)
 
     async def leave_room(
         self,
@@ -314,8 +305,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         Returns:
         - None.
         """
-        async with self._lock:
-            self._leave_room(connection_id, room_name)
+        self._leave_room(connection_id, room_name)
 
     async def send_to_room(
         self,
@@ -336,23 +326,21 @@ class ConnectionsManager(AbstractConnectionsManager):
         Returns:
         - None.
         """
-        async with self._lock:
-            room = self._rooms.get(room_name)
-            connections = (
-                {
-                    connection_id: self._connections[connection_id]
-                    for connection_id in room.connections
-                    if connection_id in self._connections
-                }
-                if room else {}
-            )
+        room = self._rooms.get(room_name)
+        connections = (
+            {
+                connection_id: self._connections[connection_id]
+                for connection_id in room.connections
+                if connection_id in self._connections
+            }
+            if room else {}
+        )
 
         if not connections:
             return
 
         text = dumps(data).decode()
 
-        # Outside the lock: a slow client must not block the other connections.
         results = await gather_in_batches(
             awaitables=[
                 wait_for(
@@ -379,9 +367,8 @@ class ConnectionsManager(AbstractConnectionsManager):
                 )
 
         if disconnected:
-            async with self._lock:
-                for connection_id in disconnected:
-                    self._unregister(connection_id)
+            for connection_id in disconnected:
+                self._unregister(connection_id)
 
         await gather_in_batches(
             awaitables=[
@@ -408,8 +395,7 @@ class ConnectionsManager(AbstractConnectionsManager):
         Returns:
         - None.
         """
-        async with self._lock:
-            connection = self._connections.get(connection_id)
+        connection = self._connections.get(connection_id)
 
         if not connection:
             return
@@ -420,8 +406,7 @@ class ConnectionsManager(AbstractConnectionsManager):
                 timeout=self._SEND_TIMEOUT_SECONDS
             )
         except WebSocketDisconnect:
-            async with self._lock:
-                self._unregister(connection_id)
+            self._unregister(connection_id)
         except TimeoutError:
             await self.reconnect(
                 connection_id=connection_id

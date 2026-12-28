@@ -110,7 +110,7 @@ class AuthService(AbstractAuthService):
     ) -> AuthSessionDto:
         """
         Checks the login and the password and creates a session. The errors for an unknown login and a wrong password
-        are the same, so logins cannot be guessed.
+        and the time they take are the same, so logins cannot be guessed.
 
         Parameters:
         - dto: :class:`AuthLoginDto`.
@@ -127,9 +127,18 @@ class AuthService(AbstractAuthService):
         login = Login(dto.login)
         password = Password(dto.password)
 
-        credentials = await self.users_service.get_credentials_by_login(
-            login=login.value
-        )
+        try:
+            credentials = await self.users_service.get_credentials_by_login(
+                login=login.value
+            )
+        except AuthenticationError:
+            # As slow as the check of a password, so the response time does not tell whether the login exists.
+            await self.hasher.hash(
+                plain=password.value,
+                salt=self.hasher.generate_salt()
+            )
+
+            raise
 
         if not await self.hasher.verify(
             plain=password.value,

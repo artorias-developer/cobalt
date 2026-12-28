@@ -289,7 +289,7 @@ import { useI18n } from "vue-i18n"
 import { ref, computed, inject, onMounted, onUnmounted } from "vue"
 import { useNotification } from "@kyvg/vue3-notification"
 
-import { useServerConsoleStore, useTableStore, useUserStore } from "@/stores"
+import { useServerConsoleStore, useUserStore } from "@/stores"
 import {
   LOCALE_HELPER_KEY,
   HTTP_SERVERS_API_SERVICE_KEY,
@@ -311,7 +311,8 @@ import type {
   ServerStateEntity,
   WsMessageEntity
 } from "@/types"
-import { getErrorMessage, getErrorStatus } from "@/helpers"
+import { getErrorMessage } from "@/helpers"
+import { useTablePage } from "@/composables"
 
 import Block from "@/components/ui/Block.vue"
 import Icon from "@/components/ui/Icon.vue"
@@ -356,15 +357,33 @@ const localeHelper = inject(LOCALE_HELPER_KEY)!
 const httpServersApiService = inject(HTTP_SERVERS_API_SERVICE_KEY)!
 const httpGamesApiService = inject(HTTP_GAMES_API_SERVICE_KEY)!
 const wsServersApiService = inject(WS_SERVERS_API_SERVICE_KEY)!
-const tableStore = useTableStore()
 const userStore = useUserStore()
 const serverConsoleStore = useServerConsoleStore()
 const { notify } = useNotification()
 const { t } = useI18n()
 
-const pageData = ref<ServersPageEntity | null>(null)
 const games = ref<GameEntity[]>([])
 const tableStoreId = "servers"
+const {
+  pageData,
+  hasSelected,
+  fetchPage: fetchServers,
+  handlePageChange,
+  handleSortChange,
+  handleSearchChange,
+  deleteRow: deleteServer,
+  deleteSelected
+} = useTablePage<ServersPageEntity>({
+  tableId: tableStoreId,
+  translationPrefix: "servers.list",
+  getPage: (query) => httpServersApiService.getPage({
+    ...query,
+    sort_field: query.sort_field as ServersPageRequest["sort_field"]
+  }),
+  deleteOne: (id) => httpServersApiService.deleteOne(id),
+  deleteMany: (ids) => httpServersApiService.deleteMany(ids),
+  onDeleted: (ids) => ids.forEach(id => serverConsoleStore.clear(id))
+})
 
 const step1Form = ref<InstanceType<typeof Form> | null>(null)
 const step2Form = ref<InstanceType<typeof Form> | null>(null)
@@ -481,36 +500,6 @@ const columns: TableColumn<ServerTableRow>[] = [
 ]
 
 /**
- * Loads a page of servers with the page, search and sorting of {@link useTableStore}.
- */
-async function fetchServers(): Promise<void> {
-  const sort = tableStore.getSort(tableStoreId)
-  const page = tableStore.getPage(tableStoreId)
-  const search = tableStore.getSearch(tableStoreId)
-
-  try {
-    pageData.value = await httpServersApiService.getPage({
-      page: page,
-      search: search || undefined,
-      sort_field: sort?.field as ServersPageRequest["sort_field"],
-      sort_direction: sort?.direction
-    })
-  } catch (error: unknown) {
-    // The last page disappears when all its rows are deleted.
-    if (getErrorStatus(error) === 404 && page > 1) {
-      tableStore.setPage(tableStoreId, page - 1)
-      return fetchServers()
-    }
-
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("servers.list.fetch.error"))
-    })
-    pageData.value = null;
-  }
-}
-
-/**
  * Loads all games for the form, page by page.
  */
 async function fetchGames(): Promise<void> {
@@ -540,31 +529,6 @@ async function fetchGames(): Promise<void> {
 }
 
 /**
- * Opens another page of the table.
- *
- * @param page - Page number, starts at 1.
- */
-function handlePageChange(page: number): void {
-  tableStore.setPage(tableStoreId, page)
-  fetchServers()
-}
-
-/**
- * Loads the rows again. {@link Table} has already put the new sorting into the store.
- */
-function handleSortChange(): void {
-  fetchServers()
-}
-
-/**
- * Loads the rows again from the first page, the current one may not exist in the found rows.
- */
-function handleSearchChange(): void {
-  tableStore.setPage(tableStoreId, 1)
-  fetchServers()
-}
-
-/**
  * Asks before deleting a server.
  *
  * @param serverId - ID of the server.
@@ -574,61 +538,10 @@ function handleDeleteServer(serverId: number): void {
 }
 
 /**
- * Deletes a server, see {@link IHttpServersApiService.deleteOne}.
- *
- * @param serverId - ID of the server.
- */
-async function deleteServer(serverId: number): Promise<void> {
-  try {
-    await httpServersApiService.deleteOne(serverId)
-
-    notify({
-      type: "success",
-      text: t("servers.list.delete.success")
-    })
-
-    serverConsoleStore.clear(serverId)
-    tableStore.removeSelected(tableStoreId, [serverId])
-    fetchServers()
-  } catch (error: unknown) {
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("servers.list.delete.error"))
-    })
-  }
-}
-
-/**
  * Asks before deleting the selected servers.
  */
 function handleDeleteSelected(): void {
   deleteConfirmPopup.value?.open(async () => await deleteSelected())
-}
-
-/**
- * Deletes the selected servers of all pages in one request.
- */
-async function deleteSelected(): Promise<void> {
-  const selected = [...tableStore.getSelected(tableStoreId)] as number[]
-
-  try {
-    await httpServersApiService.deleteMany(selected)
-
-    selected.forEach(id => serverConsoleStore.clear(id))
-
-    notify({
-      type: "success",
-      text: t("servers.list.deleteSelected.success")
-    })
-
-    tableStore.clearSelected(tableStoreId)
-    fetchServers()
-  } catch (error: unknown) {
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("servers.list.deleteSelected.error"))
-    })
-  }
 }
 
 /**
@@ -883,25 +796,13 @@ function isDeletable(state: ServerStateEnum): boolean {
 }
 
 /**
- * Checks whether the last operation was canceled by a user.
- *
- * @param state - State of the server.
- * @returns `true` for `INSTALL_CANCELED` and `UPGRADE_CANCELED`.
- */
-function isCanceledState(state: ServerStateEnum): boolean {
-  return state === ServerStateEnum.INSTALL_CANCELED || state === ServerStateEnum.UPGRADE_CANCELED
-}
-
-/**
- * Chooses the icon of a state: a clock while something is running, a cross after a cancel, a warning after an error.
+ * Chooses the icon of a state: a clock while something is running, a warning after a cancel or an error.
  *
  * @param state - State of the server.
  * @returns SVG markup.
  */
 function getStateIcon(state: ServerStateEnum): string {
-  if (isInProgressState(state)) return clockIcon
-  if (isCanceledState(state)) return errorIcon
-  return errorIcon
+  return isInProgressState(state) ? clockIcon : errorIcon
 }
 
 /**
@@ -911,7 +812,7 @@ function getStateIcon(state: ServerStateEnum): string {
  * @returns `true` for `PENDING`, `INSTALLATION` and `UPGRADING`.
  */
 function isCancelable(state: ServerStateEnum): boolean {
-  return isInProgressState(state)
+  return isInProgressState(state) && state !== ServerStateEnum.DELETING
 }
 
 /**
@@ -937,17 +838,6 @@ const rows = computed((): Array<ServerTableRow> =>
       created_at: localeHelper.formatDateTime(server.created_at)
     }
   }) ?? [])
-
-/**
- * Checks whether rows are selected. It reads the selection version, because changes inside a `Set` are not noticed,
- * see {@link useTableStore.getSelectionVersion}.
- *
- * @returns `true` if at least one row of any page is selected.
- */
-const hasSelected = computed((): boolean => {
-  void tableStore.getSelectionVersion(tableStoreId)
-  return tableStore.getSelected(tableStoreId).size > 0
-})
 
 /**
  * Finds the game chosen in the form.
@@ -1093,7 +983,6 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  tableStore.clear(tableStoreId)
   wsServersApiService.unsubscribeStates(handleStateUpdate, fetchServers)
 })
 </script>

@@ -312,8 +312,8 @@ class FilesService(AbstractFilesService):
         """
         Lists a directory with the stat of every entry; blocking, run it in a worker thread.
 
-        Entries are stat'ed through `DirEntry.stat()` (symlinks followed, as before); entries that vanish or cannot be
-        read (a link to a missing file or to itself) are skipped.
+        Entries are stat'ed through `DirEntry.stat()` (symlinks followed). A link to a missing file or to itself is listed
+        as a file with its own stat, so it can be seen and deleted; entries that vanish are skipped.
 
         Parameters:
         - target: Directory path.
@@ -332,7 +332,10 @@ class FilesService(AbstractFilesService):
                 try:
                     entry_stat = entry.stat()
                 except OSError:
-                    continue
+                    try:
+                        entry_stat = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
 
                 entries.append((Path(entry.path), entry_stat, S_ISDIR(entry_stat.st_mode)))
 

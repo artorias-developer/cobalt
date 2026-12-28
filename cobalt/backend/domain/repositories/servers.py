@@ -5,7 +5,7 @@
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Optional, List, Any
+from typing import Any, Dict, List, Optional
 
 from domain.enums import ServerStateEnum
 from domain.value_objects import Batch
@@ -137,6 +137,22 @@ class AbstractServersRepository(ABC):
 
         Returns:
         - List: :class:`ServerEntity` objects.
+        """
+        ...
+
+    @abstractmethod
+    async def get_states(
+        self,
+        session: Optional[Any] = None
+    ) -> Dict[int, ServerStateEnum]:
+        """
+        Gets the states of all servers without the rest of their data.
+
+        Parameters:
+        - session: Session of an open transaction. Without it the call uses a session of its own.
+
+        Returns:
+        - Dict: State by the ID of the server.
         """
         ...
 

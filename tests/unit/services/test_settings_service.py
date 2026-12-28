@@ -7,13 +7,12 @@
 Caching of the settings service: settings are embedded in the user, so a change drops the user's cached items.
 """
 
-from pathlib import Path
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
-from domain.enums import LanguageEnum, ThemeEnum
-from domain.exceptions import NotFoundError, UnexpectedError
+from domain.enums import LanguageEnum, ServerStateEnum, ThemeEnum
+from domain.exceptions import ConflictError, NotFoundError, UnexpectedError
 from domain.repositories import AbstractSettingsRepository
 from application.clients.caches.shared import CacheConstants
 from application.clients.containers.shared import ContainerReference
@@ -31,19 +30,20 @@ def settings_repository() -> MagicMock:
 
 @pytest.fixture
 def service(
-    cache_client, settings_repository, containers_client, users_service_mock, connections_manager, queue, logger
+    cache_client, settings_repository, containers_client, servers_service_mock, users_service_mock, connections_manager,
+    queue, logger, tmp_path
 ) -> SettingsService:
     return SettingsService(
         cache_client=cache_client,
         settings_repository=settings_repository,
         settings_mapper=SettingsServiceMapper(),
         containers_client=containers_client,
-        servers_service=MagicMock(),
+        servers_service=servers_service_mock,
         users_service=users_service_mock,
         connections_manager=connections_manager,
         queue=queue,
         logger=logger,
-        app_containers_dir=Path("/unused")
+        app_containers_dir=tmp_path
     )
 
 
@@ -101,27 +101,78 @@ class TestClearCache:
 
 
 class TestRemoveUnusedContainers:
-    async def test_removes_all_but_protected_containers(self, service, containers_client):
+    async def test_removes_all_but_containers_of_servers(self, service, containers_client, servers_service_mock):
+        servers_service_mock.get_states.return_value = {1: ServerStateEnum.INSTALLED}
         containers_client.container_list.return_value = [
             ContainerReference(container_id="a", names=["cobalt_server_1"]),
-            ContainerReference(container_id="b", names=["cobalt_server_2"])
+            ContainerReference(container_id="b", names=["cobalt_server_2"]),
+            ContainerReference(container_id="c", names=["cobalt_server_1_installer"])
         ]
 
-        await service._remove_unused_containers(protected={"cobalt_server_1"})
+        await service._remove_unused_containers()
 
-        containers_client.container_remove.assert_awaited_once_with(container_name="b", force=True)
+        # The installer of a server that is already installed is a remain.
+        assert [call.kwargs["container_name"] for call in containers_client.container_remove.await_args_list] == ["b", "c"]
 
-    async def test_failed_removal_does_not_stop_the_others(self, service, containers_client, logger):
+    async def test_failed_removal_does_not_stop_the_others(
+        self, service, containers_client, servers_service_mock, logger
+    ):
+        servers_service_mock.get_states.return_value = {}
         containers_client.container_list.return_value = [
             ContainerReference(container_id="a", names=["cobalt_server_1"]),
             ContainerReference(container_id="b", names=["cobalt_server_2"])
         ]
         containers_client.container_remove.side_effect = [UnexpectedError("docker is down"), None]
 
-        await service._remove_unused_containers(protected=set())
+        await service._remove_unused_containers()
 
         assert containers_client.container_remove.await_count == 2
         logger.exception.assert_called_once()
+
+
+class TestClearContainers:
+    @pytest.mark.parametrize(
+        "state", [ServerStateEnum.PENDING, ServerStateEnum.INSTALLATION, ServerStateEnum.UPGRADING]
+    )
+    async def test_busy_server_forbids_the_cleanup(self, service, servers_service_mock, queue, state):
+        servers_service_mock.get_states.return_value = {1: ServerStateEnum.INSTALLED, 2: state}
+
+        with pytest.raises(ConflictError):
+            await service.clear_containers()
+
+        queue.enqueue.assert_not_awaited()
+
+    async def test_server_created_after_the_request_is_kept(
+        self, service, servers_service_mock, containers_client, queue, tmp_path
+    ):
+        servers_service_mock.get_states.return_value = {1: ServerStateEnum.INSTALLED}
+        await service.clear_containers()
+
+        for name in ("cobalt_server_1", "cobalt_server_2", "cobalt_server_3"):
+            (tmp_path / name).mkdir()
+
+        servers_service_mock.get_states.return_value = {
+            1: ServerStateEnum.INSTALLED,
+            2: ServerStateEnum.INSTALLATION
+        }
+        containers_client.container_list.return_value = [
+            ContainerReference(container_id="b", names=["cobalt_server_2_installer"]),
+            ContainerReference(container_id="c", names=["cobalt_server_3"])
+        ]
+
+        await queue.enqueue.await_args.args[0]()
+
+        assert {path.name for path in tmp_path.iterdir()} == {"cobalt_server_1", "cobalt_server_2"}
+        containers_client.container_remove.assert_awaited_once_with(container_name="c", force=True)
+        # The image of the server that is being installed is not used by a container yet.
+        containers_client.image_prune.assert_not_awaited()
+
+    async def test_images_are_removed_without_busy_servers(self, service, servers_service_mock, containers_client):
+        servers_service_mock.get_states.return_value = {1: ServerStateEnum.INSTALLED}
+
+        await service._remove_unused_images()
+
+        containers_client.image_prune.assert_awaited_once()
 
 
 class TestMapper:

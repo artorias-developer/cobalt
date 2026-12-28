@@ -4,7 +4,8 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from asyncio import CancelledError
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from shutil import which
 from subprocess import run
 from types import SimpleNamespace
@@ -167,8 +168,9 @@ class TestCreate:
         loader.get_download_link.assert_awaited_once_with(version="1.0.0")
         cache_client.invalidate.assert_awaited_once_with(version_keys=["servers:version"])
         queue.enqueue.assert_awaited_once_with(
-            loader.servers_service.create,
+            service._run_server_task,
             task_key="servers:1",
+            operation=loader.servers_service.create,
             server_id=1,
             version="1.0.0",
             download_link="https://example.test/server.jar"
@@ -301,8 +303,9 @@ class TestUpgrade:
             version_keys=["servers:version"]
         )
         queue.enqueue.assert_awaited_once_with(
-            loader.servers_service.upgrade,
+            service._run_server_task,
             task_key="servers:1",
+            operation=loader.servers_service.upgrade,
             server_id=1,
             version="1.2.0",
             download_link="https://example.test/server.jar"
@@ -420,12 +423,14 @@ class TestFailStuck:
                 from_states=[ServerStateEnum.PENDING, ServerStateEnum.INSTALLATION],
                 to_state=ServerStateEnum.INSTALL_FAILED,
                 updated_before=updated_before,
+                server_ids=None,
                 session=sentinel.session
             ),
             call(
                 from_states=[ServerStateEnum.UPGRADING],
                 to_state=ServerStateEnum.UPGRADE_FAILED,
                 updated_before=updated_before,
+                server_ids=None,
                 session=sentinel.session
             )
         ]
@@ -433,6 +438,25 @@ class TestFailStuck:
         arguments = cache_client.invalidate.await_args.kwargs
         assert arguments["keys"] == ["servers:item:id:1", "servers:item:id:2", "servers:item:id:3"]
         assert arguments["version_keys"] == ["servers:version"]
+
+    async def test_stops_only_the_tasks_of_stuck_servers_and_tells_subscribers(
+        self, service, servers_repository, queue, connections_manager
+    ):
+        fresh = make_server_entity(server_id=1, state=ServerStateEnum.INSTALLATION)
+        stuck = replace(
+            make_server_entity(server_id=2, state=ServerStateEnum.INSTALLATION),
+            updated_at=fresh.updated_at - timedelta(hours=4)
+        )
+        servers_repository.get_many_by_state.side_effect = lambda state: (
+            [fresh, stuck] if state == ServerStateEnum.INSTALLATION else []
+        )
+        servers_repository.update_many_states.side_effect = [[2], []]
+
+        await service.fail_stuck(updated_before=fresh.updated_at - timedelta(hours=3))
+
+        queue.cancel.assert_awaited_once_with(task_key="servers:2")
+        message = connections_manager.send_to_room.await_args.kwargs["data"]
+        assert message["data"] == {"server_id": 2, "state": ServerStateEnum.INSTALL_FAILED}
 
     async def test_nothing_stuck_keeps_cache(self, service, servers_repository, cache_client):
         servers_repository.update_many_states.side_effect = [[], []]
@@ -615,6 +639,52 @@ class TestDeletionTask:
         servers_repository.delete_one.assert_awaited_once_with(server_id=1)
 
 
+class TestRunServerTask:
+    async def _run(self, service, operation):
+        await service._run_server_task(operation=operation, server_id=1, version="1.0.0", download_link=None)
+
+    async def test_task_that_ends_without_a_state_fails_the_server(
+        self, service, servers_repository, connections_manager
+    ):
+        servers_repository.update_many_states.side_effect = [[1], []]
+        operation = AsyncMock()
+
+        await self._run(service, operation)
+
+        operation.assert_awaited_once_with(server_id=1, version="1.0.0", download_link=None)
+        assert servers_repository.update_many_states.await_args_list[0].kwargs["server_ids"] == Batch([1])
+        message = connections_manager.send_to_room.await_args.kwargs["data"]
+        assert message["data"] == {"server_id": 1, "state": ServerStateEnum.INSTALL_FAILED}
+
+    async def test_error_fails_the_server_and_is_raised(self, service, servers_repository):
+        servers_repository.update_many_states.side_effect = [[], [1]]
+
+        with pytest.raises(ValueError):
+            await self._run(service, AsyncMock(side_effect=ValueError("bad version")))
+
+        assert servers_repository.update_many_states.await_count == 2
+
+    async def test_canceled_task_keeps_the_state(self, service, servers_repository):
+        with pytest.raises(CancelledError):
+            await self._run(service, AsyncMock(side_effect=CancelledError()))
+
+        servers_repository.update_many_states.assert_not_awaited()
+
+    async def test_finished_server_is_not_changed(self, service, servers_repository, connections_manager):
+        servers_repository.update_many_states.side_effect = [[], []]
+
+        await self._run(service, AsyncMock())
+
+        connections_manager.send_to_room.assert_not_awaited()
+
+
+class TestGetStates:
+    async def test_reads_the_database(self, service, servers_repository):
+        servers_repository.get_states.return_value = {1: ServerStateEnum.INSTALLED}
+
+        assert await service.get_states() == {1: ServerStateEnum.INSTALLED}
+
+
 class TestCancel:
     @pytest.mark.parametrize(
         ("state", "canceled"),
@@ -636,6 +706,17 @@ class TestCancel:
         loader.servers_service.cancel.assert_awaited_once_with(server_id=1, state=canceled)
         # The running task is stopped before the game module cleans up after it.
         assert order == [("queue", "servers:1"), ("game", canceled)]
+
+    async def test_server_that_became_ready_is_kept(self, service, servers_repository, loader):
+        servers_repository.get_one_by_id.side_effect = [
+            make_server_entity(state=ServerStateEnum.INSTALLATION),
+            make_server_entity(state=ServerStateEnum.INSTALLED)
+        ]
+
+        with pytest.raises(ConflictError):
+            await service.cancel_one(1)
+
+        loader.servers_service.cancel.assert_not_awaited()
 
     async def test_nothing_to_cancel(self, service, servers_repository, loader, queue):
         servers_repository.get_one_by_id.return_value = make_server_entity(state=ServerStateEnum.INSTALLED)

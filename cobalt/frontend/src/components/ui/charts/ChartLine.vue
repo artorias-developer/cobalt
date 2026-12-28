@@ -49,7 +49,6 @@ const lastValue = ref<number | undefined>(undefined)
 const gradientCache = new Map<string, graphic.LinearGradient>()
 
 let resizeObserver: ResizeObserver | null = null
-let resizeTimeout: number | undefined
 
 /**
  * Creates the filling under the line. Gradients are kept per color and height, because the chart needs
@@ -366,15 +365,10 @@ function hideLoading(): void {
 }
 
 /**
- * Removes the chart with its timer and size observer. Without it every visit of the page would leave
+ * Removes the chart with its size observer. Without it every visit of the page would leave
  * a chart in memory.
  */
 function cleanup(): void {
-  if (resizeTimeout) {
-    clearTimeout(resizeTimeout)
-    resizeTimeout = undefined
-  }
-
   if (resizeObserver) {
     resizeObserver.disconnect()
     resizeObserver = null

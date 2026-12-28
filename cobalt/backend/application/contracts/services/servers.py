@@ -5,8 +5,9 @@
 
 from abc import abstractmethod, ABC
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 
+from domain.enums import ServerStateEnum
 from application.dtos import (
     ServerDto,
     ServersGetPageDto,
@@ -146,13 +147,26 @@ class AbstractServersService(ABC):
         updated_before: Optional[datetime] = None
     ) -> List[int]:
         """
-        Marks servers stuck in installation or upgrade as failed.
+        Stops the tasks of the servers stuck in installation or upgrade and marks the servers as failed.
 
         Parameters:
         - updated_before: Only servers last updated before this moment (all when None).
 
         Returns:
         - List: IDs of the servers marked as failed.
+        """
+        ...
+
+    @abstractmethod
+    async def get_states(self) -> Dict[int, ServerStateEnum]:
+        """
+        Gets the states of all servers, always from the database.
+
+        Parameters:
+        - None.
+
+        Returns:
+        - Dict: State by the ID of the server.
         """
         ...
 

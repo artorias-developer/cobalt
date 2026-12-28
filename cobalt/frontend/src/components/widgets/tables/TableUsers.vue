@@ -207,10 +207,10 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n"
-import { ref, computed, inject, onMounted, onUnmounted } from "vue"
+import { ref, computed, inject, onMounted } from "vue"
 import { useNotification } from "@kyvg/vue3-notification"
 
-import { useTableStore, useUserStore } from "@/stores"
+import { useUserStore } from "@/stores"
 import { LOCALE_HELPER_KEY, HTTP_USERS_API_SERVICE_KEY, HTTP_ROLES_API_SERVICE_KEY } from "@/constants"
 import { PermissionEnum } from "@/types"
 import type {
@@ -223,7 +223,8 @@ import type {
   UsersPageRequest,
   SelectOption
 } from "@/types"
-import { getErrorMessage, getErrorStatus } from "@/helpers"
+import { getErrorMessage } from "@/helpers"
+import { useTablePage } from "@/composables"
 
 import Block from "@/components/ui/Block.vue"
 import Header from "@/components/ui/Header.vue"
@@ -260,14 +261,31 @@ withDefaults(defineProps<{
 const localeHelper = inject(LOCALE_HELPER_KEY)!
 const httpUsersApiService = inject(HTTP_USERS_API_SERVICE_KEY)!
 const httpRolesApiService = inject(HTTP_ROLES_API_SERVICE_KEY)!
-const tableStore = useTableStore()
 const userStore = useUserStore()
 const { notify } = useNotification()
 const { t } = useI18n()
 
-const pageData = ref<UsersPageEntity | null>(null)
 const roles = ref<RoleEntity[]>([])
 const tableStoreId = "users"
+const {
+  pageData,
+  hasSelected,
+  fetchPage: fetchUsers,
+  handlePageChange,
+  handleSortChange,
+  handleSearchChange,
+  deleteRow: deleteUser,
+  deleteSelected
+} = useTablePage<UsersPageEntity>({
+  tableId: tableStoreId,
+  translationPrefix: "users.list",
+  getPage: (query) => httpUsersApiService.getPage({
+    ...query,
+    sort_field: query.sort_field as UsersPageRequest["sort_field"]
+  }),
+  deleteOne: (id) => httpUsersApiService.deleteOne(id),
+  deleteMany: (ids) => httpUsersApiService.deleteMany(ids)
+})
 
 const createUserForm = ref<InstanceType<typeof Form> | null>(null)
 const createUserPopup = ref<InstanceType<typeof Popup> | null>(null)
@@ -335,36 +353,6 @@ const columns: TableColumn<EntityTableRow>[] = [
 ]
 
 /**
- * Loads a page of users with the page, search and sorting of {@link useTableStore}.
- */
-async function fetchUsers(): Promise<void> {
-  const sort = tableStore.getSort(tableStoreId)
-  const page = tableStore.getPage(tableStoreId)
-  const search = tableStore.getSearch(tableStoreId)
-
-  try {
-    pageData.value = await httpUsersApiService.getPage({
-      page: page,
-      search: search || undefined,
-      sort_field: sort?.field as UsersPageRequest["sort_field"],
-      sort_direction: sort?.direction
-    })
-  } catch (error: unknown) {
-    // The last page disappears when all its rows are deleted.
-    if (getErrorStatus(error) === 404 && page > 1) {
-      tableStore.setPage(tableStoreId, page - 1)
-      return fetchUsers()
-    }
-
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("users.list.fetch.error"))
-    })
-    pageData.value = null
-  }
-}
-
-/**
  * Loads the roles for the form.
  */
 async function fetchRoles(): Promise<void> {
@@ -394,31 +382,6 @@ async function fetchRoles(): Promise<void> {
 }
 
 /**
- * Opens another page of the table.
- *
- * @param page - Page number, starts at 1.
- */
-function handlePageChange(page: number): void {
-  tableStore.setPage(tableStoreId, page)
-  fetchUsers()
-}
-
-/**
- * Loads the rows again. {@link Table} has already put the new sorting into the store.
- */
-function handleSortChange(): void {
-  fetchUsers()
-}
-
-/**
- * Loads the rows again from the first page, the current one may not exist in the found rows.
- */
-function handleSearchChange(): void {
-  tableStore.setPage(tableStoreId, 1)
-  fetchUsers()
-}
-
-/**
  * Asks before deleting a user.
  *
  * @param userId - ID of the user.
@@ -428,58 +391,10 @@ function handleDeleteUser(userId: number): void {
 }
 
 /**
- * Deletes a user, see {@link IHttpUsersApiService.deleteOne}.
- *
- * @param userId - ID of the user.
- */
-async function deleteUser(userId: number): Promise<void> {
-  try {
-    await httpUsersApiService.deleteOne(userId)
-
-    notify({
-      type: "success",
-      text: t("users.list.delete.success")
-    })
-
-    tableStore.removeSelected(tableStoreId, [userId])
-    fetchUsers()
-  } catch (error: unknown) {
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("users.list.delete.error"))
-    })
-  }
-}
-
-/**
  * Asks before deleting the selected users.
  */
 function handleDeleteSelected(): void {
   confirmPopup.value?.open(async () => await deleteSelected())
-}
-
-/**
- * Deletes the selected users of all pages in one request.
- */
-async function deleteSelected(): Promise<void> {
-  const selected = [...tableStore.getSelected(tableStoreId)] as number[]
-
-  try {
-    await httpUsersApiService.deleteMany(selected)
-
-    notify({
-      type: "success",
-      text: t("users.list.deleteSelected.success")
-    })
-
-    tableStore.clearSelected(tableStoreId)
-    fetchUsers()
-  } catch (error: unknown) {
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("users.list.deleteSelected.error"))
-    })
-  }
 }
 
 /**
@@ -616,17 +531,6 @@ const rows = computed((): Array<EntityTableRow> =>
   })) ?? [])
 
 /**
- * Checks whether rows are selected. It reads the selection version, because changes inside a `Set` are not noticed,
- * see {@link useTableStore.getSelectionVersion}.
- *
- * @returns `true` if at least one row of any page is selected.
- */
-const hasSelected = computed((): boolean => {
-  void tableStore.getSelectionVersion(tableStoreId)
-  return tableStore.getSelected(tableStoreId).size > 0
-})
-
-/**
  * Maps roles to select options.
  *
  * @returns List of select options derived from the roles list.
@@ -682,10 +586,6 @@ onMounted(() => {
   if (hasUsersCreateAccess.value || hasUsersUpdateAccess.value) {
     fetchRoles()
   }
-})
-
-onUnmounted(() => {
-  tableStore.clear(tableStoreId)
 })
 </script>
 

@@ -71,7 +71,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n"
-import { inject, onMounted, onUnmounted, ref, shallowRef, computed, nextTick, watch } from "vue"
+import { inject, onMounted, onUnmounted, ref, computed, watch } from "vue"
 import { useNotification } from "@kyvg/vue3-notification"
 
 import { useServerConsoleStore, useUserStore } from "@/stores"
@@ -81,7 +81,8 @@ import {
   HTTP_SERVERS_API_SERVICE_KEY,
   WS_LOGS_API_SERVICE_KEY
 } from "@/constants"
-import { LiveLogsJoiner, getErrorMessage } from "@/helpers"
+import { getErrorMessage } from "@/helpers"
+import { useLiveLogs } from "@/composables"
 import { PermissionEnum } from "@/types"
 import type { LogEntity, WsServerMessageEntity } from "@/types"
 
@@ -104,15 +105,6 @@ interface ServerLogParts {
   message: string
 }
 
-/**
- * Console entry on the screen. Lines without an own date belong to the entry before them.
- */
-interface ServerLog {
-  id: number
-  date: string | null
-  lines: string[]
-}
-
 const props = defineProps<{
   serverId: number
   title?: string
@@ -131,18 +123,12 @@ const { t } = useI18n()
 
 const TAB_VALUE = "logs"
 
-// Shallow: Vue would otherwise watch every line of every entry.
-const parsedLogs = shallowRef<ServerLog[]>([])
 const tabsRef = ref<InstanceType<typeof TabsBlock> | null>(null)
 const activeTab = ref<string | null>(TAB_VALUE)
 const command = ref("")
+const isExecuting = ref<boolean>(false)
 
 const LOG_REGEX = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.\d+)?Z? ?(.*)/s
-// Stack traces of the games are indented lines after the message.
-const CONTINUATION_REGEX = /^\s/
-
-let nextLogId = 0
-const liveLogsJoiner = new LiveLogsJoiner()
 
 /**
  * Splits a console line into the date Docker put in front of it and the text of the game. The time is shown
@@ -170,169 +156,23 @@ function parseLog(message: string): ServerLogParts {
   }
 }
 
-/**
- * Finds the element that scrolls. It belongs to {@link TabsBlock}, so there is no ref for it.
- *
- * @returns The element, or `null` before the block is on the page.
- */
-function getScrollContainer(): HTMLElement | null {
-  const element = tabsRef.value?.$el as HTMLElement | undefined
-  if (!element) return null
-
-  const wrappers = Array.from(element.querySelectorAll('.wrapper')) as HTMLElement[]
-
-  return wrappers[0] ?? null
-}
-
-/**
- * Checks whether the user reads the newest lines. Only then new lines may move the panel.
- *
- * @returns `true` near the end, also when there is nothing to scroll.
- */
-function isNearBottom(): boolean {
-  const element = getScrollContainer()
-  if (!element) return true
-  const { scrollTop, scrollHeight, clientHeight } = element
-  return scrollHeight - scrollTop - clientHeight <= 300
-}
-
-/**
- * Shows the newest lines. It waits for the next update of the page, before it the new lines have no height.
- */
-async function scrollToBottom(): Promise<void> {
-  await nextTick()
-  const el = getScrollContainer()
-  if (el) {
-    el.scrollTop = el.scrollHeight
-  }
-}
-
-/**
- * Creates an entry with an own ID. The ID is the key in the list, so an entry keeps its element
- * while older ones are removed.
- *
- * @param parts - Parts from {@link parseLog}.
- * @returns Entry with its text split into lines.
- */
-function createEntry(parts: ServerLogParts): ServerLog {
-  return {
-    id: nextLogId++,
-    date: parts.date,
-    lines: parts.message.split("\n")
-  }
-}
-
-/**
- * Adds a continuation, such as a line of a traceback, to the entry before it. Without one it becomes an own entry.
- * Long entries are cut later by {@link appendLogs}, once for the whole batch.
- *
- * @param target - Entries, changed in place.
- * @param text - Text to add.
- * @param merged - Collects the entries that grew.
- */
-function mergeIntoLast(target: ServerLog[], text: string, merged: Set<ServerLog>): void {
-  const last = target[target.length - 1]
-
-  if (!last) {
-    target.push(createEntry(parseLog(text)))
-    return
-  }
-
-  for (const line of text.split("\n")) {
-    last.lines.push(line)
-  }
-
-  merged.add(last)
-}
-
-/**
- * Turns raw lines into entries. A line without a date, or with a space after it, continues the entry before it.
- * Entries that grew over `maxLogs` lines lose their oldest lines.
- *
- * @param target - Entries, changed in place.
- * @param rawLogs - Lines from old to new.
- */
-function appendLogs(target: ServerLog[], rawLogs: LogEntity[]): void {
-  const merged = new Set<ServerLog>()
-
-  for (const log of rawLogs) {
-    const parsed = parseLog(log.message)
-
-    if (parsed.date !== null) {
-      if (!parsed.message.trim()) {
-        continue
-      }
-
-      if (CONTINUATION_REGEX.test(parsed.message)) {
-        mergeIntoLast(target, parsed.message, merged)
-      } else {
-        target.push(createEntry(parsed))
-      }
-    } else {
-      mergeIntoLast(target, log.message, merged)
-    }
-  }
-
-  for (const entry of merged) {
-    if (entry.lines.length > props.maxLogs) {
-      entry.lines.splice(0, entry.lines.length - props.maxLogs)
-    }
-  }
-}
-
-/**
- * Loads the history and adds the live lines that came meanwhile, see {@link LiveLogsJoiner}. If the history cannot
- * be loaded, the live lines are shown without it.
- */
-async function fetchInitialData(): Promise<void> {
-  try {
-    const raw = await httpLogsApiService.getServerAll(props.serverId)
-
-    const result: ServerLog[] = []
-    appendLogs(result, [...raw, ...liveLogsJoiner.addHistory(raw)])
-    parsedLogs.value = result.length > props.maxLogs ? result.slice(-props.maxLogs) : result
-
-    await scrollToBottom()
-  } catch (error: unknown) {
-    await showLiveLogs(liveLogsJoiner.addHistory([]))
-
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("logs.fetch.error"))
-    })
-  }
-}
+const { parsedLogs, fetchHistory, addLiveLogs, scrollToBottom } = useLiveLogs<ServerLogParts>({
+  tabsRef: tabsRef,
+  getActiveTabIndex: () => 0,
+  getMaxLogs: () => props.maxLogs,
+  parseLog: parseLog,
+  loadHistory: () => httpLogsApiService.getServerAll(props.serverId)
+})
 
 /**
  * Shows new console lines. The messages of all subscribed servers come here, others are skipped.
- * While the history is loading they wait in {@link LiveLogsJoiner}.
  *
  * @param message - Message with the lines.
  */
 async function handleLogUpdate(message: WsServerMessageEntity<LogEntity[]>): Promise<void> {
   if (message.server_id !== props.serverId) return
 
-  await showLiveLogs(liveLogsJoiner.addLive(message.data))
-}
-
-/**
- * Adds live lines and keeps at most `maxLogs` entries. The list is copied, so the page is updated once per batch
- * and not once per line. The panel moves only if the user was at the end.
- *
- * @param liveLogs - Lines from old to new.
- */
-async function showLiveLogs(liveLogs: LogEntity[]): Promise<void> {
-  if (liveLogs.length === 0) return
-
-  const wasNearBottom = isNearBottom()
-  const logs = parsedLogs.value.slice()
-
-  appendLogs(logs, liveLogs)
-  parsedLogs.value = logs.length > props.maxLogs ? logs.slice(-props.maxLogs) : logs
-
-  if (wasNearBottom) {
-    await scrollToBottom()
-  }
+  await addLiveLogs(message.data)
 }
 
 /**
@@ -340,21 +180,28 @@ async function showLiveLogs(liveLogs: LogEntity[]): Promise<void> {
  * otherwise it stays in the field. The answer of the game comes as a log line.
  */
 async function handleExecute(): Promise<void> {
-  if (!command.value.trim()) return
+  if (isExecuting.value || !command.value.trim()) return
+
+  isExecuting.value = true
+  const sentCommand = command.value
 
   try {
     await httpServersApiService.execute(props.serverId, {
-      command: command.value
+      command: sentCommand
     })
 
-    serverConsoleStore.push(props.serverId, command.value)
+    serverConsoleStore.push(props.serverId, sentCommand)
     serverConsoleStore.resetNavigation(props.serverId)
-    command.value = ""
+
+    // The user may already be typing the next command.
+    if (command.value === sentCommand) command.value = ""
   } catch (error: unknown) {
     notify({
       type: "error",
       text: getErrorMessage(error, t("logs.execute.error"))
     })
+  } finally {
+    isExecuting.value = false
   }
 }
 
@@ -410,13 +257,13 @@ watch(activeTab, async () => {
 
 onMounted(() => {
   if (hasLogsViewAccess.value) {
-    fetchInitialData()
-    wsLogsApiService.subscribeServer(props.serverId, handleLogUpdate)
+    fetchHistory()
+    wsLogsApiService.subscribeServer(props.serverId, handleLogUpdate, fetchHistory)
   }
 })
 
 onUnmounted(() => {
-  wsLogsApiService.unsubscribeServer(props.serverId, handleLogUpdate)
+  wsLogsApiService.unsubscribeServer(props.serverId, handleLogUpdate, fetchHistory)
 })
 </script>
 

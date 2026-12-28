@@ -5,7 +5,7 @@
 
 from typing import List
 
-from fastapi import APIRouter, Response, status, Depends, Body, Query, File, UploadFile
+from fastapi import APIRouter, Response, status, Depends, Body, Form, Query, File, UploadFile
 from fastapi.responses import StreamingResponse
 
 from domain.enums import PermissionEnum
@@ -399,7 +399,7 @@ class HttpFilesRouter(AbstractHttpFilesRouter, HttpBaseRouter):
     async def download(
         self,
         server_id: int,
-        schema: FilesDownloadSchema = Body(...)
+        schema: FilesDownloadSchema = Form(...)
     ) -> StreamingResponse:
         """
         Downloads files and directories as one ZIP archive. See :meth:`AbstractFilesService.download`.

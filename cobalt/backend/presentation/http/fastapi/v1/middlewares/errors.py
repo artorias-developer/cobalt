@@ -70,6 +70,9 @@ class HttpErrorsMiddleware:
                 self.logger.warning(f"BaseError subclass {error_type.__name__} not mapped to HTTP status.")
                 status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
 
+            if isinstance(error, UnexpectedError):
+                self.logger.exception("Unexpected error occurred:")
+
             message = self.i18n_manager.gettext(error.error_message).format(**error.kwargs)
             return status_code, message
 

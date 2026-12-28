@@ -4,7 +4,7 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from io import BytesIO
-from os import urandom
+from os import urandom, utime
 from pathlib import Path
 from typing import Dict, List
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -147,6 +147,26 @@ class TestStreamZip:
         await manager.extract_zip(source=source, destination=destination)
 
         assert (destination / "Мир.txt").read_bytes() == b"world"
+
+    @pytest.mark.parametrize("modified_at", [0, 5_000_000_000], ids=["before 1980", "after 2038"])
+    async def test_date_out_of_the_zip_range_does_not_break_the_archive(self, manager, tmp_path, modified_at):
+        path = tmp_path / "old.txt"
+        path.write_bytes(b"old")
+        utime(path, (modified_at, modified_at))
+
+        assert await read_streamed_zip(manager, [path]) == {"old.txt": b"old"}
+
+    async def test_empty_directories_are_kept(self, manager, tmp_path, destination):
+        (tmp_path / "world" / "datapacks").mkdir(parents=True)
+        (tmp_path / "mods").mkdir()
+
+        stream = await manager.stream_zip(paths=[tmp_path / "world", tmp_path / "mods"])
+        source = tmp_path / "archive.zip"
+        source.write_bytes(b"".join([chunk async for chunk in stream]))
+        await manager.extract_zip(source=source, destination=destination)
+
+        assert (destination / "world" / "datapacks").is_dir()
+        assert (destination / "mods").is_dir()
 
     async def test_big_file_is_streamed_and_not_collected_in_memory(self, manager, tmp_path):
         path = tmp_path / "world.bin"

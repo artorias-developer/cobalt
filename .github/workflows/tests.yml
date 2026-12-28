@@ -2,8 +2,9 @@ name: Run the tests
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -13,8 +14,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend unit and integration tests
+  unit:
+    name: Backend unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Install dependencies
+        working-directory: ./cobalt/backend
+        run: uv sync --frozen
+
+      - name: Run the tests
+        run: |
+          source cobalt/backend/.venv/bin/activate
+          make tests-unit
+
+  integration:
+    name: Backend integration tests
     runs-on: ubuntu-latest
     services:
       redis:
@@ -35,13 +53,35 @@ jobs:
         working-directory: ./cobalt/backend
         run: uv sync --frozen
 
-      # With TEST_REDIS_URL the cache client is also tested against a real Redis.
+      # The cache client is tested against a real Redis, without TEST_REDIS_URL these tests are skipped.
       - name: Run the tests
         env:
           TEST_REDIS_URL: redis://127.0.0.1:6379/0
+          PYTHONPATH: ${{ github.workspace }}/cobalt/backend
         run: |
           source cobalt/backend/.venv/bin/activate
-          make tests-unit
+          cd tests
+          python -m pytest unit/clients/test_redis_client.py
+
+  frontend:
+    name: Frontend type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: cobalt/frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ./cobalt/frontend
+        run: npm ci
+
+      - name: Check the types
+        working-directory: ./cobalt/frontend
+        run: npm run type-check
 
   installer:
     name: Installer tests
@@ -55,3 +95,54 @@ jobs:
 
       - name: Run the tests
         run: make tests-installer
+
+  e2e:
+    name: E2E tests
+    needs: [unit, integration, frontend, installer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ./tests
+        run: |
+          npm ci
+          npx playwright install --with-deps firefox
+
+      - name: Generate the configs
+        run: node tests/ci/prepare-stack.mjs
+
+      - name: Start the dashboard
+        run: make docker-build-dev
+
+      # The backend answers 401 without a session, the frontend installs its dependencies at the first start.
+      - name: Wait for the dashboard
+        run: |
+          timeout 300 bash -c '
+            until [ "$(curl -sk -o /dev/null -w "%{http_code}" https://127.0.0.1/api/v1/users/me)" = "401" ] &&
+              [ "$(curl -sk -o /dev/null -w "%{http_code}" https://127.0.0.1/login)" = "200" ]; do
+              sleep 3
+            done
+          '
+
+      - name: Run the tests
+        run: make tests-e2e
+
+      - name: Show the container logs
+        if: failure()
+        run: docker compose -f build/dev/docker-compose.yml logs --tail 200 nginx frontend backend
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: tests/playwright-report
+          retention-days: 7

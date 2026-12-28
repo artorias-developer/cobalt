@@ -146,8 +146,7 @@ def setup_fastapi_http_locale_middleware(
 
 def setup_fastapi_http_auth_middleware(
     app: FastAPI,
-    auth_service: AbstractAuthService,
-    logger: AbstractLogger
+    auth_service: AbstractAuthService
 ) -> None:
     """
     Adds the HTTP auth middleware. The one added last runs first.
@@ -155,15 +154,13 @@ def setup_fastapi_http_auth_middleware(
     Parameters:
     - app: FastAPI application.
     - auth_service: :class:`AbstractAuthService`.
-    - logger: Logger of the application.
 
     Returns:
     - None.
     """
     app.add_middleware(
         HttpAuthMiddleware,
-        auth_service=auth_service,
-        logger=logger
+        auth_service=auth_service
     )
 
 def setup_fastapi_http_validation_middleware(
@@ -235,7 +232,8 @@ def setup_fastapi_middlewares(
     logger: AbstractLogger
 ) -> None:
     """
-    Adds all middlewares.
+    Adds all middlewares. The one added last runs first, so the locale is added before the authentication: it needs the
+    user.
 
     Parameters:
     - app: FastAPI application.
@@ -247,15 +245,14 @@ def setup_fastapi_middlewares(
     Returns:
     - None.
     """
-    setup_fastapi_http_auth_middleware(
-        app=app,
-        auth_service=services.auth,
-        logger=logger
-    )
-
     setup_fastapi_http_locale_middleware(
         app=app,
         i18n_manager=managers.i18n
+    )
+
+    setup_fastapi_http_auth_middleware(
+        app=app,
+        auth_service=services.auth
     )
 
     setup_fastapi_http_errors_middleware(
@@ -280,12 +277,12 @@ def setup_fastapi_middlewares(
         logger=logger
     )
 
-    setup_fastapi_ws_auth_middleware(
-        app=app,
-        auth_service=services.auth
-    )
-
     setup_fastapi_ws_locale_middleware(
         app=app,
         i18n_manager=managers.i18n
+    )
+
+    setup_fastapi_ws_auth_middleware(
+        app=app,
+        auth_service=services.auth
     )
