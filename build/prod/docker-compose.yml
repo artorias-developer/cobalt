@@ -1,3 +1,10 @@
+# Docker keeps the whole output of a container by default, so the size of the log files is limited for every service.
+x-logging: &logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   nginx:
     build:
@@ -22,6 +29,7 @@ services:
       - prod_frontend_dist:/usr/share/nginx/html:ro
     labels:
       - managed_by=cobalt
+    logging: *logging
     depends_on:
       backend:
         condition: service_started
@@ -44,6 +52,7 @@ services:
       - prod_frontend_dist:/frontend-dist
     labels:
       - managed_by=cobalt
+    logging: *logging
 
   backend:
     image: ghcr.io/artorias-developer/cobalt-backend:${COBALT_VERSION:-latest}
@@ -66,12 +75,11 @@ services:
       - ../../cobalt/backend/alembic.ini:/app/cobalt/backend/alembic.ini:ro
     labels:
       - managed_by=cobalt
+    logging: *logging
     depends_on:
       - postgres
       - redis
       - prometheus
-    logging:
-      driver: "json-file"
     ulimits:
       nofile:
         soft: 65535
@@ -93,6 +101,7 @@ services:
       - prod_postgres_data:/var/lib/postgresql
     labels:
       - managed_by=cobalt
+    logging: *logging
     ulimits:
       nofile:
         soft: 65535
@@ -115,6 +124,7 @@ services:
       - ../shared/redis/scripts/entrypoint.sh:/usr/local/bin/redis-entrypoint.sh:ro
     labels:
       - managed_by=cobalt
+    logging: *logging
     ulimits:
       nofile:
         soft: 65535
@@ -135,6 +145,7 @@ services:
       - prod_prometheus_data:/prometheus
     labels:
       - managed_by=cobalt
+    logging: *logging
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
@@ -166,6 +177,7 @@ services:
       - /sys:/host/sys:ro
     labels:
       - managed_by=cobalt
+    logging: *logging
     command:
       - "--path.procfs=/host/proc"
       - "--path.sysfs=/host/sys"
@@ -197,6 +209,7 @@ services:
       - /dev/disk/:/dev/disk:ro
     labels:
       - managed_by=cobalt
+    logging: *logging
     devices:
       - /dev/kmsg:/dev/kmsg
     command:
