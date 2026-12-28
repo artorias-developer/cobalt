@@ -118,9 +118,9 @@ jobs:
         run: node tests/ci/prepare-stack.mjs
 
       - name: Start the dashboard
-        run: make docker-build-dev
+        run: make docker-build-prod
 
-      # The backend answers 401 without a session, the frontend installs its dependencies at the first start.
+      # The backend answers 401 without a session as soon as its migrations are applied.
       - name: Wait for the dashboard
         run: |
           timeout 300 bash -c '
@@ -135,7 +135,7 @@ jobs:
 
       - name: Show the container logs
         if: failure()
-        run: docker compose -f build/dev/docker-compose.yml logs --tail 200 nginx frontend backend
+        run: docker compose -f build/prod/docker-compose.yml logs --tail 200 nginx frontend backend
 
       - name: Upload the report
         if: failure()

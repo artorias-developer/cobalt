@@ -6,7 +6,7 @@
  */
 
 /**
- * Prepares the dev stack for the E2E tests without the questions of the installer: generates its configs and
+ * Prepares the prod stack for the E2E tests without the questions of the installer: generates its configs and
  * certificate with the steps of the installer and writes the address and the password to `tests/.env`.
  * It is meant for GitHub Actions and refuses to replace an existing `tests/.env`.
  */
@@ -20,7 +20,7 @@ import { ProgressTracker } from "../../build/scripts/installer/src/progress/Prog
 import { ConfigGenerator } from "../../build/scripts/installer/src/steps/ConfigGenerator.mjs";
 import { SslGenerator } from "../../build/scripts/installer/src/steps/SslGenerator.mjs";
 
-const ENVIRONMENT_NAME = "dev";
+const ENVIRONMENT_NAME = "prod";
 const HOST = "127.0.0.1";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..", "..");
