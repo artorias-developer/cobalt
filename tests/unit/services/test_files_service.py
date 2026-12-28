@@ -335,6 +335,19 @@ class TestMoveRenameDuplicate:
 
         assert (root / "Banned.json").read_text() == "[]"
 
+    async def test_move_of_two_sources_with_one_name_moves_nothing(self, service, root):
+        (root / "backup").mkdir()
+        (root / "backup" / "Banned.json").write_text("old")
+
+        with pytest.raises(ConflictError):
+            await service.move(
+                SERVER_ID, FilesMoveDto(paths=["/Banned.json", "/backup/Banned.json"], destination_path="/world")
+            )
+
+        assert (root / "Banned.json").exists()
+        assert (root / "backup" / "Banned.json").exists()
+        assert not (root / "world" / "Banned.json").exists()
+
     async def test_move_to_missing_destination(self, service):
         with pytest.raises(NotFoundError):
             await service.move(SERVER_ID, FilesMoveDto(paths=["/Banned.json"], destination_path="/nope"))

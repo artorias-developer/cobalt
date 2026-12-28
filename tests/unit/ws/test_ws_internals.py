@@ -54,13 +54,18 @@ def manager(connections_manager) -> EventsManager:
 
 
 async def _dispatch(manager, event=TestEvent.PING, data=None, websocket=None, user=None):
-    await manager.dispatch_event(
-        event=event,
-        data=data if data is not None else {},
-        websocket=websocket or _fake_websocket(),
-        connection_id=1,
-        user=user or make_user_dto()
-    )
+    websocket = websocket or _fake_websocket()
+
+    async def execute():
+        await manager._execute_event(
+            event=event,
+            data=data if data is not None else {},
+            websocket=websocket,
+            connection_id=1,
+            user=user or make_user_dto()
+        )
+
+    await manager._run_with_interceptors(function=execute, websocket=websocket)
 
 
 class TestEventsManagerDispatch:
