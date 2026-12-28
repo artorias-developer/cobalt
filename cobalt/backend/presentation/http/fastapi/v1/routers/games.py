@@ -83,7 +83,9 @@ class HttpGamesRouter(AbstractHttpGamesRouter, HttpBaseRouter):
             dependencies=[
                 Depends(self.one_of_permissions_required(
                     permissions=[
-                        PermissionEnum.SERVERS_CREATE
+                        PermissionEnum.GAMES_VIEW,
+                        PermissionEnum.SERVERS_CREATE,
+                        PermissionEnum.SERVER_SETTINGS_UPDATE
                     ]
                 ))
             ]

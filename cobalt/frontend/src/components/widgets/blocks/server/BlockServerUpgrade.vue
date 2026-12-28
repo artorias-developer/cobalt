@@ -128,10 +128,10 @@ const gameVersions = computed((): SelectOption[] => {
 /**
  * Checks the right to use it.
  *
- * @returns `true` if the user has {@link PermissionEnum.SERVER_UPDATE}.
+ * @returns `true` if the user has {@link PermissionEnum.SERVER_SETTINGS_UPDATE}.
  */
 const hasServerUpgradeAccess = computed((): boolean =>
-  userStore.hasPermission(PermissionEnum.SERVER_UPDATE)
+  userStore.hasPermission(PermissionEnum.SERVER_SETTINGS_UPDATE)
 )
 
 /**

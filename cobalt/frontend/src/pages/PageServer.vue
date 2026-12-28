@@ -118,11 +118,12 @@ async function fetchServerControls(): Promise<void> {
 }
 
 /**
- * Loads the versions for the upgrade list. The server has to be loaded first: its game and loader are needed.
+ * Loads the versions for the upgrade list, only for a user who can upgrade the server. The server has to be loaded
+ * first: its game and loader are needed.
  */
 async function fetchLoaderVersions(): Promise<void> {
   const currentServer = server.value
-  if (!currentServer) return
+  if (!currentServer || !userStore.hasPermission(PermissionEnum.SERVER_SETTINGS_UPDATE)) return
 
   try {
     const game = await httpGamesApiService.getOne(currentServer.game.id)

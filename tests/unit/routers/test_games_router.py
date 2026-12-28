@@ -55,7 +55,11 @@ class TestGamesRoutes(RouteContract):
         ),
         Route(
             "GET", f"{URL}/3", "get_one_by_id",
-            permissions=[PermissionEnum.SERVERS_CREATE],
+            permissions=[
+                PermissionEnum.GAMES_VIEW,
+                PermissionEnum.SERVERS_CREATE,
+                PermissionEnum.SERVER_SETTINGS_UPDATE
+            ],
             call_kwargs={"game_id": 3},
             return_value=make_game_dto(game_id=3)
         )
