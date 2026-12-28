@@ -43,14 +43,15 @@ def game_module() -> SimpleNamespace:
 
 
 @pytest.fixture
-def service(containers_client, connections_manager, servers_service_mock, game_module) -> LogsService:
+def service(containers_client, connections_manager, servers_service_mock, game_module, logger) -> LogsService:
     return LogsService(
         logs_mapper=LogsServiceMapper(),
         containers_client=containers_client,
         connections_manager=connections_manager,
         servers_service=servers_service_mock,
         game_modules={"minecraft": game_module},
-        app_environment=EnvironmentEnum.DEVELOPMENT
+        app_environment=EnvironmentEnum.DEVELOPMENT,
+        logger=logger
     )
 
 
@@ -211,6 +212,37 @@ class TestStreaming:
         ]
         second_call = containers_client.container_stream_logs.call_args_list[1]
         assert second_call.kwargs["since_nanoseconds"] == T0 + 200
+
+    async def test_unexpected_error_is_logged_and_stream_continues(
+        self, service, containers_client, connections_manager, room, server, logger
+    ):
+        self._leave_after(connections_manager, room, count=1)
+        containers_client.container_stream_logs = MagicMock(side_effect=[
+            RuntimeError("boom"),
+            _log_stream([ContainerLog("line", T0 + 100)])
+        ])
+
+        await service.subscribe_server(1, LogsSubscribeServerDto(server_id=3))
+        await wait_for(service._streaming_tasks["logs:server:3"], timeout=2)
+
+        assert self._sent_messages(connections_manager)[0]["message"] == "line"
+        logger.exception.assert_called_once()
+
+    async def test_missing_server_joins_no_room(self, service, servers_service_mock, connections_manager):
+        servers_service_mock.get_one_by_id.side_effect = NotFoundError("Server not found")
+
+        with pytest.raises(NotFoundError):
+            await service.subscribe_server(1, LogsSubscribeServerDto(server_id=3))
+
+        connections_manager.join_room.assert_not_awaited()
+
+    async def test_disabled_game_joins_no_room(self, service, connections_manager, server):
+        service.game_modules = {}
+
+        with pytest.raises(NotFoundError):
+            await service.subscribe_server(1, LogsSubscribeServerDto(server_id=3))
+
+        connections_manager.join_room.assert_not_awaited()
 
     async def test_second_subscriber_reuses_running_stream(
         self, service, containers_client, connections_manager, room, server

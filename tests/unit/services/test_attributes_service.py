@@ -72,7 +72,7 @@ class TestReads:
     async def test_item_is_tagged_with_its_server(self, service, cache_client, attributes_repository):
         attributes_repository.get_one_by_id.return_value = make_attribute_entity()
 
-        result = await service.get_one_by_id(server_id=3, attribute_id=1)
+        await service.get_one_by_id(server_id=3, attribute_id=1)
 
         arguments = cache_client.get_item.await_args.kwargs
         assert arguments["key"] == "attributes:item:id:3:1"

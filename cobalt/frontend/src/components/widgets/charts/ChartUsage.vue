@@ -112,10 +112,10 @@ const source = computed(() => ({
     serverPermission: PermissionEnum.SERVER_CPU_VIEW,
     getHost: () => httpMetricsApiService.getHostAllCpu(),
     getServer: (serverId: number) => httpMetricsApiService.getServerAllCpu(serverId),
-    subscribeHost: () => wsMetricsApiService.subscribeHostCpu(handleMetricUpdate),
-    subscribeServer: (serverId: number) => wsMetricsApiService.subscribeServerCpu(serverId, handleMetricUpdate),
-    unsubscribeHost: () => wsMetricsApiService.unsubscribeHostCpu(handleMetricUpdate),
-    unsubscribeServer: (serverId: number) => wsMetricsApiService.unsubscribeServerCpu(serverId, handleMetricUpdate)
+    subscribeHost: () => wsMetricsApiService.subscribeHostCpu(handleMetricUpdate, fetchHistory),
+    subscribeServer: (serverId: number) => wsMetricsApiService.subscribeServerCpu(serverId, handleMetricUpdate, fetchHistory),
+    unsubscribeHost: () => wsMetricsApiService.unsubscribeHostCpu(handleMetricUpdate, fetchHistory),
+    unsubscribeServer: (serverId: number) => wsMetricsApiService.unsubscribeServerCpu(serverId, handleMetricUpdate, fetchHistory)
   },
   ram: {
     icon: ramIcon,
@@ -127,23 +127,33 @@ const source = computed(() => ({
     serverPermission: PermissionEnum.SERVER_RAM_VIEW,
     getHost: () => httpMetricsApiService.getHostAllRam(),
     getServer: (serverId: number) => httpMetricsApiService.getServerAllRam(serverId),
-    subscribeHost: () => wsMetricsApiService.subscribeHostRam(handleMetricUpdate),
-    subscribeServer: (serverId: number) => wsMetricsApiService.subscribeServerRam(serverId, handleMetricUpdate),
-    unsubscribeHost: () => wsMetricsApiService.unsubscribeHostRam(handleMetricUpdate),
-    unsubscribeServer: (serverId: number) => wsMetricsApiService.unsubscribeServerRam(serverId, handleMetricUpdate)
+    subscribeHost: () => wsMetricsApiService.subscribeHostRam(handleMetricUpdate, fetchHistory),
+    subscribeServer: (serverId: number) => wsMetricsApiService.subscribeServerRam(serverId, handleMetricUpdate, fetchHistory),
+    unsubscribeHost: () => wsMetricsApiService.unsubscribeHostRam(handleMetricUpdate, fetchHistory),
+    unsubscribeServer: (serverId: number) => wsMetricsApiService.unsubscribeServerRam(serverId, handleMetricUpdate, fetchHistory)
   }
 })[props.metric])
 
 const chartRef = ref<InstanceType<typeof ChartLine> | null>(null)
 
 /**
- * Loads the history of the metric and draws {@link ChartLine}.
+ * Draws an empty {@link ChartLine} with a loading animation and fills it.
  */
 async function fetchInitialData(): Promise<void> {
-  try {
-    await chartRef.value?.initChart([])
-    chartRef.value?.showLoading()
+  await chartRef.value?.initChart([])
+  chartRef.value?.showLoading()
 
+  await fetchHistory()
+
+  chartRef.value?.hideLoading()
+}
+
+/**
+ * Loads the history of the metric into the drawn chart. It is also called after a reconnect: the values sent while
+ * there was no connection are lost.
+ */
+async function fetchHistory(): Promise<void> {
+  try {
     const data = props.mode === "server"
       ? await source.value.getServer(props.serverId!)
       : await source.value.getHost()
@@ -154,9 +164,7 @@ async function fetchInitialData(): Promise<void> {
     }))
 
     chartRef.value?.setData(points)
-    chartRef.value?.hideLoading()
   } catch (error: unknown) {
-    chartRef.value?.hideLoading()
     notify({
       type: "error",
       text: getErrorMessage(error, source.value.fetchError)

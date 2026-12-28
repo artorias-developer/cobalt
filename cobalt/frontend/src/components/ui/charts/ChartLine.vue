@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from "vue-i18n"
 import { ref, shallowRef, onUnmounted, inject, nextTick } from "vue"
 import { use } from "echarts/core"
 import { LineChart } from "echarts/charts"
@@ -39,6 +40,7 @@ defineExpose({
 })
 
 const documentHelper = inject(DOCUMENT_HELPER_KEY)!
+const { t } = useI18n()
 
 const chartRef = ref<HTMLDivElement | null>(null)
 const chart = shallowRef<ECharts | null>(null)
@@ -47,7 +49,6 @@ const lastValue = ref<number | undefined>(undefined)
 const gradientCache = new Map<string, graphic.LinearGradient>()
 
 let resizeObserver: ResizeObserver | null = null
-let resizeTimeout: number | undefined
 
 /**
  * Creates the filling under the line. Gradients are kept per color and height, because the chart needs
@@ -342,7 +343,7 @@ function showLoading(): void {
   const blockColor = documentHelper.getRootStyle("--color-block")
 
   chart.value?.showLoading("default", {
-    text: "Loading...",
+    text: t("common.loading"),
     color: mainColor,
     textColor: textColor,
     maskColor: blockColor,
@@ -364,15 +365,10 @@ function hideLoading(): void {
 }
 
 /**
- * Removes the chart with its timer and size observer. Without it every visit of the page would leave
+ * Removes the chart with its size observer. Without it every visit of the page would leave
  * a chart in memory.
  */
 function cleanup(): void {
-  if (resizeTimeout) {
-    clearTimeout(resizeTimeout)
-    resizeTimeout = undefined
-  }
-
   if (resizeObserver) {
     resizeObserver.disconnect()
     resizeObserver = null

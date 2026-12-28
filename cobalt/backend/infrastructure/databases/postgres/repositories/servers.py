@@ -4,7 +4,7 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from datetime import datetime, timezone
-from typing import Optional, List, cast
+from typing import Dict, List, NoReturn, Optional, cast
 
 from sqlalchemy import select, delete, update
 from sqlalchemy.orm import joinedload, selectinload
@@ -62,7 +62,7 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
         self,
         e: IntegrityError,
         operation: RepositoryOperationsEnum
-    ) -> None:
+    ) -> NoReturn:
         """
         Turns an integrity error of Postgres into an error for the user. An unknown one is logged and hidden from the
         user.
@@ -72,7 +72,7 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
         - operation: Operation that failed.
 
         Returns:
-        - None.
+        - NoReturn: It always raises.
 
         Raises:
         - ConflictError: If the name is taken by another server.
@@ -397,6 +397,32 @@ class ServersRepository(AbstractServersRepository, BaseRepository):
             return self.servers_mapper.models_to_entities(
                 models=records
             )
+
+    async def get_states(
+        self,
+        session: Optional[AsyncSession] = None
+    ) -> Dict[int, ServerStateEnum]:
+        """
+        Gets the states of all servers without the rest of their data.
+
+        Parameters:
+        - session: Session of an open transaction. Without it the call uses a session of its own.
+
+        Returns:
+        - Dict: State by the ID of the server.
+        """
+        async with self._get_session(session) as session:
+            stmt = select(
+                ServerModel.id,
+                ServerModel.state
+            )
+
+            result = await session.execute(stmt)
+
+            return {
+                server_id: state
+                for server_id, state in result.all()
+            }
 
     async def update_many_states(
         self,

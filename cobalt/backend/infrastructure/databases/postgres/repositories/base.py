@@ -19,11 +19,11 @@ class BaseRepository:
     """
     REGEX_DETAIL_KEY = compile(r"Key \((.*?)\)=\((.*?)\)")
 
-    session_factory: async_sessionmaker
+    session_factory: async_sessionmaker[AsyncSession]
 
     def __init__(
         self,
-        session_factory: async_sessionmaker
+        session_factory: async_sessionmaker[AsyncSession]
     ):
         self.session_factory = session_factory
 
@@ -44,8 +44,8 @@ class BaseRepository:
         if session is not None:
             yield session
         else:
-            async with self.session_factory() as session:
-                yield session
+            async with self.session_factory() as new_session:
+                yield new_session
 
     @staticmethod
     async def paginate(

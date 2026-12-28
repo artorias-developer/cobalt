@@ -65,7 +65,7 @@ def build_test_client(
     app.add_exception_handler(RequestValidationError, validation_handler.dispatch)
 
     # Same order as composition.middlewares: auth is added first, errors wraps it.
-    app.add_middleware(HttpAuthMiddleware, auth_service=auth_service, logger=logger)
+    app.add_middleware(HttpAuthMiddleware, auth_service=auth_service)
     app.add_middleware(HttpErrorsMiddleware, i18n_manager=i18n_manager, logger=logger)
 
     return TestClient(app, base_url="https://testserver")

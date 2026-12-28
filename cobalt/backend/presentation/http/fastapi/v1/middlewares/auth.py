@@ -7,7 +7,6 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.requests import Request
 
 from domain.exceptions import UnexpectedError
-from application.contracts.loggers import AbstractLogger
 from application.contracts.services import AbstractAuthService
 from presentation.shared import CookieConstants
 
@@ -19,17 +18,14 @@ class HttpAuthMiddleware:
     """
     app: ASGIApp
     auth_service: AbstractAuthService
-    logger: AbstractLogger
 
     def __init__(
         self,
         app: ASGIApp,
-        auth_service: AbstractAuthService,
-        logger: AbstractLogger
+        auth_service: AbstractAuthService
     ):
         self.app = app
         self.auth_service = auth_service
-        self.logger = logger
 
     async def __call__(
         self,
@@ -68,7 +64,6 @@ class HttpAuthMiddleware:
                 session_id=session_id
             )
         except Exception as e:
-            self.logger.exception("Error while checking the session:")
             raise UnexpectedError("The session could not be checked, try again later") from e
 
         if user:

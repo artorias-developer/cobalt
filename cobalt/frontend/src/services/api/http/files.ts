@@ -77,10 +77,8 @@ export class HttpFilesApiService implements IHttpFilesApiService {
   }
 
   /** {@inheritDoc IHttpFilesApiService.download} */
-  async download(serverId: number, data: FilesDownloadRequest): Promise<Blob> {
-    return this.client.post<Blob>(`${this.prefix}/${serverId}/files/download`, data.paths, {
-      responseType: "blob"
-    })
+  download(serverId: number, data: FilesDownloadRequest, onError: (message: string | null) => void): void {
+    this.client.download(`${this.prefix}/${serverId}/files/download`, { paths: data.paths }, onError)
   }
 
   /** {@inheritDoc IHttpFilesApiService.move} */

@@ -33,7 +33,7 @@ class SettingsRepository(AbstractSettingsRepository, BaseRepository):
         logger: AbstractLogger
     ):
         super().__init__(async_session)
-        
+
         self.settings_mapper = settings_mapper
         self.logger = logger
 

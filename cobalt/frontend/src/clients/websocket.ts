@@ -37,6 +37,8 @@ export class WebSocketClient implements IWsClient {
   private subscriptions: Map<string, { event: string, data?: Record<string, unknown>, count: number }> = new Map()
   private shouldReconnect: boolean = false
   private sessionExpiredHandler: (() => void) | null = null
+  private reconnectHandlers: Set<() => void> = new Set()
+  private wasConnected: boolean = false
 
   /**
    * Cancels a planned reconnect, if there is one.
@@ -102,6 +104,10 @@ export class WebSocketClient implements IWsClient {
         const msg = this.pendingMessages.shift()!
         this.send(msg.event, msg.data)
       }
+
+      if (this.wasConnected) this.reconnectHandlers.forEach(handler => handler())
+
+      this.wasConnected = true
     }
 
     this.ws.onmessage = (event) => {
@@ -229,6 +235,16 @@ export class WebSocketClient implements IWsClient {
     }
   }
 
+  /** {@inheritDoc IWsClient.listenReconnect} */
+  listenReconnect(handler: () => void): void {
+    this.reconnectHandlers.add(handler)
+  }
+
+  /** {@inheritDoc IWsClient.unlistenReconnect} */
+  unlistenReconnect(handler: () => void): void {
+    this.reconnectHandlers.delete(handler)
+  }
+
   /** {@inheritDoc IWsClient.onSessionExpired} */
   onSessionExpired(handler: () => void): void {
     this.sessionExpiredHandler = handler
@@ -237,6 +253,7 @@ export class WebSocketClient implements IWsClient {
   /** {@inheritDoc IWsClient.disconnect} */
   disconnect(): void {
     this.shouldReconnect = false
+    this.wasConnected = false
     this.clearReconnectTimer()
     this.closeSocket()
     this.pendingMessages = []

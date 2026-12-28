@@ -187,6 +187,7 @@ class AbstractCacheClient(ABC):
     async def get(
         self,
         key: str,
+        expire: Optional[int] = None,
         raise_on_error: bool = False
     ) -> Optional[Any]:
         """
@@ -194,6 +195,7 @@ class AbstractCacheClient(ABC):
 
         Parameters:
         - key: The cache key to get.
+        - expire: New expiration time in seconds, set in the same request. None keeps the current one.
         - raise_on_error: If True, raises error instead of returning None on client errors.
 
         Returns:
@@ -223,29 +225,6 @@ class AbstractCacheClient(ABC):
 
         Returns:
         - bool: True if the value was successfully set, False on error (when raise_on_error=False).
-
-        Raises:
-        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
-        """
-        ...
-
-    @abstractmethod
-    async def expire(
-        self,
-        key: str,
-        seconds: int,
-        raise_on_error: bool = False
-    ) -> None:
-        """
-        Sets a new expiration time for a key.
-
-        Parameters:
-        - key: The cache key.
-        - seconds: Expiration time in seconds.
-        - raise_on_error: If True, raises error instead of returning None on client errors.
-
-        Returns:
-        - None.
 
         Raises:
         - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.

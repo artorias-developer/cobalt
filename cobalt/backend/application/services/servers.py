@@ -4,7 +4,7 @@
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
 from datetime import datetime
-from typing import Any, ClassVar, Dict, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, ClassVar, Dict, List, Optional, Tuple
 
 from domain.entities import ServerEntity
 from domain.enums import ServerStateEnum
@@ -62,6 +62,11 @@ class ServersService(AbstractServersService):
         ServerStateEnum.INSTALLED,
         ServerStateEnum.UPGRADE_FAILED,
         ServerStateEnum.UPGRADE_CANCELED
+    )
+    _UNFINISHED_STATES: ClassVar[Tuple[ServerStateEnum, ...]] = (
+        ServerStateEnum.PENDING,
+        ServerStateEnum.INSTALLATION,
+        ServerStateEnum.UPGRADING
     )
 
     cache_client: AbstractCacheClient
@@ -178,29 +183,22 @@ class ServersService(AbstractServersService):
         except NotImplementedError:
             return None
 
-    async def _get_server_module(
+    def _get_server_module(
         self,
-        server_id: int
+        server: ServerDto
     ) -> AbstractGameModule:
         """
         Gets a server game module.
 
         Parameters:
-        - server_id: ID of the server.
+        - server: :class:`ServerDto`.
 
         Returns:
         - AbstractGameModule: :class:`AbstractGameModule`.
 
         Raises:
-        - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
+        - NotFoundError: If the module of the game is not enabled.
         """
-        server = await self.get_one_by_id(
-            server_id=server_id
-        )
-
-        if not server:
-            raise NotFoundError("Server {server_id} not found", server_id=server_id)
-
         game_module = self.game_modules.get(server.game.name)
 
         if not game_module:
@@ -241,8 +239,8 @@ class ServersService(AbstractServersService):
         if server.state not in self._CONTROLLABLE_STATES:
             raise ConflictError("Server {server_id} is not installed", server_id=server_id)
 
-        return await self._get_server_module(
-            server_id=server_id
+        return self._get_server_module(
+            server=server
         )
 
     def _get_server_tags(
@@ -478,10 +476,11 @@ class ServersService(AbstractServersService):
         )
 
         await self.queue.enqueue(
-            loader.servers_service.create,
+            self._run_server_task,
             task_key=QueueConstants.SERVER_TASK_KEY.format(
                 server_id=created_entity.id
             ),
+            operation=loader.servers_service.create,
             server_id=created_entity.id,
             version=created_entity.version.value,
             download_link=download_link
@@ -512,9 +511,9 @@ class ServersService(AbstractServersService):
         Raises:
         - NotFoundError: If the server does not exist, if the game or the loader does not exist or is not enabled, or if
           the loader does not have this version.
-        - ConflictError: If the server is still being installed, if the server is already being upgraded, if the server
-          is being deleted, if the game does not support upgrades, if the server already has this version, or if the
-          version is not newer than the installed one.
+        - ConflictError: If the server is not installed or is being installed, upgraded or deleted, if its state has
+          changed in the meantime, if the game does not support upgrades, if the server already has this version, or if
+          the version is not newer than the installed one.
         - UnexpectedError: If the source of the game files cannot be reached, or if the database rejects the data for an
           unknown reason.
         - ValidationError: If a value is not valid.
@@ -531,6 +530,9 @@ class ServersService(AbstractServersService):
 
         if received_entity.state in (ServerStateEnum.DELETING, ServerStateEnum.DELETE_FAILED):
             raise ConflictError("Server {server_id} is being deleted", server_id=server_id)
+
+        if received_entity.state not in self._CONTROLLABLE_STATES:
+            raise ConflictError("Server {server_id} is not installed", server_id=server_id)
 
         game_module, loader = self._get_game_loader(
             game_name=received_entity.game.name,
@@ -571,32 +573,29 @@ class ServersService(AbstractServersService):
             version=dto.version
         )
 
-        mapped_entity = self.servers_mapper.update_dto_to_entity(
-            server_id=server_id,
-            dto=ServerUpdateDto(
-                state=ServerStateEnum.UPGRADING
-            )
-        )
-
+        # The state may have changed while the download link was requested, for example by a deletion.
         async with self.transactions_manager as transaction:
-            updated_entity = await self.servers_repository.update_one(
-                entity=mapped_entity,
+            updated_ids = await self.servers_repository.update_many_states(
+                from_states=list(self._CONTROLLABLE_STATES),
+                to_state=ServerStateEnum.UPGRADING,
+                server_ids=Batch([server_id]),
                 session=transaction.session
             )
 
-        if not updated_entity:
-            raise NotFoundError("Server {server_id} not found", server_id=server_id)
+            if not updated_ids:
+                raise ConflictError("The server state has changed, try again")
 
         await self._invalidate_servers(
             server_ids=[server_id]
         )
 
         await self.queue.enqueue(
-            loader.servers_service.upgrade,
+            self._run_server_task,
             task_key=QueueConstants.SERVER_TASK_KEY.format(
-                server_id=updated_entity.id
+                server_id=server_id
             ),
-            server_id=updated_entity.id,
+            operation=loader.servers_service.upgrade,
+            server_id=server_id,
             version=dto.version,
             download_link=download_link
         )
@@ -642,18 +641,57 @@ class ServersService(AbstractServersService):
             entity=updated_entity
         )
 
-    async def fail_stuck(
+    async def _run_server_task(
         self,
-        updated_before: Optional[datetime] = None
+        operation: Callable[..., Awaitable[None]],
+        server_id: int,
+        version: str,
+        download_link: Optional[str]
+    ) -> None:
+        """
+        Runs an installation or upgrade of a game module. If it ends without setting a final state (for example, there
+        were no free ports), the server is marked as failed, so it does not look as if it was still being installed.
+
+        Parameters:
+        - operation: Method `create` or `upgrade` of :class:`AbstractGameServersService`.
+        - server_id: ID of the server.
+        - version: Version of the game.
+        - download_link: Address of the server files.
+
+        Returns:
+        - None.
+        """
+        try:
+            await operation(
+                server_id=server_id,
+                version=version,
+                download_link=download_link
+            )
+        except Exception:
+            await self._fail_unfinished(
+                server_ids=Batch([server_id])
+            )
+
+            raise
+
+        await self._fail_unfinished(
+            server_ids=Batch([server_id])
+        )
+
+    async def _fail_unfinished(
+        self,
+        updated_before: Optional[datetime] = None,
+        server_ids: Optional[Batch[int]] = None
     ) -> List[int]:
         """
-        Marks servers stuck in installation or upgrade as failed.
+        Marks servers that are being installed or upgraded as failed and tells the subscribers about it.
 
         Installation states become INSTALL_FAILED and UPGRADING becomes UPGRADE_FAILED, each with one statement; only
         the changed servers are dropped from the cache.
 
         Parameters:
         - updated_before: Only servers last updated before this moment (all when None).
+        - server_ids: Only these servers (all when None).
 
         Returns:
         - List: IDs of the servers marked as failed.
@@ -666,6 +704,7 @@ class ServersService(AbstractServersService):
                 ],
                 to_state=ServerStateEnum.INSTALL_FAILED,
                 updated_before=updated_before,
+                server_ids=server_ids,
                 session=transaction.session
             )
 
@@ -675,17 +714,75 @@ class ServersService(AbstractServersService):
                 ],
                 to_state=ServerStateEnum.UPGRADE_FAILED,
                 updated_before=updated_before,
+                server_ids=server_ids,
                 session=transaction.session
             )
 
-        server_ids = install_failed_ids + upgrade_failed_ids
+        failed_ids = install_failed_ids + upgrade_failed_ids
 
-        if server_ids:
+        if failed_ids:
             await self._invalidate_servers(
-                server_ids=server_ids
+                server_ids=failed_ids
             )
 
-        return server_ids
+        for state, state_server_ids in (
+            (ServerStateEnum.INSTALL_FAILED, install_failed_ids),
+            (ServerStateEnum.UPGRADE_FAILED, upgrade_failed_ids)
+        ):
+            for server_id in state_server_ids:
+                await self._send_server_state(
+                    server_id=server_id,
+                    data={
+                        "state": state
+                    }
+                )
+
+        return failed_ids
+
+    async def fail_stuck(
+        self,
+        updated_before: Optional[datetime] = None
+    ) -> List[int]:
+        """
+        Stops the tasks of the servers stuck in installation or upgrade and marks the servers as failed, see
+        :meth:`_fail_unfinished`.
+
+        Parameters:
+        - updated_before: Only servers last updated before this moment (all when None, for the start of the application:
+          the queue has no tasks yet).
+
+        Returns:
+        - List: IDs of the servers marked as failed.
+        """
+        if updated_before is not None:
+            for state in self._UNFINISHED_STATES:
+                servers = await self.servers_repository.get_many_by_state(
+                    state=state
+                )
+
+                for server in servers:
+                    if server.updated_at < updated_before:
+                        await self.queue.cancel(
+                            task_key=QueueConstants.SERVER_TASK_KEY.format(
+                                server_id=server.id
+                            )
+                        )
+
+        return await self._fail_unfinished(
+            updated_before=updated_before
+        )
+
+    async def get_states(self) -> Dict[int, ServerStateEnum]:
+        """
+        Gets the states of all servers, always from the database.
+
+        Parameters:
+        - None.
+
+        Returns:
+        - Dict: State by the ID of the server.
+        """
+        return await self.servers_repository.get_states()
 
     async def _send_server_state(
         self,
@@ -972,6 +1069,14 @@ class ServersService(AbstractServersService):
             )
         )
 
+        # The task could finish before it was stopped: a server that is ready must not be removed.
+        stopped_entity = await self.servers_repository.get_one_by_id(
+            server_id=server_id
+        )
+
+        if not stopped_entity or stopped_entity.state not in self._UNFINISHED_STATES:
+            raise ConflictError("Server {server_id} has nothing to cancel", server_id=server_id)
+
         await loader.servers_service.cancel(
             server_id=server_id,
             state=canceled_state
@@ -1127,8 +1232,12 @@ class ServersService(AbstractServersService):
         Raises:
         - NotFoundError: If the server does not exist, or if the game does not exist or its module is not enabled.
         """
-        game_module = await self._get_server_module(
+        server = await self.get_one_by_id(
             server_id=server_id
+        )
+
+        game_module = self._get_server_module(
+            server=server
         )
 
         container = ContainerConstants.SERVER_RUNTIME_KEY.format(

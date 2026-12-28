@@ -20,6 +20,7 @@ from orjson import dumps
 
 from domain.exceptions import ConflictError, UnexpectedError
 from application.contracts.clients import AbstractSocketClient
+from application.clients.containers.shared import ContainerReference
 from application.clients.sockets.shared import SocketResponse
 from infrastructure.clients.containers.docker import DockerClient
 from infrastructure.clients.sockets.unix import UnixSocketClient
@@ -137,6 +138,23 @@ class TestContainerCreate:
         assert config["StopTimeout"] == 65
         assert "StopTimeout" not in config["HostConfig"]
         assert config["HostConfig"]["RestartPolicy"] == {"Name": "no"}
+
+    async def test_size_of_log_files_is_limited(self, docker):
+        client, socket_client = docker([], status=201)
+
+        await client.container_create(image="image", name="server")
+
+        assert socket_client.request.await_args.kwargs["json"]["HostConfig"]["LogConfig"] == {
+            "Type": "json-file",
+            "Config": {"max-size": "10m", "max-file": "3"}
+        }
+
+
+class TestContainerList:
+    async def test_returns_names_without_leading_slash(self, docker):
+        client, _ = docker([{"Id": "abc", "Names": ["/cobalt_server_1"]}])
+
+        assert await client.container_list() == [ContainerReference(container_id="abc", names=["cobalt_server_1"])]
 
 
 class TestContainerExecute:

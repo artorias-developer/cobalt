@@ -281,7 +281,7 @@ class TestDownload:
         login_as(client, permissions=[PermissionEnum.SERVER_FILES_DOWNLOAD])
         files_service_mock.download.return_value = _zip_stream()
 
-        response = client.post(f"{URL}/download", json=["/world", "/server.properties"])
+        response = client.post(f"{URL}/download", data={"paths": ["/world", "/server.properties"]})
 
         assert response.status_code == status.HTTP_200_OK
         assert response.headers["content-type"] == "application/zip"
@@ -295,7 +295,7 @@ class TestDownload:
     def test_requires_download_permission(self, client, login_as, files_service_mock):
         login_as(client, permissions=[PermissionEnum.SERVER_FILES_VIEW])
 
-        response = client.post(f"{URL}/download", json=["/world"])
+        response = client.post(f"{URL}/download", data={"paths": ["/world"]})
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
         files_service_mock.download.assert_not_awaited()

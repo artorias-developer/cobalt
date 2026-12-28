@@ -203,14 +203,15 @@
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n"
-import { computed, inject, onMounted, onUnmounted, ref } from "vue"
+import { computed, inject, onMounted, ref } from "vue"
 import { useNotification } from "@kyvg/vue3-notification"
 
-import { useTableStore, useUserStore } from "@/stores"
+import { useUserStore } from "@/stores"
 import { LOCALE_HELPER_KEY, HTTP_ROLES_API_SERVICE_KEY } from "@/constants"
 import { PermissionEnum } from "@/types"
 import type { BlockHeaderSize, Color, PermissionGroup, RolesPageRequest, RolesPageEntity, TableColumn, EntityTableRow } from "@/types"
-import { getErrorMessage, getErrorStatus } from "@/helpers"
+import { getErrorMessage } from "@/helpers"
+import { useTablePage } from "@/composables"
 
 import Block from "@/components/ui/Block.vue"
 import Header from "@/components/ui/Header.vue"
@@ -246,13 +247,30 @@ withDefaults(defineProps<{
 
 const localeHelper = inject(LOCALE_HELPER_KEY)!
 const httpRolesApiService = inject(HTTP_ROLES_API_SERVICE_KEY)!
-const tableStore = useTableStore()
 const userStore = useUserStore()
 const { notify } = useNotification()
 const { t } = useI18n()
 
-const pageData = ref<RolesPageEntity | null>(null)
 const tableStoreId = "roles"
+const {
+  pageData,
+  hasSelected,
+  fetchPage: fetchRoles,
+  handlePageChange,
+  handleSortChange,
+  handleSearchChange,
+  deleteRow: deleteRole,
+  deleteSelected
+} = useTablePage<RolesPageEntity>({
+  tableId: tableStoreId,
+  translationPrefix: "roles.list",
+  getPage: (query) => httpRolesApiService.getPage({
+    ...query,
+    sort_field: query.sort_field as RolesPageRequest["sort_field"]
+  }),
+  deleteOne: (id) => httpRolesApiService.deleteOne(id),
+  deleteMany: (ids) => httpRolesApiService.deleteMany(ids)
+})
 
 const createRoleForm = ref<InstanceType<typeof Form> | null>(null)
 const createRolePopup = ref<InstanceType<typeof Popup> | null>(null)
@@ -392,61 +410,6 @@ const columns: TableColumn<EntityTableRow>[] = [
 ]
 
 /**
- * Loads a page of roles with the page, search and sorting of {@link useTableStore}.
- */
-async function fetchRoles(): Promise<void> {
-  const sort = tableStore.getSort(tableStoreId)
-  const page = tableStore.getPage(tableStoreId)
-  const search = tableStore.getSearch(tableStoreId)
-
-  try {
-    pageData.value = await httpRolesApiService.getPage({
-      page: page,
-      search: search || undefined,
-      sort_field: sort?.field as RolesPageRequest["sort_field"],
-      sort_direction: sort?.direction
-    })
-  } catch (error: unknown) {
-    // The last page disappears when all its rows are deleted.
-    if (getErrorStatus(error) === 404 && page > 1) {
-      tableStore.setPage(tableStoreId, page - 1)
-      return fetchRoles()
-    }
-
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("roles.list.fetch.error"))
-    })
-    pageData.value = null
-  }
-}
-
-/**
- * Opens another page of the table.
- *
- * @param page - Page number, starts at 1.
- */
-function handlePageChange(page: number): void {
-  tableStore.setPage(tableStoreId, page)
-  fetchRoles()
-}
-
-/**
- * Loads the rows again. {@link Table} has already put the new sorting into the store.
- */
-function handleSortChange(): void {
-  fetchRoles()
-}
-
-/**
- * Loads the rows again from the first page, the current one may not exist in the found rows.
- */
-function handleSearchChange(): void {
-  tableStore.setPage(tableStoreId, 1)
-  fetchRoles()
-}
-
-/**
  * Adds or removes a permission.
  *
  * @param permissions - Permissions of the form, changed in place.
@@ -488,58 +451,10 @@ function handleDeleteRole(roleId: number): void {
 }
 
 /**
- * Deletes a role, see {@link IHttpRolesApiService.deleteOne}.
- *
- * @param roleId - ID of the role.
- */
-async function deleteRole(roleId: number): Promise<void> {
-  try {
-    await httpRolesApiService.deleteOne(roleId)
-
-    notify({
-      type: "success",
-      text: t("roles.list.delete.success")
-    })
-
-    tableStore.removeSelected(tableStoreId, [roleId])
-    fetchRoles()
-  } catch (error: unknown) {
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("roles.list.delete.error"))
-    })
-  }
-}
-
-/**
  * Asks before deleting the selected roles.
  */
 function handleDeleteSelected(): void {
   confirmPopup.value?.open(async () => await deleteSelected())
-}
-
-/**
- * Deletes the selected roles of all pages in one request.
- */
-async function deleteSelected(): Promise<void> {
-  const selected = [...tableStore.getSelected(tableStoreId)] as number[]
-
-  try {
-    await httpRolesApiService.deleteMany(selected)
-
-    notify({
-      type: "success",
-      text: t("roles.list.deleteSelected.success")
-    })
-
-    tableStore.clearSelected(tableStoreId)
-    fetchRoles()
-  } catch (error: unknown) {
-    notify({
-      type: "error",
-      text: getErrorMessage(error, t("roles.list.deleteSelected.error"))
-    })
-  }
 }
 
 /**
@@ -670,17 +585,6 @@ const rows = computed((): Array<EntityTableRow> =>
   })) ?? [])
 
 /**
- * Checks whether rows are selected. It reads the selection version, because changes inside a `Set` are not noticed,
- * see {@link useTableStore.getSelectionVersion}.
- *
- * @returns `true` if at least one row of any page is selected.
- */
-const hasSelected = computed((): boolean => {
-  void tableStore.getSelectionVersion(tableStoreId)
-  return tableStore.getSelected(tableStoreId).size > 0
-})
-
-/**
  * Checks the right to use it.
  *
  * @returns `true` if the user has {@link PermissionEnum.ROLES_VIEW}.
@@ -720,10 +624,6 @@ onMounted(() => {
   if (hasRolesViewAccess.value) {
     fetchRoles()
   }
-})
-
-onUnmounted(() => {
-  tableStore.clear(tableStoreId)
 })
 </script>
 

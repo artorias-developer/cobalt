@@ -221,7 +221,7 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         return FilesUploadDto(
             path=path,
             files=[
-                (file.filename, self._iter_chunks(file, self._UPLOAD_CHUNK_SIZE))
+                (file.filename or "", self._iter_chunks(file, self._UPLOAD_CHUNK_SIZE))
                 for file in files
             ]
         )
@@ -240,7 +240,7 @@ class FilesRouterMapper(AbstractFilesRouterMapper):
         - FilesDownloadDto: :class:`FilesDownloadDto` with the same data.
         """
         return FilesDownloadDto(
-            paths=schema.root
+            paths=schema.paths
         )
 
     def move_schema_to_dto(

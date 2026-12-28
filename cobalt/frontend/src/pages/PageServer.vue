@@ -14,7 +14,7 @@
   >
     <div class="heading">
       <div class="info">
-        <h1>{{ server?.name || "Unknown" }}</h1>
+        <h1>{{ server?.name || $t("common.unknown") }}</h1>
         <div class="tags">
           <span
             v-for="tag in tags"
@@ -39,7 +39,7 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n"
 import { computed, onMounted, inject, onUnmounted } from "vue"
-import { useRoute } from "vue-router"
+import { useRoute, useRouter } from "vue-router"
 import { useNotification } from "@kyvg/vue3-notification"
 import type { Component } from "vue"
 
@@ -84,6 +84,7 @@ const serverStore = useServerStore()
 const { notify } = useNotification()
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
 
 /**
  * Loads the server into {@link useServerStore}, the blocks of the page read it from there.
@@ -117,11 +118,12 @@ async function fetchServerControls(): Promise<void> {
 }
 
 /**
- * Loads the versions for the upgrade list. The server has to be loaded first: its game and loader are needed.
+ * Loads the versions for the upgrade list, only for a user who can upgrade the server. The server has to be loaded
+ * first: its game and loader are needed.
  */
 async function fetchLoaderVersions(): Promise<void> {
   const currentServer = server.value
-  if (!currentServer) return
+  if (!currentServer || !userStore.hasPermission(PermissionEnum.SERVER_SETTINGS_UPDATE)) return
 
   try {
     const game = await httpGamesApiService.getOne(currentServer.game.id)
@@ -147,6 +149,11 @@ async function handleStateUpdate(event: WsMessageEntity<ServerStateEntity>): Pro
   if (!currentServer) return
   if (currentServer.id !== event.data.server_id) return
 
+  if (event.data.deleted) {
+    await router.push("/servers")
+    return
+  }
+
   if (event.data.version !== undefined) {
     serverStore.setVersion(serverId.value, event.data.version)
   }
@@ -158,6 +165,16 @@ async function handleStateUpdate(event: WsMessageEntity<ServerStateEntity>): Pro
   if (event.data.state !== undefined) {
     serverStore.setState(serverId.value, event.data.state)
   }
+}
+
+/**
+ * Loads the server and its status again after a lost connection, the changes made meanwhile were not received.
+ */
+async function handleReconnect(): Promise<void> {
+  await Promise.all([
+    fetchServer(),
+    fetchServerControls()
+  ])
 }
 
 /**
@@ -241,7 +258,7 @@ const hasServerViewAccess = computed((): boolean =>
 onMounted(async (): Promise<void> => {
   if (hasServerViewAccess.value) {
     // Before the requests: the page can be left while they are running.
-    wsServersApiService.subscribeStates(handleStateUpdate)
+    wsServersApiService.subscribeStates(handleStateUpdate, handleReconnect)
 
     await fetchServer()
 
@@ -260,7 +277,7 @@ onMounted(async (): Promise<void> => {
 })
 
 onUnmounted(() => {
-  wsServersApiService.unsubscribeStates(handleStateUpdate)
+  wsServersApiService.unsubscribeStates(handleStateUpdate, handleReconnect)
 })
 </script>
 

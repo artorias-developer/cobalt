@@ -14,6 +14,8 @@ import { RouteEnum } from "@/types"
 import type { IHttpClient } from "@/contracts"
 import { getErrorMessage } from "@/helpers"
 
+const DOWNLOAD_FRAME_LIFETIME_MS = 10 * 60 * 1000
+
 declare module "axios" {
   export interface AxiosRequestConfig {
     /**
@@ -34,6 +36,7 @@ export class HttpAxiosClient implements IHttpClient {
   private router: Router
   private t: (key: string) => string
   private isRedirecting = false
+  private downloadNumber = 0
   private timezone: string
 
   /**
@@ -147,5 +150,65 @@ export class HttpAxiosClient implements IHttpClient {
   async delete<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T> {
     const response: AxiosResponse<T> = await this.client.delete(url, config)
     return response.data
+  }
+
+  /** {@inheritDoc IHttpClient.download} */
+  download(url: string, fields: Record<string, string[]>, onError: (message: string | null) => void): void {
+    // An error page opens in the hidden frame and not in place of the dashboard.
+    const frame = document.createElement("iframe")
+    frame.name = `download-${++this.downloadNumber}`
+    frame.hidden = true
+    document.body.appendChild(frame)
+
+    const form = document.createElement("form")
+    form.method = "POST"
+    form.action = this.client.getUri({ url })
+    form.target = frame.name
+    form.hidden = true
+
+    for (const [name, values] of Object.entries(fields)) {
+      for (const value of values) {
+        const input = document.createElement("input")
+        input.type = "hidden"
+        input.name = name
+        input.value = value
+        form.appendChild(input)
+      }
+    }
+
+    // A frame that shows a page has got an error: a download leaves it empty.
+    frame.addEventListener("load", () => {
+      const message = this.readFrameMessage(frame)
+      if (message === undefined) return
+
+      frame.remove()
+      onError(message)
+    })
+
+    document.body.appendChild(form)
+    form.submit()
+    form.remove()
+
+    // Not at once: the frame is needed until the server starts to answer.
+    setTimeout(() => frame.remove(), DOWNLOAD_FRAME_LIFETIME_MS)
+  }
+
+  /**
+   * Reads the error the server has answered a download with.
+   *
+   * @param frame - Frame of {@link HttpAxiosClient.download}.
+   * @returns The message, `null` if it cannot be read, `undefined` if the frame is still empty.
+   */
+  private readFrameMessage(frame: HTMLIFrameElement): string | null | undefined {
+    try {
+      if (frame.contentWindow?.location.href === "about:blank") return undefined
+
+      const message: unknown = JSON.parse(frame.contentDocument?.body.textContent ?? "")?.message
+
+      return typeof message === "string" ? message : null
+    } catch {
+      // The page of a proxy, or a viewer of the browser that cannot be read.
+      return null
+    }
   }
 }

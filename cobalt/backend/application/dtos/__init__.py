@@ -87,6 +87,7 @@ from .users import (
 )
 
 __all__ = [
+    "BaseDto",
     "AttributeDto",
     "AttributesGetPageDto",
     "AttributesPageDto",

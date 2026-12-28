@@ -9,6 +9,7 @@ from typing import Dict, List, Optional, Any, AsyncGenerator, Union, Set
 
 from application.clients.containers.shared import (
     ContainerLog,
+    ContainerReference,
     ContainerStatus
 )
 
@@ -51,8 +52,8 @@ class AbstractContainersClient(ABC):
     async def image_build(
         self,
         context_path: Path,
+        tag: str,
         container_file: Optional[str] = None,
-        tag: Optional[str] = None,
         build_args: Optional[Dict[str, Any]] = None,
         labels: Optional[Dict[str, str]] = None,
         **kwargs: Any
@@ -62,8 +63,8 @@ class AbstractContainersClient(ABC):
 
         Parameters:
         - context_path: Path to build context.
-        - container_file: Container file to build.
         - tag: Image tag.
+        - container_file: Container file to build.
         - build_args: Build arguments.
         - labels: Image labels.
         - **kwargs: Keyword arguments.
@@ -124,7 +125,7 @@ class AbstractContainersClient(ABC):
         self,
         all_containers: bool = False,
         filters: Optional[Dict[str, Any]] = None
-    ) -> List[Any]:
+    ) -> List[ContainerReference]:
         """
         Lists containers.
 
@@ -133,7 +134,7 @@ class AbstractContainersClient(ABC):
         - filters: Filters to apply.
 
         Returns:
-        - List: References to the containers.
+        - List: :class:`ContainerReference` objects.
 
         Raises:
         - UnexpectedError: If the container engine reports an error or cannot be reached.
@@ -308,7 +309,7 @@ class AbstractContainersClient(ABC):
         ...
 
     @abstractmethod
-    async def container_stream_logs(
+    def container_stream_logs(
         self,
         container_name: str,
         tail: int = 0,

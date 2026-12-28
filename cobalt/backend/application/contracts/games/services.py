@@ -25,7 +25,7 @@ from application.contracts.managers import AbstractConnectionsManager
 from application.contracts.clients import AbstractContainersClient
 from application.contracts.services import AbstractServersService as CoreServersService
 from application.contracts.loggers import AbstractLogger
-from application.clients.containers.shared import ContainerConstants
+from application.clients.containers.shared import ContainerConstants, ContainerParameters
 from application.managers.events.shared import ServerEventEnum
 from application.managers.connections.shared import RoomsConstants
 from application.dtos import ServerUpdateDto
@@ -40,6 +40,7 @@ class AbstractServersService(ABC):
     _CONTAINER_RUNTIME_FILE = "Container.runtime"
     _CONTAINER_UPGRADER_FILE = "Container.upgrader"
     _UPGRADER_STOP_TIMEOUT_SECONDS: ClassVar[int] = 30
+    _RUNTIME_STOP_TIMEOUT_SECONDS: ClassVar[int] = 65
     _STEAM_BUILD_ID_PATTERN = re_compile(r'"buildid"\s+"(\d+)"')
     _SERVER_LABELS: ClassVar[Dict[str, str]] = {
         "cobalt_server": "true"
@@ -218,7 +219,7 @@ class AbstractServersService(ABC):
             dto=request_dto
         )
 
-        server_data = {
+        server_data: Dict[str, Any] = {
             "server_id": server_id
         }
 
@@ -523,6 +524,252 @@ class AbstractServersService(ABC):
 
         return match.group(1)
 
+    def _prepare_container_parameters(
+        self,
+        server_id: int,
+        default_container_file: str,
+        default_build_args: Dict[str, Any],
+        default_environment: Dict[str, str],
+        default_labels: Dict[str, str],
+        default_container_kwargs: Dict[str, Any],
+        is_steam_server: bool,
+        volumes: Optional[Dict[str, Dict[str, str]]] = None,
+        image_build_args: Optional[Dict[str, Any]] = None,
+        image_labels: Optional[Dict[str, str]] = None,
+        container_file: Optional[str] = None,
+        container_environment: Optional[Dict[str, str]] = None,
+        container_labels: Optional[Dict[str, str]] = None,
+        image_kwargs: Optional[Dict[str, Any]] = None,
+        container_kwargs: Optional[Dict[str, Any]] = None
+    ) -> ContainerParameters:
+        """
+        Merges the values that every container of the server gets with the ones of the game. The values of the game
+        replace the defaults.
+
+        Parameters:
+        - server_id: ID of the server.
+        - default_container_file: Container file used when the game has no own one.
+        - default_build_args: Image build arguments of this kind of container.
+        - default_environment: Environment variables of this kind of container.
+        - default_labels: Container labels of this kind of container.
+        - default_container_kwargs: Keyword arguments for container create of this kind of container.
+        - is_steam_server: Whether the server is installed via Steam.
+        - volumes: Additional volume mappings {host_path: {'bind': container_path, 'mode': 'rw'}}.
+        - image_build_args: Image build arguments.
+        - image_labels: Image labels.
+        - container_file: Container file to build, the default one when None.
+        - container_environment: Container environment variables.
+        - container_labels: Container labels.
+        - image_kwargs: Additional keyword arguments for image build.
+        - container_kwargs: Additional keyword arguments for container create.
+
+        Returns:
+        - ContainerParameters: Merged parameters.
+        """
+        host_container_dir = path.join(
+            self.host_containers_dir,
+            ContainerConstants.SERVER_RUNTIME_KEY.format(
+                server_id=server_id
+            )
+        )
+
+        return ContainerParameters(
+            container_file=container_file if container_file is not None else default_container_file,
+            build_args={
+                **default_build_args,
+                **(image_build_args or {})
+            },
+            image_labels={
+                "managed_by": ContainerConstants.MANAGED_BY,
+                **(image_labels or {})
+            },
+            image_kwargs=image_kwargs or {},
+            volumes={
+                host_container_dir: {
+                    "bind": ContainerConstants.SERVER_ROOT,
+                    "mode": "rw"
+                },
+                **(volumes or {})
+            },
+            environment={
+                **default_environment,
+                **(container_environment or {})
+            },
+            container_labels={
+                **self._SERVER_LABELS,
+                "managed_by": ContainerConstants.MANAGED_BY,
+                **default_labels,
+                **(container_labels or {})
+            },
+            container_kwargs={
+                **default_container_kwargs,
+                **({"security_opt": ["seccomp=unconfined"]} if is_steam_server else {}),
+                **(container_kwargs or {})
+            }
+        )
+
+    def _prepare_task_container_parameters(
+        self,
+        server_id: int,
+        default_container_file: str,
+        is_steam_server: bool,
+        steam_app_id: Optional[int],
+        volumes: Optional[Dict[str, Dict[str, str]]] = None,
+        image_build_args: Optional[Dict[str, Any]] = None,
+        image_labels: Optional[Dict[str, str]] = None,
+        container_file: Optional[str] = None,
+        container_environment: Optional[Dict[str, str]] = None,
+        container_labels: Optional[Dict[str, str]] = None,
+        image_kwargs: Optional[Dict[str, Any]] = None,
+        container_kwargs: Optional[Dict[str, Any]] = None
+    ) -> ContainerParameters:
+        """
+        Prepares the parameters of a container that changes the server files once and exits: the installer or the
+        upgrader.
+
+        Parameters:
+        - server_id: ID of the server.
+        - default_container_file: Container file used when the game has no own one.
+        - is_steam_server: Whether the server is installed via Steam.
+        - steam_app_id: Steam app ID, required if is_steam_server is True.
+        - volumes: Additional volume mappings {host_path: {'bind': container_path, 'mode': 'rw'}}.
+        - image_build_args: Image build arguments.
+        - image_labels: Image labels.
+        - container_file: Container file to build, the default one when None.
+        - container_environment: Container environment variables.
+        - container_labels: Container labels.
+        - image_kwargs: Additional keyword arguments for image build.
+        - container_kwargs: Additional keyword arguments for container create.
+
+        Returns:
+        - ContainerParameters: Merged parameters.
+
+        Raises:
+        - ValueError: If a Steam server has no `steam_app_id`.
+        """
+        if is_steam_server and steam_app_id is None:
+            raise ValueError('The "steam_app_id" parameter is required if the value of "is_steam_server" is "True"')
+
+        variables = {
+            "SERVER_ROOT": ContainerConstants.SERVER_ROOT,
+            "INSTALLATION_DIR": ContainerConstants.SERVER_INSTALLATION_DIR,
+            **({"APP_ID": str(steam_app_id)} if is_steam_server else {})
+        }
+
+        return self._prepare_container_parameters(
+            server_id=server_id,
+            default_container_file=default_container_file,
+            default_build_args=variables,
+            default_environment=variables,
+            default_labels={},
+            # The container must run once: a restarted one would write to the server files again.
+            default_container_kwargs={
+                "restart_policy": "no"
+            },
+            is_steam_server=is_steam_server,
+            volumes=volumes,
+            image_build_args=image_build_args,
+            image_labels=image_labels,
+            container_file=container_file,
+            container_environment=container_environment,
+            container_labels=container_labels,
+            image_kwargs=image_kwargs,
+            container_kwargs=container_kwargs
+        )
+
+    async def _build_image(
+        self,
+        image_name: str,
+        parameters: ContainerParameters
+    ) -> None:
+        """
+        Builds the image of a container.
+
+        Parameters:
+        - image_name: Tag of the image.
+        - parameters: :class:`ContainerParameters` of the container.
+
+        Returns:
+        - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        """
+        await self.containers_client.image_build(
+            context_path=self.build_dir,
+            container_file=parameters.container_file,
+            tag=image_name,
+            build_args=parameters.build_args,
+            labels=parameters.image_labels,
+            **parameters.image_kwargs
+        )
+
+    async def _create_container(
+        self,
+        container_name: str,
+        parameters: ContainerParameters,
+        **kwargs: Any
+    ) -> None:
+        """
+        Creates a container from the image with the same name.
+
+        Parameters:
+        - container_name: Name of the container and its image.
+        - parameters: :class:`ContainerParameters` of the container.
+        - **kwargs: Additional keyword arguments for container create.
+
+        Returns:
+        - None.
+
+        Raises:
+        - UnexpectedError: If the container engine reports an error or cannot be reached.
+        """
+        await self.containers_client.container_create(
+            image=container_name,
+            name=container_name,
+            volumes=parameters.volumes,
+            environment=parameters.environment,
+            labels=parameters.container_labels,
+            **kwargs,
+            **parameters.container_kwargs
+        )
+
+    async def _run_task_container(
+        self,
+        server_id: int,
+        container_name: str
+    ) -> None:
+        """
+        Starts a container that changes the server files once and waits until it exits successfully.
+
+        Parameters:
+        - server_id: ID of the server.
+        - container_name: Name of the container.
+
+        Returns:
+        - None.
+
+        Raises:
+        - ConflictError: If the operation was canceled by a user.
+        - UnexpectedError: If the container failed, or if the container engine reports an error or cannot be reached.
+        - NotFoundError: If the container does not exist.
+        """
+        await self.containers_client.container_start(
+            container_name=container_name
+        )
+
+        wait_result = await self.containers_client.container_wait(
+            container_name=container_name
+        )
+
+        if await self._is_server_canceled(server_id=server_id):
+            raise ConflictError("Server {server_id} was canceled", server_id=server_id)
+
+        self._verify_exit_code(
+            container_name=container_name,
+            wait_result=wait_result
+        )
+
     async def _create_installer_container(
         self,
         server_id: int,
@@ -564,9 +811,6 @@ class AbstractServersService(ABC):
         - UnexpectedError: If the container engine reports an error or cannot be reached.
         - NotFoundError: If the container does not exist.
         """
-        if is_steam_server and steam_app_id is None:
-            raise ValueError('The "steam_app_id" parameter is required if the value of "is_steam_server" is "True"')
-
         container_name = ContainerConstants.SERVER_RUNTIME_KEY.format(
             server_id=server_id
         )
@@ -575,56 +819,20 @@ class AbstractServersService(ABC):
             server_id=server_id
         )
 
-        host_container_dir = path.join(self.host_containers_dir, container_name)
-
-        prepared_image_build_args = {
-            "SERVER_ROOT": ContainerConstants.SERVER_ROOT,
-            "INSTALLATION_DIR": ContainerConstants.SERVER_INSTALLATION_DIR,
-            **({"APP_ID": str(steam_app_id)} if is_steam_server else {}),
-            **(image_build_args or {})
-        }
-
-        prepared_image_labels = {
-            "managed_by": ContainerConstants.MANAGED_BY,
-            **(image_labels or {})
-        }
-
-        prepared_image_kwargs = {
-            **(image_kwargs or {})
-        }
-
-        prepared_volumes = {
-            host_container_dir: {
-                "bind": ContainerConstants.SERVER_ROOT,
-                "mode": "rw"
-            },
-            **(volumes or {})
-        }
-
-        if container_file is not None:
-            prepared_container_file = container_file
-        else:
-            prepared_container_file = self._CONTAINER_INSTALLER_FILE
-
-        prepared_container_environment = {
-            "SERVER_ROOT": ContainerConstants.SERVER_ROOT,
-            "INSTALLATION_DIR": ContainerConstants.SERVER_INSTALLATION_DIR,
-            **({"APP_ID": str(steam_app_id)} if is_steam_server else {}),
-            **(container_environment or {})
-        }
-
-        prepared_container_labels = {
-            **self._SERVER_LABELS,
-            "managed_by": ContainerConstants.MANAGED_BY,
-            **(container_labels or {})
-        }
-
-        # The container must run once: a restarted one would write to the server files again.
-        prepared_container_kwargs = {
-            "restart_policy": "no",
-            **({"security_opt": ["seccomp=unconfined"]} if is_steam_server else {}),
-            **(container_kwargs or {})
-        }
+        parameters = self._prepare_task_container_parameters(
+            server_id=server_id,
+            default_container_file=self._CONTAINER_INSTALLER_FILE,
+            is_steam_server=is_steam_server,
+            steam_app_id=steam_app_id,
+            volumes=volumes,
+            image_build_args=image_build_args,
+            image_labels=image_labels,
+            container_file=container_file,
+            container_environment=container_environment,
+            container_labels=container_labels,
+            image_kwargs=image_kwargs,
+            container_kwargs=container_kwargs
+        )
 
         await self._cleanup_container_resources(
             container_name=installer_name
@@ -640,41 +848,22 @@ class AbstractServersService(ABC):
                 container_name=container_name
             )
 
-            await self.containers_client.image_build(
-                context_path=self.build_dir,
-                container_file=prepared_container_file,
-                tag=installer_name,
-                build_args=prepared_image_build_args,
-                labels=prepared_image_labels,
-                **prepared_image_kwargs
+            await self._build_image(
+                image_name=installer_name,
+                parameters=parameters
             )
 
             if await self._is_server_canceled(server_id=server_id):
                 raise ConflictError("Server {server_id} was canceled", server_id=server_id)
 
-            await self.containers_client.container_create(
-                image=installer_name,
-                name=installer_name,
-                volumes=prepared_volumes,
-                environment=prepared_container_environment,
-                labels=prepared_container_labels,
-                **prepared_container_kwargs
-            )
-
-            await self.containers_client.container_start(
-                container_name=installer_name
-            )
-
-            wait_result = await self.containers_client.container_wait(
-                container_name=installer_name
-            )
-
-            if await self._is_server_canceled(server_id=server_id):
-                raise ConflictError("Server {server_id} was canceled", server_id=server_id)
-
-            self._verify_exit_code(
+            await self._create_container(
                 container_name=installer_name,
-                wait_result=wait_result
+                parameters=parameters
+            )
+
+            await self._run_task_container(
+                server_id=server_id,
+                container_name=installer_name
             )
 
             await self._verify_installation(
@@ -682,7 +871,7 @@ class AbstractServersService(ABC):
                 installation_marker=installation_marker
             )
 
-            if is_steam_server:
+            if is_steam_server and steam_app_id is not None:
                 version = await self._read_steam_version(
                     container_name=container_name,
                     app_id=steam_app_id
@@ -756,9 +945,6 @@ class AbstractServersService(ABC):
         - UnexpectedError: If the container engine reports an error or cannot be reached.
         - NotFoundError: If the container does not exist.
         """
-        if is_steam_server and steam_app_id is None:
-            raise ValueError('The "steam_app_id" parameter is required if the value of "is_steam_server" is "True"')
-
         container_name = ContainerConstants.SERVER_RUNTIME_KEY.format(
             server_id=server_id
         )
@@ -767,56 +953,20 @@ class AbstractServersService(ABC):
             server_id=server_id
         )
 
-        host_container_dir = path.join(self.host_containers_dir, container_name)
-
-        prepared_image_build_args = {
-            "SERVER_ROOT": ContainerConstants.SERVER_ROOT,
-            "INSTALLATION_DIR": ContainerConstants.SERVER_INSTALLATION_DIR,
-            **({"APP_ID": str(steam_app_id)} if is_steam_server else {}),
-            **(image_build_args or {})
-        }
-
-        prepared_image_labels = {
-            "managed_by": ContainerConstants.MANAGED_BY,
-            **(image_labels or {})
-        }
-
-        prepared_image_kwargs = {
-            **(image_kwargs or {})
-        }
-
-        prepared_volumes = {
-            host_container_dir: {
-                "bind": ContainerConstants.SERVER_ROOT,
-                "mode": "rw"
-            },
-            **(volumes or {})
-        }
-
-        if container_file is not None:
-            prepared_container_file = container_file
-        else:
-            prepared_container_file = self._CONTAINER_UPGRADER_FILE
-
-        prepared_container_environment = {
-            "SERVER_ROOT": ContainerConstants.SERVER_ROOT,
-            "INSTALLATION_DIR": ContainerConstants.SERVER_INSTALLATION_DIR,
-            **({"APP_ID": str(steam_app_id)} if is_steam_server else {}),
-            **(container_environment or {})
-        }
-
-        prepared_container_labels = {
-            **self._SERVER_LABELS,
-            "managed_by": ContainerConstants.MANAGED_BY,
-            **(container_labels or {})
-        }
-
-        # The container must run once: a restarted one would write to the server files again.
-        prepared_container_kwargs = {
-            "restart_policy": "no",
-            **({"security_opt": ["seccomp=unconfined"]} if is_steam_server else {}),
-            **(container_kwargs or {})
-        }
+        parameters = self._prepare_task_container_parameters(
+            server_id=server_id,
+            default_container_file=self._CONTAINER_UPGRADER_FILE,
+            is_steam_server=is_steam_server,
+            steam_app_id=steam_app_id,
+            volumes=volumes,
+            image_build_args=image_build_args,
+            image_labels=image_labels,
+            container_file=container_file,
+            container_environment=container_environment,
+            container_labels=container_labels,
+            image_kwargs=image_kwargs,
+            container_kwargs=container_kwargs
+        )
 
         await self._cleanup_container_resources(
             container_name=upgrader_name
@@ -843,44 +993,25 @@ class AbstractServersService(ABC):
                 with_container_status=True
             )
 
-            await self.containers_client.image_build(
-                context_path=self.build_dir,
-                container_file=prepared_container_file,
-                tag=upgrader_name,
-                build_args=prepared_image_build_args,
-                labels=prepared_image_labels,
-                **prepared_image_kwargs
+            await self._build_image(
+                image_name=upgrader_name,
+                parameters=parameters
             )
 
             if await self._is_server_canceled(server_id=server_id):
                 raise ConflictError("Server {server_id} was canceled", server_id=server_id)
 
-            await self.containers_client.container_create(
-                image=upgrader_name,
-                name=upgrader_name,
-                volumes=prepared_volumes,
-                environment=prepared_container_environment,
-                labels=prepared_container_labels,
-                **prepared_container_kwargs
+            await self._create_container(
+                container_name=upgrader_name,
+                parameters=parameters
             )
 
             # Before the start: from here on the server files may be changed.
             upgrader_started = True
 
-            await self.containers_client.container_start(
+            await self._run_task_container(
+                server_id=server_id,
                 container_name=upgrader_name
-            )
-
-            wait_result = await self.containers_client.container_wait(
-                container_name=upgrader_name
-            )
-
-            if await self._is_server_canceled(server_id=server_id):
-                raise ConflictError("Server {server_id} was canceled", server_id=server_id)
-
-            self._verify_exit_code(
-                container_name=upgrader_name,
-                wait_result=wait_result
             )
 
             if was_running:
@@ -888,7 +1019,7 @@ class AbstractServersService(ABC):
                     container_name=container_name
                 )
 
-            if is_steam_server:
+            if is_steam_server and steam_app_id is not None:
                 installed_version = await self._read_steam_version(
                     container_name=container_name,
                     app_id=steam_app_id
@@ -978,53 +1109,37 @@ class AbstractServersService(ABC):
             server_id=server_id
         )
 
-        host_container_dir = path.join(self.host_containers_dir, container_name)
+        published_ports = sorted({int(port) for port in ports.values()})
 
-        prepared_image_build_args = {
-            "SERVER_ROOT": ContainerConstants.SERVER_ROOT,
-            **(image_build_args or {})
-        }
-
-        prepared_image_labels = {
-            "managed_by": ContainerConstants.MANAGED_BY,
-            **(image_labels or {})
-        }
-
-        prepared_image_kwargs = {
-            **(image_kwargs or {})
-        }
-
-        prepared_volumes = {
-            host_container_dir: {
-                "bind": ContainerConstants.SERVER_ROOT,
-                "mode": "rw"
+        parameters = self._prepare_container_parameters(
+            server_id=server_id,
+            default_container_file=self._CONTAINER_RUNTIME_FILE,
+            default_build_args={
+                "SERVER_ROOT": ContainerConstants.SERVER_ROOT
             },
-            **(volumes or {})
-        }
-
-        if container_file is not None:
-            prepared_container_file = container_file
-        else:
-            prepared_container_file = self._CONTAINER_RUNTIME_FILE
-
-        prepared_container_environment = {
-            "SERVER_ROOT": ContainerConstants.SERVER_ROOT,
-            "SERVER_FIFO": ContainerConstants.SERVER_FIFO,
-            **(container_environment or {})
-        }
-
-        prepared_container_labels = {
-            **self._SERVER_LABELS,
-            "managed_by": ContainerConstants.MANAGED_BY,
-            ContainerConstants.PORTS_LABEL: ",".join(str(port) for port in sorted({int(port) for port in ports.values()})),
-            **(container_labels or {})
-        }
-
-        prepared_container_kwargs = {
-            "network_mode": ContainerConstants.NETWORK_MODE.format(environment=self.app_environment),
-            **({"security_opt": ["seccomp=unconfined"]} if is_steam_server else {}),
-            **(container_kwargs or {})
-        }
+            default_environment={
+                "SERVER_ROOT": ContainerConstants.SERVER_ROOT,
+                "SERVER_FIFO": ContainerConstants.SERVER_FIFO
+            },
+            default_labels={
+                ContainerConstants.PORTS_LABEL: ",".join(str(port) for port in published_ports)
+            },
+            default_container_kwargs={
+                "network_mode": ContainerConstants.NETWORK_MODE.format(environment=self.app_environment),
+                "stdin_open": True,
+                "stop_grace_period": self._RUNTIME_STOP_TIMEOUT_SECONDS,
+                "restart_policy": "unless-stopped"
+            },
+            is_steam_server=is_steam_server,
+            volumes=volumes,
+            image_build_args=image_build_args,
+            image_labels=image_labels,
+            container_file=container_file,
+            container_environment=container_environment,
+            container_labels=container_labels,
+            image_kwargs=image_kwargs,
+            container_kwargs=container_kwargs
+        )
 
         if await self._is_server_canceled(server_id=server_id):
             return
@@ -1034,26 +1149,15 @@ class AbstractServersService(ABC):
         )
 
         try:
-            await self.containers_client.image_build(
-                container_file=prepared_container_file,
-                context_path=self.build_dir,
-                tag=container_name,
-                build_args=prepared_image_build_args,
-                labels=prepared_image_labels,
-                **prepared_image_kwargs
+            await self._build_image(
+                image_name=container_name,
+                parameters=parameters
             )
 
-            await self.containers_client.container_create(
-                image=container_name,
-                name=container_name,
-                ports=ports,
-                volumes=prepared_volumes,
-                environment=prepared_container_environment,
-                labels=prepared_container_labels,
-                stdin_open=True,
-                stop_grace_period=65,
-                restart_policy="unless-stopped",
-                **prepared_container_kwargs
+            await self._create_container(
+                container_name=container_name,
+                parameters=parameters,
+                ports=ports
             )
 
             await self.containers_client.container_start(

@@ -34,7 +34,7 @@ class SettingsServiceMapper(AbstractSettingsServiceMapper):
         """
         return SettingsDto(
             id=entity.id,
-            user_id=entity.id,
+            user_id=entity.user_id,
             language=entity.language,
             theme=entity.theme,
             timezone=entity.timezone,

@@ -6,12 +6,13 @@
 from contextlib import aclosing
 from datetime import datetime, timezone
 from pathlib import Path
-from stat import S_IFREG
-from typing import AsyncGenerator, AsyncIterable, List, Optional, Tuple
+from stat import S_IFDIR, S_IFREG
+from typing import AsyncGenerator, AsyncIterable, ClassVar, List
+from zlib import MAX_WBITS, compressobj
 
 from aiofiles import os, open
 from stream_unzip import UnzipError, async_stream_unzip
-from stream_zip import async_stream_zip, AsyncMemberFile, NO_COMPRESSION_64, Method
+from stream_zip import ZIP_64, AsyncMemberFile, async_stream_zip
 
 from domain.exceptions import (
     ConflictError,
@@ -24,11 +25,15 @@ class ArchivesManager(AbstractArchivesManager):
     """
     ZIP archives that are written and read in chunks, so their size does not matter for the memory.
     """
-    _STREAMING_CHUNK_SIZE = 128 * 1024
-    _EXTRACT_MAX_ENTRIES = 100_000
-    _EXTRACT_MAX_TOTAL_SIZE = 10 * 1024 * 1024 * 1024
-    _EXTRACT_FREE_SPACE_RESERVE = 1024 * 1024 * 1024
-    _BYTES_IN_MEGABYTE = 1024 * 1024
+    _STREAMING_CHUNK_SIZE: ClassVar[int] = 128 * 1024
+    _COMPRESSION_LEVEL: ClassVar[int] = 0
+    _EXTRACT_MAX_ENTRIES: ClassVar[int] = 100_000
+    _EXTRACT_MAX_TOTAL_SIZE: ClassVar[int] = 10 * 1024 * 1024 * 1024
+    _EXTRACT_FREE_SPACE_RESERVE: ClassVar[int] = 1024 * 1024 * 1024
+    # The dates a ZIP entry can hold: the DOS date starts in 1980, the Unix timestamp has 32 bits.
+    _MODIFIED_AT_MINIMUM: ClassVar[datetime] = datetime(1980, 1, 1, tzinfo=timezone.utc)
+    _MODIFIED_AT_MAXIMUM: ClassVar[datetime] = datetime(2038, 1, 19, tzinfo=timezone.utc)
+    _BYTES_IN_MEGABYTE: ClassVar[int] = 1024 * 1024
 
     @staticmethod
     async def _read_file_chunks(
@@ -73,30 +78,70 @@ class ArchivesManager(AbstractArchivesManager):
             # Encoding of old archives without the UTF-8 flag. Every byte is valid in it.
             return raw_name.decode("cp437")
 
+    @staticmethod
+    async def _get_empty_content() -> AsyncGenerator[bytes, None]:
+        """
+        Gives the content of a directory entry: nothing.
+
+        Parameters:
+        - None.
+
+        Yields:
+        - bytes: Never.
+        """
+        for chunk in ():
+            yield chunk
+
+    def _get_modified_at(
+        self,
+        timestamp: float
+    ) -> datetime:
+        """
+        Converts the modification time of a file to the closest date a ZIP entry can hold.
+
+        Parameters:
+        - timestamp: Modification time in seconds.
+
+        Returns:
+        - datetime: Date between 1980 and 2038.
+        """
+        timestamp = max(timestamp, self._MODIFIED_AT_MINIMUM.timestamp())
+        timestamp = min(timestamp, self._MODIFIED_AT_MAXIMUM.timestamp())
+
+        return datetime.fromtimestamp(timestamp, tz=timezone.utc)
+
     async def _walk_dir(
         self,
         base: Path,
-        current: Path,
-        chunk_size: int,
-        compression: Method
+        current: Path
     ) -> AsyncGenerator[AsyncMemberFile, None]:
         """
         Recursively walks a directory and yields async_stream_zip member tuples. Symlinks and special files (sockets,
         FIFOs, devices) are skipped, so the archive can never include anything from outside the walked directory and
-        cannot loop. Entries that disappear during the walk are skipped.
+        cannot loop. Entries that disappear during the walk are skipped. An empty directory gets an entry of its own.
 
         Parameters:
         - base: Absolute path to the root directory being archived (used for arc name).
         - current: Absolute path to the directory currently being walked.
-        - chunk_size: File read chunk size in bytes.
-        - compression: stream_zip compression method.
 
         Yields:
         - AsyncMemberFile: Member tuple for async_stream_zip.
         """
         try:
-            entries = await os.scandir(current)
+            entries = list(await os.scandir(current))
+            current_stat = await os.stat(current)
         except (FileNotFoundError, NotADirectoryError):
+            return
+
+        if not entries:
+            yield (
+                f"{Path(base.name) / current.relative_to(base)}/",
+                self._get_modified_at(current_stat.st_mtime),
+                S_IFDIR | 0o700,
+                ZIP_64,
+                self._get_empty_content()
+            )
+
             return
 
         directories = []
@@ -123,41 +168,37 @@ class ArchivesManager(AbstractArchivesManager):
             except FileNotFoundError:
                 continue
 
-            modified_at = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc)
+            modified_at = self._get_modified_at(stat.st_mtime)
             arc_name = str(Path(base.name) / file_path.relative_to(base))
 
             yield (
                 arc_name,
                 modified_at,
                 S_IFREG | 0o600,
-                compression,
-                self._read_file_chunks(file_path, chunk_size)
+                ZIP_64,
+                self._read_file_chunks(file_path, self._STREAMING_CHUNK_SIZE)
             )
 
         for directory in sorted(directories, key=lambda p: p.name):
-            async for member in self._walk_dir(base, directory, chunk_size, compression):
+            async for member in self._walk_dir(base, directory):
                 yield member
 
     async def _collect_members(
         self,
-        paths: List[Path],
-        chunk_size: int,
-        compression: Method
+        paths: List[Path]
     ) -> AsyncGenerator[AsyncMemberFile, None]:
         """
         Yields async_stream_zip member tuples for all given paths recursively.
 
         Parameters:
         - paths: List of resolved absolute paths.
-        - chunk_size: File read chunk size in bytes.
-        - compression: stream_zip compression method.
 
         Yields:
         - AsyncMemberFile: Member tuple for async_stream_zip.
         """
         for target in paths:
             if await os.path.isdir(target):
-                async for member in self._walk_dir(target, target, chunk_size, compression):
+                async for member in self._walk_dir(target, target):
                     yield member
             else:
                 try:
@@ -165,57 +206,39 @@ class ArchivesManager(AbstractArchivesManager):
                 except FileNotFoundError:
                     continue
 
-                modified_at = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc)
+                modified_at = self._get_modified_at(stat.st_mtime)
 
                 yield (
                     target.name,
                     modified_at,
                     S_IFREG | 0o600,
-                    compression,
-                    self._read_file_chunks(target, chunk_size)
+                    ZIP_64,
+                    self._read_file_chunks(target, self._STREAMING_CHUNK_SIZE)
                 )
-
-    def _resolve_params(
-        self,
-        chunk_size: Optional[int] = None,
-        compression: Optional[Method] = None
-    ) -> Tuple[int, Method]:
-        """
-        Resolves chunk size and compression to their defaults if not provided.
-
-        Parameters:
-        - chunk_size: File read chunk size in bytes, or None to use default.
-        - compression: stream_zip compression method, or None to use default.
-
-        Returns:
-        - Tuple: Resolved chunk size and compression method.
-        """
-        return (
-            chunk_size if chunk_size is not None else self._STREAMING_CHUNK_SIZE,
-            compression if compression is not None else NO_COMPRESSION_64
-        )
 
     async def stream_zip(
         self,
-        paths: List[Path],
-        chunk_size: Optional[int] = None,
-        compression: Optional[Method] = None
+        paths: List[Path]
     ) -> AsyncIterable[bytes]:
         """
         Creates a ZIP archive from the given paths and streams it as byte chunks.
 
+        The files are stored as deflate streams of level zero: they are not compressed, so the archive costs almost no
+        CPU time. The stored methods of stream_zip (`NO_COMPRESSION_*`) are not used, because they read every file into
+        the memory first to write its size and checksum before its content.
+
         Parameters:
         - paths: List of resolved absolute paths to archive.
-        - chunk_size: File read chunk size in bytes. Defaults to 128 KiB.
-        - compression: Compression method. Defaults to NO_COMPRESSION_64.
 
         Returns:
         - AsyncIterable: ZIP archive byte chunks.
         """
-        chunk_size, compression = self._resolve_params(chunk_size, compression)
-
         return async_stream_zip(
-            files=self._collect_members(paths, chunk_size, compression)
+            files=self._collect_members(paths),
+            get_compressobj=lambda: compressobj(
+                level=self._COMPRESSION_LEVEL,
+                wbits=-MAX_WBITS
+            )
         )
 
     async def _get_extract_size_limit(
@@ -319,7 +342,7 @@ class ArchivesManager(AbstractArchivesManager):
                                     )
 
                                 await file.write(chunk)
-                    except (FileExistsError, NotADirectoryError, IsADirectoryError):
-                        raise ConflictError('Path "{path}" already exists', path=decoded.rstrip("/"))
-        except UnzipError:
-            raise ConflictError('File "{name}" is not a valid ZIP archive', name=source.name)
+                    except (FileExistsError, NotADirectoryError, IsADirectoryError) as error:
+                        raise ConflictError('Path "{path}" already exists', path=decoded.rstrip("/")) from error
+        except UnzipError as error:
+            raise ConflictError('File "{name}" is not a valid ZIP archive', name=source.name) from error

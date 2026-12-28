@@ -107,11 +107,13 @@ class TestLogin:
 
         cache_client.set.assert_not_awaited()
 
-    async def test_unknown_user_propagates_authentication_error(self, service, users_service_mock):
+    async def test_unknown_user_takes_as_long_as_wrong_password(self, service, users_service_mock, hasher):
         users_service_mock.get_credentials_by_login.side_effect = AuthenticationError("Invalid login or password")
 
         with pytest.raises(AuthenticationError):
             await service.login(AuthLoginDto(login="ghost", password="Secret123"))
+
+        hasher.hash.assert_awaited_once_with(plain="Secret123", salt="generated_salt")
 
     @pytest.mark.parametrize(
         ("login", "password"),
@@ -168,8 +170,8 @@ class TestGetSessionUser:
         self, users_service_mock, hasher, connections_manager, logger
     ):
         redis = AsyncMock()
-        redis.get.return_value = b"8:sessions-version"
-        redis.expire.side_effect = ConnectionError("down")
+        redis.getex.return_value = b"8:old-version"
+        redis.delete.side_effect = ConnectionError("down")
         users_service_mock.get_one_by_id.return_value = make_user_dto(user_id=8)
         service = make_redis_service(redis, users_service_mock, hasher, connections_manager, logger)
 
@@ -195,8 +197,11 @@ class TestGetSessionUser:
         result = await service.get_session_user("abc")
 
         assert result == user
-        cache_client.get.assert_awaited_once_with(key=session_key("abc"), raise_on_error=True)
-        cache_client.expire.assert_awaited_once_with(key=session_key("abc"), seconds=CacheConstants.EXPIRATION_1_DAY)
+        cache_client.get.assert_awaited_once_with(
+            key=session_key("abc"),
+            expire=CacheConstants.EXPIRATION_1_DAY,
+            raise_on_error=True
+        )
         users_service_mock.get_one_by_id.assert_awaited_once_with(user_id=8)
 
     async def test_accepts_session_value_as_bytes(self, service, cache_client, users_service_mock):
@@ -218,7 +223,6 @@ class TestGetSessionUser:
         assert await service.get_session_user("abc") is None
 
         cache_client.delete.assert_awaited_once_with(keys=session_key("abc"))
-        cache_client.expire.assert_not_awaited()
 
     async def test_session_in_old_format_is_rejected_and_deleted(self, service, cache_client, users_service_mock):
         cache_client.get.return_value = "8"
@@ -233,7 +237,6 @@ class TestGetSessionUser:
 
         assert await service.get_session_user("missing") is None
 
-        cache_client.expire.assert_not_awaited()
         users_service_mock.get_one_by_id.assert_not_awaited()
 
 

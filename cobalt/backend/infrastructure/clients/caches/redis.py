@@ -6,7 +6,6 @@
 from secrets import token_hex
 from typing import Optional, Any, Union, Iterable, Type, Dict
 
-from orjson import loads
 from redis.asyncio import Redis
 from redis.commands.core import AsyncScript
 
@@ -25,6 +24,9 @@ class RedisClient(AbstractCacheClient):
     replaced by a value an old page key was built with.
     """
     _VERSION_TOKEN_BYTES = 16
+    _VERSION_PLACEHOLDER = "{version}"
+    _CONNECT_TIMEOUT_SECONDS = 5
+    _REQUEST_TIMEOUT_SECONDS = 10
 
     _READ_ITEM_SCRIPT = """
         local version = redis.call("GET", KEYS[2])
@@ -37,7 +39,8 @@ class RedisClient(AbstractCacheClient):
         return {redis.call("GET", KEYS[1]), version}
     """
 
-    _READ_VERSION_SCRIPT = """
+    # The page key contains the version, so it is only known inside the script.
+    _READ_PAGE_SCRIPT = """
         local version = redis.call("GET", KEYS[1])
 
         if not version then
@@ -45,7 +48,7 @@ class RedisClient(AbstractCacheClient):
             redis.call("SET", KEYS[1], version)
         end
 
-        return version
+        return {redis.call("GET", ARGV[2] .. version .. ARGV[3]), version}
     """
 
     _WRITE_ITEM_SCRIPT = """
@@ -116,12 +119,12 @@ class RedisClient(AbstractCacheClient):
         return 1
     """
 
-    _redis_client: Optional[Redis]
-    _read_item_script: Optional[AsyncScript]
-    _read_version_script: Optional[AsyncScript]
-    _write_item_script: Optional[AsyncScript]
-    _invalidate_script: Optional[AsyncScript]
-    _clear_script: Optional[AsyncScript]
+    _redis_client: Redis
+    _read_item_script: AsyncScript
+    _read_page_script: AsyncScript
+    _write_item_script: AsyncScript
+    _invalidate_script: AsyncScript
+    _clear_script: AsyncScript
 
     logger: AbstractLogger
     redis_url: str
@@ -134,17 +137,23 @@ class RedisClient(AbstractCacheClient):
         self.logger = logger
         self.redis_url = redis_url
 
-        self._redis_client = None
-        self._read_item_script = None
-        self._read_version_script = None
-        self._write_item_script = None
-        self._invalidate_script = None
-        self._clear_script = None
+        # Nothing is sent here: the client connects at the first command. Without the timeouts a hung Redis would block
+        # every request that reads the session.
+        self._redis_client = Redis.from_url(
+            url=redis_url,
+            socket_connect_timeout=self._CONNECT_TIMEOUT_SECONDS,
+            socket_timeout=self._REQUEST_TIMEOUT_SECONDS
+        )
+        self._read_item_script = self._redis_client.register_script(self._READ_ITEM_SCRIPT)
+        self._read_page_script = self._redis_client.register_script(self._READ_PAGE_SCRIPT)
+        self._write_item_script = self._redis_client.register_script(self._WRITE_ITEM_SCRIPT)
+        self._invalidate_script = self._redis_client.register_script(self._INVALIDATE_SCRIPT)
+        self._clear_script = self._redis_client.register_script(self._CLEAR_SCRIPT)
 
     async def initialize(self) -> None:
         """
-        Create the Redis client from the URL, check the connection, register the Lua scripts and prepare the client for
-        use. Should be called on application startup if the client isn't used as an async context manager.
+        Check the connection to Redis. Should be called on application startup if the client isn't used as an async
+        context manager.
 
         Parameters:
         - None.
@@ -152,23 +161,11 @@ class RedisClient(AbstractCacheClient):
         Returns:
         - None.
         """
-        if self._redis_client is not None:
-            return
-
-        client = Redis.from_url(url=self.redis_url)
-
         try:
-            await client.ping()
+            await self._redis_client.ping()
         except Exception:
-            await client.aclose()
+            await self._redis_client.aclose()
             raise
-
-        self._redis_client = client
-        self._read_item_script = client.register_script(self._READ_ITEM_SCRIPT)
-        self._read_version_script = client.register_script(self._READ_VERSION_SCRIPT)
-        self._write_item_script = client.register_script(self._WRITE_ITEM_SCRIPT)
-        self._invalidate_script = client.register_script(self._INVALIDATE_SCRIPT)
-        self._clear_script = client.register_script(self._CLEAR_SCRIPT)
 
     async def close(self) -> None:
         """
@@ -181,9 +178,7 @@ class RedisClient(AbstractCacheClient):
         Returns:
         - None.
         """
-        if self._redis_client is not None:
-            await self._redis_client.aclose()
-            self._redis_client = None
+        await self._redis_client.aclose()
 
     def _new_version(self) -> str:
         """
@@ -218,7 +213,7 @@ class RedisClient(AbstractCacheClient):
             return None
 
         try:
-            return dto_type.from_dict(loads(value))
+            return dto_type.model_validate_json(value)
         except Exception:
             self.logger.exception(f"Error while decoding cached value of {key}:")
             return None
@@ -356,25 +351,31 @@ class RedisClient(AbstractCacheClient):
         Returns:
         - CacheEntry[DtoType]: Entry with the cached page in `value`, or None on a miss.
         """
+        # Split before the values are inserted: a search text may contain the placeholder itself.
+        prefix_template, _, suffix_template = key_template.partition(self._VERSION_PLACEHOLDER)
+
+        prefix = self.format_key(
+            template=prefix_template,
+            **key_values
+        )
+
+        suffix = self.format_key(
+            template=suffix_template,
+            **key_values
+        )
+
         try:
-            version = (
-                await self._read_version_script(
-                    keys=[version_key],
-                    args=[self._new_version()]
-                )
-            ).decode()
-
-            key = self.format_key(
-                template=key_template,
-                version=version,
-                **key_values
+            value, raw_version = await self._read_page_script(
+                keys=[version_key],
+                args=[self._new_version(), prefix, suffix]
             )
-
-            value = await self._redis_client.get(key)
         except Exception:
             self.logger.exception(f"Error while reading a page of {version_key} from Redis:")
             # Without a version nothing is cached for this entry, the value could be outdated.
             return CacheEntry(key=None, version_key=version_key, version=None, value=None)
+
+        version = raw_version.decode()
+        key = f"{prefix}{version}{suffix}"
 
         return CacheEntry(
             key=key,
@@ -456,6 +457,7 @@ class RedisClient(AbstractCacheClient):
     async def get(
         self,
         key: str,
+        expire: Optional[int] = None,
         raise_on_error: bool = False
     ) -> Optional[Any]:
         """
@@ -463,6 +465,7 @@ class RedisClient(AbstractCacheClient):
 
         Parameters:
         - key: The Redis key to get.
+        - expire: New expiration time in seconds, set in the same request. None keeps the current one.
         - raise_on_error: If True, raises :class:`UnexpectedError` instead of returning None on Redis errors.
 
         Returns:
@@ -472,7 +475,14 @@ class RedisClient(AbstractCacheClient):
         - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
         """
         try:
-            cached = await self._redis_client.get(key)
+            if expire is None:
+                cached = await self._redis_client.get(key)
+            else:
+                cached = await self._redis_client.getex(
+                    name=key,
+                    ex=expire
+                )
+
             return cached if cached else None
         except Exception as error:
             if raise_on_error:
@@ -516,34 +526,6 @@ class RedisClient(AbstractCacheClient):
 
             self.logger.exception(f"Error while setting {key} in Redis:")
             return False
-
-    async def expire(
-        self,
-        key: str,
-        seconds: int,
-        raise_on_error: bool = False
-    ) -> None:
-        """
-        Sets a new TTL (expiration time) for a key.
-
-        Parameters:
-        - key: The Redis key.
-        - seconds: Expiration time in seconds.
-        - raise_on_error: If True, raises :class:`UnexpectedError` instead of returning None on Redis errors.
-
-        Returns:
-        - None.
-
-        Raises:
-        - UnexpectedError: If the cache cannot be reached and `raise_on_error` is set.
-        """
-        try:
-            await self._redis_client.expire(key, seconds)
-        except Exception as error:
-            if raise_on_error:
-                raise UnexpectedError("Error while setting expire in cache") from error
-
-            self.logger.exception(f"Error while setting expire for {key}:")
 
     async def delete(
         self,
@@ -602,4 +584,4 @@ class RedisClient(AbstractCacheClient):
             if raise_on_error:
                 raise UnexpectedError("Error while clearing cache") from error
 
-            self.logger.exception(f"Error while clearing Redis cache:")
+            self.logger.exception("Error while clearing Redis cache:")

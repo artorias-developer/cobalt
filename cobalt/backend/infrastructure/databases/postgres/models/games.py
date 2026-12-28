@@ -3,8 +3,8 @@
 #  Repository: https://github.com/artorias-developer/cobalt
 #  SPDX-License-Identifier: AGPL-3.0-or-later
 
-from sqlalchemy import Column, Integer, String
-from sqlalchemy.orm import relationship
+from sqlalchemy import Integer, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from infrastructure.databases.postgres.models import BaseModel
 
@@ -15,8 +15,8 @@ class GameModel(BaseModel):
     """
     __tablename__ = "games"
 
-    id = Column(Integer, primary_key=True)
-    name = Column(String(32), nullable=False)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(32), nullable=False)
 
     servers = relationship(
         "ServerModel",

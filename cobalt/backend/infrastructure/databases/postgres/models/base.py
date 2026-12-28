@@ -5,8 +5,8 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Column, event
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import DateTime, event
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.ext.asyncio import AsyncAttrs
 
 
@@ -16,13 +16,13 @@ class BaseModel(AsyncAttrs, DeclarativeBase):
     """
     __abstract__ = True
 
-    created_at = Column(
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         nullable=False
     )
 
-    updated_at = Column(
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         nullable=False

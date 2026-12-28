@@ -70,7 +70,7 @@ class ServerCommand(AbstractValueObject):
         - ValidationError: If the value is too short, or if the value is too long.
         """
         self._validate_length(
-            value=' '.join(self.value),
+            value=" ".join(self.value),
             min_length=self._MIN_LENGTH,
             max_length=self._MAX_LENGTH
         )
