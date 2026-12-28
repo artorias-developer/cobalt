@@ -107,11 +107,13 @@ class TestLogin:
 
         cache_client.set.assert_not_awaited()
 
-    async def test_unknown_user_propagates_authentication_error(self, service, users_service_mock):
+    async def test_unknown_user_takes_as_long_as_wrong_password(self, service, users_service_mock, hasher):
         users_service_mock.get_credentials_by_login.side_effect = AuthenticationError("Invalid login or password")
 
         with pytest.raises(AuthenticationError):
             await service.login(AuthLoginDto(login="ghost", password="Secret123"))
+
+        hasher.hash.assert_awaited_once_with(plain="Secret123", salt="generated_salt")
 
     @pytest.mark.parametrize(
         ("login", "password"),

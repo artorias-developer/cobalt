@@ -69,6 +69,9 @@ class WsErrorsInterceptor(AbstractInterceptor):
                 self.logger.warning(f"BaseError subclass {error_type.__name__} not mapped to WS status.")
                 status_code = status.WS_1011_INTERNAL_ERROR
 
+            if isinstance(error, UnexpectedError):
+                self.logger.exception("Unexpected error occurred:")
+
             message = self.i18n_manager.gettext(error.error_message).format(**error.kwargs)
             return status_code, message
 

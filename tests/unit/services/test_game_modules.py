@@ -98,6 +98,26 @@ class TestSetupLoaders:
         loaders_service_mock.update_one.assert_not_awaited()
         assert game_module.loaders == {"vanilla": loader}
 
+    async def test_loader_that_cannot_be_created_is_skipped(self, game_module, loaders_service_mock, logger):
+        loaders_service_mock.get_one_by_name.side_effect = NotFoundError("Loader not found")
+        loaders_service_mock.create_one.side_effect = UnexpectedError("database is down")
+
+        await game_module.setup_loaders()
+
+        assert game_module.loaders == {}
+        logger.exception.assert_called_once()
+
+    async def test_version_that_cannot_be_stored_is_left_out(self, game_module, loader, loaders_service_mock, logger):
+        loaders_service_mock.get_one_by_name.return_value = _outdated_loader()
+        loader.get_versions.return_value = ["2.0.0-prerelease-20261228", "1.2.0"]
+
+        await game_module.setup_loaders()
+
+        versions = loaders_service_mock.update_one.await_args.kwargs["dto"].versions
+        assert "1.2.0" in versions
+        assert "2.0.0-prerelease-20261228" not in versions
+        logger.warning.assert_called_once()
+
     async def test_loader_that_cannot_be_read_is_skipped(self, game_module, loaders_service_mock, logger):
         loaders_service_mock.get_one_by_name.side_effect = UnexpectedError("database is down")
 

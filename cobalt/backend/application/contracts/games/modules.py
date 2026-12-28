@@ -8,7 +8,11 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import List, Dict, TYPE_CHECKING
 
-from domain.exceptions import NotFoundError
+from domain.exceptions import (
+    NotFoundError,
+    ValidationError
+)
+from domain.value_objects import LoaderVersion
 from application.contracts.games import AbstractLoader
 from application.dtos import (
     GameDto,
@@ -93,6 +97,34 @@ class AbstractGameModule(ABC):
 
         return True
 
+    async def _get_valid_versions(
+        self,
+        loader: AbstractLoader
+    ) -> List[str]:
+        """
+        Gets the versions of a loader from their source. A version that cannot be stored (its name is too long) is left
+        out and logged, so it does not stop the update of the others.
+
+        Parameters:
+        - loader: :class:`AbstractLoader` of the game module.
+
+        Returns:
+        - List: Versions that can be stored.
+        """
+        valid_versions = []
+
+        for version in await loader.get_versions():
+            try:
+                LoaderVersion(version)
+            except ValidationError:
+                self.container.logger.warning(
+                    f'Version "{version}" of loader "{loader.name}" for "{self.name}" is skipped: invalid name.'
+                )
+            else:
+                valid_versions.append(version)
+
+        return valid_versions
+
     async def _create_loader(
         self,
         loader: AbstractLoader
@@ -106,7 +138,7 @@ class AbstractGameModule(ABC):
         Returns:
         - LoaderDto: :class:`LoaderDto`.
         """
-        versions = await loader.get_versions()
+        versions = await self._get_valid_versions(loader)
 
         request_dto = LoaderCreateDto(
             name=loader.name,
@@ -139,7 +171,7 @@ class AbstractGameModule(ABC):
         if not self._should_update_loader(existing_loader):
             return
 
-        versions = await loader.get_versions()
+        versions = await self._get_valid_versions(loader)
 
         kept_versions = [
             version
@@ -223,9 +255,16 @@ class AbstractGameModule(ABC):
                     name=loader.name
                 )
             except NotFoundError:
-                game_loader = await self._create_loader(
-                    loader=loader
-                )
+                try:
+                    game_loader = await self._create_loader(
+                        loader=loader
+                    )
+                except Exception:
+                    self.container.logger.exception(
+                        f'Error while creating loader "{loader.name}" for "{self.name}":'
+                    )
+
+                    continue
             except Exception:
                 self.container.logger.exception(f'Error while setup loader "{loader.name}" for "{self.name}":')
 

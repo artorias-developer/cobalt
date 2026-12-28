@@ -69,6 +69,11 @@ class TestHttpErrorsMapping:
         assert message == "boom"
         logger.warning.assert_called_once()
 
+    def test_unexpected_error_is_logged(self, errors_middleware, logger):
+        errors_middleware.get_http_error(UnexpectedError("docker is down"))
+
+        logger.exception.assert_called_once()
+
     def test_unknown_exception_hides_details(self, errors_middleware, logger):
         code, message = errors_middleware.get_http_error(KeyError("secret internals"))
 
@@ -107,7 +112,7 @@ class TestHttpAuthMiddleware:
             user = getattr(request.state, "user", None)
             return {"user_id": user.id if user else None}
 
-        app.add_middleware(HttpAuthMiddleware, auth_service=auth_service_mock, logger=logger)
+        app.add_middleware(HttpAuthMiddleware, auth_service=auth_service_mock)
         app.add_middleware(HttpErrorsMiddleware, i18n_manager=i18n_manager, logger=logger)
 
         with TestClient(app) as test_client:
